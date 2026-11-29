@@ -14,6 +14,7 @@ import { DatabaseProvider, useDatabase } from '@/src/shared/db/client';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useAppTheme } from '@/src/shared/hooks/useTheme';
 import { LoadingState, ErrorState } from '@/src/shared/components/FeedbackStates';
+import { ErrorBoundary } from '@/src/shared/components/ErrorBoundary';
 import { BibleSyncService } from '@/src/features/reader/services/bibleSyncService';
 
 // Prevent splash screen from auto-hiding
@@ -91,11 +92,13 @@ export default function RootLayout() {
 
   return (
     <SafeAreaProvider>
-      <QueryClientProvider client={queryClient}>
-        <DatabaseProvider>
-          <AppContent />
-        </DatabaseProvider>
-      </QueryClientProvider>
+      <ErrorBoundary>
+        <QueryClientProvider client={queryClient}>
+          <DatabaseProvider>
+            <AppContent />
+          </DatabaseProvider>
+        </QueryClientProvider>
+      </ErrorBoundary>
     </SafeAreaProvider>
   );
 }

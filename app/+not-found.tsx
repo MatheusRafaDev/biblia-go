@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link, Stack } from 'expo-router';
 import { StyleSheet, View, Text } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '@/src/shared/hooks/useTheme';
 
 export default function NotFoundScreen() {
@@ -8,16 +9,27 @@ export default function NotFoundScreen() {
 
   return (
     <>
-      <Stack.Screen options={{ title: 'Oops!' }} />
+      <Stack.Screen options={{ title: 'Página Não Encontrada' }} />
       <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
-        <Text style={[styles.title, { color: theme.colors.text, fontFamily: 'Nunito_700Bold' }]}>
-          Esta tela não existe.
+        <View style={[styles.iconCircle, { backgroundColor: theme.colors.surfaceMuted, borderColor: theme.colors.gold }]}>
+          <Ionicons name="book-outline" size={32} color={theme.colors.gold} />
+        </View>
+
+        <Text style={[styles.title, { color: theme.colors.text, fontFamily: 'Nunito_800ExtraBold' }]}>
+          Passagem não encontrada
+        </Text>
+
+        <Text style={[styles.subtitle, { color: theme.colors.textSecondary, fontFamily: 'Nunito_400Regular' }]}>
+          A página ou referência solicitada não pôde ser localizada.
         </Text>
 
         <Link href="/" style={styles.link}>
-          <Text style={[styles.linkText, { color: theme.colors.primary, fontFamily: 'Nunito_700Bold' }]}>
-            Voltar para o início
-          </Text>
+          <View style={[styles.linkButton, { backgroundColor: theme.colors.gold }]}>
+            <Ionicons name="arrow-back" size={16} color="#FFFFFF" />
+            <Text style={[styles.linkText, { fontFamily: 'Nunito_700Bold' }]}>
+              Retornar à Leitura da Bíblia
+            </Text>
+          </View>
         </Link>
       </View>
     </>
@@ -29,17 +41,44 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 20,
+    padding: 24,
+  },
+  iconCircle: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 16,
   },
   title: {
     fontSize: 20,
+    marginBottom: 8,
+    textAlign: 'center',
+  },
+  subtitle: {
+    fontSize: 14,
+    textAlign: 'center',
+    marginBottom: 20,
+    lineHeight: 20,
+    maxWidth: 300,
   },
   link: {
-    marginTop: 15,
-    paddingVertical: 15,
+    marginTop: 8,
+  },
+  linkButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    borderRadius: 12,
     minHeight: 44,
   },
   linkText: {
-    fontSize: 16,
+    color: '#FFFFFF',
+    fontSize: 15,
   },
 });
+

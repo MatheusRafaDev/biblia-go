@@ -1,51 +1,47 @@
 # Bíblia Go 📖
 
-Aplicativo móvel e web moderno de estudo bíblico em português (pt-BR), desenvolvido com foco em alta performance offline, manipulação eficiente de dados no SQLite local com FTS5, consumo de APIs e Clean Architecture modular orientada a features.
+Aplicativo móvel e web profissional de estudo e leitura da Bíblia Sagrada em português (pt-BR), desenvolvido com estética editorial nobre (papel bíblico natural e ouro sagrado), alta performance offline, SQLite local com índices rápidos e FTS5, concordância de traduções e Clean Architecture modular.
 
 ---
 
 ## 🛠️ Stack Tecnológica
 
 - **Framework**: [Expo (SDK 58)](https://expo.dev) com [Expo Router](https://docs.expo.dev/router/introduction/) (File-based routing) e TypeScript em modo estrito (`strict: true`).
-- **Banco de Dados Local**: [expo-sqlite](https://docs.expo.dev/versions/latest/sdk/sqlite/) com migrações versionadas e **FTS5** (Full-Text Search) para busca instantânea em linguagem natural.
+- **Banco de Dados Local**: [expo-sqlite](https://docs.expo.dev/versions/latest/sdk/sqlite/) com migrações versionadas, índices compostos e **FTS5** (Full-Text Search) com fallback tolerante a falhas no WebAssembly.
 - **Gerenciamento de Estado Remoto e Cache**: [TanStack Query v5](https://tanstack.com/query/latest) para sincronização e cache de requisições.
-- **Estado Global Leve**: [Zustand](https://zustand-demo.pmnd.rs/) para preferências de leitura (tradução atual, livro, capítulo, tamanho de fonte).
-- **Validação de Schemas**: [Zod](https://zod.dev/) para garantir a integridade dos dados vindos de APIs externas.
-- **Gráficos e Visualizações**: [react-native-svg](https://github.com/software-mansion/react-native-svg) para renderização interativa do grafo genealógico bíblico.
-- **Notificações**: [expo-notifications](https://docs.expo.dev/versions/latest/sdk/notifications/) para agendamento do lembrete diário de leitura.
-- **Design System & Tipografia**: Fonte Nunito (`@expo-google-fonts/nunito`), paleta acolhedora com fundo creme (`#FBF7EE`), azul-marinho (`#26244A`), destaque azul (`#3B6EF5`), cards pastel e suporte nativo a **Modo Escuro** (`dark mode`).
-- **Testes & Qualidade**: [Vitest](https://vitest.dev/) para suíte de testes unitários rápidos e [ESLint](https://eslint.org/) para linting contínuo.
+- **Estado Global Leve**: [Zustand](https://zustand-demo.pmnd.rs/) para preferências de leitura e histórico recente.
+- **Design System & Tipografia Sagrada**: Paleta editorial Oxford/Cambridge com **Papel Bíblico** natural (`#FAF7F0`), **Ouro Sagrado** polido (`#9A6726`), tinta **Carvão Profundo** (`#1C1917`) e modo **Vigília Noturna** à luz de velas (`#131211`), com tipografia serifada clássica (`Georgia / serif`) e proporção áurea de entrelinhas (1.78x).
+- **Resiliência & Confiabilidade**: `ErrorBoundary` global nativo, fallback offline com fila de sincronização automática e zero erros de tipagem.
+- **Testes & Qualidade**: [Vitest](https://vitest.dev/) com 109 testes automatizados (mobile + backend) e [ESLint](https://eslint.org/) contínuo.
 
 ---
 
-## 📱 Funcionalidades Implementadas (MVP)
+## 📱 Principais Recursos
 
-### 1. Leitor da Bíblia Offline & Busca FTS5
-- Navegação fluida entre os 66 livros canônicos e todos os seus capítulos.
-- Busca textual de alta velocidade através da tabela virtual `verses_fts` com triggers de sincronização contínua.
-- Destaques com 4 cores pastel e anotações pessoais de estudo gravadas no SQLite.
-- Gerenciador completo de favoritos e destaques com filtros por cor.
-- Download completo da tradução ACF11 (31.102 versículos) direto da Bolls Life API em lote com transação.
+### 1. Leitor Bíblico Sagrado & Modo Focado (Zen)
+- Tipografia clássica, espaçamento generoso e divisores ornamentais sagrados (`✦ ✟ ✦`).
+- **Modo Focado (Tela Limpa)**: Oculte menus para uma experiência de imersão total na Palavra.
+- **Leitor de Áudio Contínuo**: Acompanhe a leitura com barra de progresso dourada versículo a versículo e ajuste de velocidade.
+- **Salto Rápido em 1 Toque**: Digite referências diretas (ex: `Jo 3:16`, `Sl 23`, `Gn 1`, `Rm 8:28`) para navegar instantaneamente ao texto sagrado.
+- Marcadores em 4 tons litúrgicos suaves (Ouro, Oliva, Celeste, Coral) e anotações teológicas salvas localmente.
 
-### 2. Comparador de Traduções Lado a Lado
-- Comparação simultânea do mesmo versículo em 2 ou 3 versões (ACF11, ARA, KJV, TB10).
-- Algoritmo de **diff por palavra** (Longest Common Subsequence - LCS) que realça visualmente divergências entre as versões.
-- Seletor rápido de passagem e atalho direto a partir do leitor bíblico.
+### 2. Concordância & Comparação de Traduções
+- Comparação simultânea de versículos entre 2 ou 3 versões (ACF11, ARA, KJV, TB10).
+- Algoritmo de **diff léxico por palavra** (Longest Common Subsequence - LCS) destacando diferenças com elegância.
+- Análise de vocabulário comum e índice percentual de similaridade textual.
 
-### 3. Planos de Leitura & Lembretes Diários
-- Planos pré-configurados: **Novo Testamento em 90 Dias** e **Bíblia em 1 Ano**.
-- Acompanhamento de progresso percentual, dias concluídos e **sequência de dias seguidos (streak 🔥)**.
-- Agendamento de lembrete diário às 08:00 com `expo-notifications`.
+### 3. Planos Devocionais & Versículo do Dia
+- Planos de leitura pré-configurados e geração de planos customizados por livros ou testamentos.
+- Versículo do dia com reflexão pastoral e oração diária compartilhável em 1 toque.
+- Notificações de lembrete diário e acompanhamento de constância na leitura da Palavra.
 
-### 4. Quiz de Histórias Bíblicas
-- Banco de perguntas em JSON categorizado por Antigo Testamento, Novo Testamento e Personagens.
-- Feedback imediato de acerto/erro com citação do versículo de origem.
-- Estatísticas, histórico de partidas e recordes persistidos localmente no SQLite.
+### 4. Estudo Bíblico & Temas Doutrinários
+- Guia teológico abrangente sobre Graça e Salvação, Amor Divino (Ágape), Oração e Fé, e Sabedoria.
+- Desafios e perguntas bíblicas com fundamentação direta nos livros sagrados.
 
-### 5. Grafo Interativo de Genealogias
-- Metadados inspirados no Theographic Bible Metadata mapeando a linhagem de Adão a Jesus Cristo.
-- Visualização em SVG com controles de zoom in/out e busca de personagens.
-- Modal de detalhes com biografia, conexões familiares e versículos-chave com botão para abrir diretamente no leitor.
+### 5. Genealogia Sagrada & Personagens Ilustrados
+- Linhagem bíblica ilustrada mapeando a linhagem messiânica de Adão a Jesus Cristo.
+- Grafo visual com arestas em filigrana dourada e galeria ilustrada com dados canônicos e versículos-chave.
 
 ---
 
