@@ -19,6 +19,7 @@ interface ReaderOptionsModalProps {
   onCopyChapter: () => void;
   onStartAudio?: () => void;
   onOpenDailyVerse?: () => void;
+  onToggleDistractionFree?: () => void;
 }
 
 export function ReaderOptionsModal({
@@ -29,6 +30,7 @@ export function ReaderOptionsModal({
   onCopyChapter,
   onStartAudio,
   onOpenDailyVerse,
+  onToggleDistractionFree,
 }: ReaderOptionsModalProps) {
   const theme = useAppTheme();
   const themePreference = useThemeStore((s) => s.preference);
@@ -91,7 +93,7 @@ export function ReaderOptionsModal({
               >
                 <Ionicons name="remove" size={18} color={fontSize <= 14 ? theme.colors.textMuted : theme.colors.text} />
               </TouchableOpacity>
-              <Text style={[styles.fontSizeLabel, { color: theme.colors.primary, fontFamily: 'Nunito_800ExtraBold' }]}>
+              <Text style={[styles.fontSizeLabel, { color: theme.colors.gold, fontFamily: 'Nunito_800ExtraBold' }]}>
                 {fontSize}pt
               </Text>
               <TouchableOpacity
@@ -184,12 +186,37 @@ export function ReaderOptionsModal({
                 Tema Visual
               </Text>
             </View>
-            <View style={[styles.badge, { backgroundColor: theme.colors.primaryLight }]}>
-              <Text style={[styles.badgeText, { color: theme.colors.primary, fontFamily: 'Nunito_700Bold' }]}>
-                {theme.isDark ? 'Modo Escuro' : 'Modo Claro'}
+            <View style={[styles.badge, { backgroundColor: theme.colors.cardPastelYellow }]}>
+              <Text style={[styles.badgeText, { color: theme.colors.gold, fontFamily: 'Nunito_700Bold' }]}>
+                {theme.isDark ? 'Modo Escuro' : 'Papel Bíblico'}
               </Text>
             </View>
           </TouchableOpacity>
+
+          {/* Distraction Free Mode */}
+          {onToggleDistractionFree && (
+            <TouchableOpacity
+              style={[styles.optionRow, { borderBottomColor: theme.colors.border }]}
+              onPress={() => {
+                onClose();
+                onToggleDistractionFree();
+              }}
+              accessibilityRole="button"
+              accessibilityLabel="Ativar Modo Leitura Focada sem distrações"
+            >
+              <View style={styles.rowLabelGroup}>
+                <Ionicons name="expand-outline" size={20} color={theme.colors.gold} />
+                <Text style={[styles.rowLabel, { color: theme.colors.text, fontFamily: 'Nunito_700Bold' }]}>
+                  Modo Focado (Tela Limpa)
+                </Text>
+              </View>
+              <View style={[styles.badge, { backgroundColor: theme.colors.cardPastelYellow }]}>
+                <Text style={[styles.badgeText, { color: theme.colors.gold, fontFamily: 'Nunito_700Bold' }]}>
+                  Imersivo
+                </Text>
+              </View>
+            </TouchableOpacity>
+          )}
 
           {/* Copy Chapter Action */}
           <TouchableOpacity
@@ -222,13 +249,13 @@ export function ReaderOptionsModal({
               accessibilityLabel="Ouvir leitura em áudio do capítulo"
             >
               <View style={styles.rowLabelGroup}>
-                <Ionicons name="volume-medium-outline" size={20} color={theme.colors.primary} />
+                <Ionicons name="volume-medium-outline" size={20} color={theme.colors.gold} />
                 <Text style={[styles.rowLabel, { color: theme.colors.text, fontFamily: 'Nunito_700Bold' }]}>
                   Ouvir Capítulo (Áudio)
                 </Text>
               </View>
               <View style={[styles.badge, { backgroundColor: theme.colors.cardPastelYellow }]}>
-                <Text style={[styles.badgeText, { color: '#B78103', fontFamily: 'Nunito_700Bold' }]}>
+                <Text style={[styles.badgeText, { color: theme.colors.gold, fontFamily: 'Nunito_700Bold' }]}>
                   Voz & Áudio
                 </Text>
               </View>
@@ -268,17 +295,17 @@ export function ReaderOptionsModal({
               onOpenAi();
             }}
             accessibilityRole="button"
-            accessibilityLabel="Abrir Assistente Bíblico IA"
+            accessibilityLabel="Abrir Assistente Bíblico"
           >
             <View style={styles.rowLabelGroup}>
-              <Ionicons name="sparkles" size={20} color={theme.colors.primary} />
+              <Ionicons name="sparkles" size={20} color={theme.colors.gold} />
               <Text style={[styles.rowLabel, { color: theme.colors.text, fontFamily: 'Nunito_700Bold' }]}>
-                Assistente Bíblico com IA
+                Assistente de Dúvidas Bíblicas
               </Text>
             </View>
-            <View style={[styles.badge, { backgroundColor: theme.colors.cardPastelGreen }]}>
-              <Text style={[styles.badgeText, { color: '#1B5E20', fontFamily: 'Nunito_700Bold' }]}>
-                RAG Online
+            <View style={[styles.badge, { backgroundColor: theme.colors.cardPastelYellow }]}>
+              <Text style={[styles.badgeText, { color: theme.colors.gold, fontFamily: 'Nunito_700Bold' }]}>
+                Estudo
               </Text>
             </View>
           </TouchableOpacity>
@@ -294,9 +321,9 @@ export function ReaderOptionsModal({
             accessibilityLabel="Abrir Sincronização em Nuvem e Backup"
           >
             <View style={styles.rowLabelGroup}>
-              <Ionicons name="cloud-done-outline" size={20} color="#2E7D32" />
+              <Ionicons name="cloud-done-outline" size={20} color={theme.colors.gold} />
               <Text style={[styles.rowLabel, { color: theme.colors.text, fontFamily: 'Nunito_700Bold' }]}>
-                Nuvem, Backup & Fila Offline
+                Sincronização & Backup em Nuvem
               </Text>
             </View>
             <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} />

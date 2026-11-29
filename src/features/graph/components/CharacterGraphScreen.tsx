@@ -113,7 +113,7 @@ export function CharacterGraphScreen() {
           <Ionicons
             name="git-network-outline"
             size={18}
-            color={viewMode === 'graph' ? theme.colors.primary : theme.colors.textMuted}
+            color={viewMode === 'graph' ? theme.colors.gold : theme.colors.textMuted}
           />
           <Text
             style={[
@@ -140,7 +140,7 @@ export function CharacterGraphScreen() {
           <Ionicons
             name="images-outline"
             size={18}
-            color={viewMode === 'gallery' ? theme.colors.primary : theme.colors.textMuted}
+            color={viewMode === 'gallery' ? theme.colors.gold : theme.colors.textMuted}
           />
           <Text
             style={[
@@ -178,7 +178,7 @@ export function CharacterGraphScreen() {
         <TouchableOpacity
           style={[
             styles.filterChip,
-            selectedTestament === 'ALL' && [styles.filterChipActive, { backgroundColor: theme.colors.primary }],
+            selectedTestament === 'ALL' && [styles.filterChipActive, { backgroundColor: theme.colors.gold }],
             { borderColor: theme.colors.border },
           ]}
           onPress={() => setSelectedTestament('ALL')}
@@ -197,7 +197,7 @@ export function CharacterGraphScreen() {
         <TouchableOpacity
           style={[
             styles.filterChip,
-            selectedTestament === 'OT' && [styles.filterChipActive, { backgroundColor: theme.colors.primary }],
+            selectedTestament === 'OT' && [styles.filterChipActive, { backgroundColor: theme.colors.gold }],
             { borderColor: theme.colors.border },
           ]}
           onPress={() => setSelectedTestament('OT')}
@@ -216,7 +216,7 @@ export function CharacterGraphScreen() {
         <TouchableOpacity
           style={[
             styles.filterChip,
-            selectedTestament === 'NT' && [styles.filterChipActive, { backgroundColor: theme.colors.primary }],
+            selectedTestament === 'NT' && [styles.filterChipActive, { backgroundColor: theme.colors.gold }],
             { borderColor: theme.colors.border },
           ]}
           onPress={() => setSelectedTestament('NT')}
@@ -428,7 +428,7 @@ export function CharacterGraphScreen() {
                   <Text
                     style={[
                       styles.galleryCardTitle,
-                      { color: theme.colors.primary, fontFamily: 'Nunito_700Bold' },
+                      { color: theme.colors.gold, fontFamily: 'Nunito_700Bold' },
                     ]}
                   >
                     {char.title}
@@ -436,7 +436,7 @@ export function CharacterGraphScreen() {
 
                   {char.symbolLabel && (
                     <View style={styles.symbolLabelRow}>
-                      <Ionicons name="sparkles" size={14} color="#F59E0B" />
+                      <Ionicons name="sparkles" size={14} color={theme.colors.gold} />
                       <Text
                         style={[
                           styles.symbolLabelText,
@@ -474,11 +474,11 @@ export function CharacterGraphScreen() {
                   accessibilityRole="button"
                   accessibilityLabel={`Ver genealogia e versículos de ${char.name}`}
                 >
-                  <Ionicons name="information-circle-outline" size={18} color={theme.colors.primary} />
+                  <Ionicons name="information-circle-outline" size={18} color={theme.colors.gold} />
                   <Text
                     style={[
                       styles.galleryActionBtnText,
-                      { color: theme.colors.primary, fontFamily: 'Nunito_700Bold' },
+                      { color: theme.colors.gold, fontFamily: 'Nunito_700Bold' },
                     ]}
                   >
                     Ver Detalhes & Genealogia
@@ -489,7 +489,7 @@ export function CharacterGraphScreen() {
                   <TouchableOpacity
                     style={[
                       styles.galleryReadBtn,
-                      { backgroundColor: theme.colors.primary },
+                      { backgroundColor: theme.colors.gold },
                     ]}
                     onPress={() =>
                       handleOpenVerseInReader(

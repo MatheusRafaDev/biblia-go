@@ -6,6 +6,7 @@ import {
   ScrollView,
   StyleSheet,
   ActivityIndicator,
+  Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -134,7 +135,7 @@ export function TranslationCompareScreen() {
           <Text style={[styles.passageText, { color: theme.colors.text, fontFamily: 'Nunito_700Bold' }]}>
             {currentBook.name} {chapter}:{verse}
           </Text>
-          <Ionicons name="chevron-down" size={16} color={theme.colors.primary} />
+          <Ionicons name="chevron-down" size={16} color={theme.colors.gold} />
         </TouchableOpacity>
 
         {/* Stepper buttons & Copy action */}
@@ -164,7 +165,7 @@ export function TranslationCompareScreen() {
             accessibilityRole="button"
             accessibilityLabel="Copiar comparação de versões"
           >
-            <Ionicons name={copied ? 'checkmark-circle' : 'copy-outline'} size={18} color={copied ? '#2E7D32' : theme.colors.text} />
+            <Ionicons name={copied ? 'checkmark-circle' : 'copy-outline'} size={18} color={copied ? '#15803D' : theme.colors.text} />
           </TouchableOpacity>
         </View>
       </View>
@@ -172,8 +173,8 @@ export function TranslationCompareScreen() {
       {/* Copy Feedback */}
       {copied && (
         <View style={[styles.copyToast, { backgroundColor: theme.colors.cardPastelGreen, borderColor: '#A7F3D0' }]}>
-          <Ionicons name="checkmark-circle" size={16} color="#2E7D32" />
-          <Text style={[styles.copyToastText, { color: '#1B5E20', fontFamily: 'Nunito_700Bold' }]}>
+          <Ionicons name="checkmark-circle" size={16} color="#15803D" />
+          <Text style={[styles.copyToastText, { color: '#14532D', fontFamily: 'Nunito_700Bold' }]}>
             Comparação copiada para a área de transferência!
           </Text>
         </View>
@@ -182,7 +183,7 @@ export function TranslationCompareScreen() {
       {/* Translations selector chips */}
       <View style={styles.chipsContainer}>
         <Text style={[styles.chipsLabel, { color: theme.colors.textMuted, fontFamily: 'Nunito_600SemiBold' }]}>
-          Comparar (2 ou 3 versões):
+          Versões em Comparação:
         </Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipsScroll}>
           {KNOWN_TRANSLATIONS.map((t) => {
@@ -194,8 +195,8 @@ export function TranslationCompareScreen() {
                 style={[
                   styles.chip,
                   {
-                    backgroundColor: isSelected ? theme.colors.primary : theme.colors.surface,
-                    borderColor: isSelected ? theme.colors.primary : theme.colors.border,
+                    backgroundColor: isSelected ? theme.colors.gold : theme.colors.surface,
+                    borderColor: isSelected ? theme.colors.gold : theme.colors.border,
                   },
                 ]}
                 onPress={() => handleToggleTranslation(t.id)}
@@ -224,7 +225,7 @@ export function TranslationCompareScreen() {
         <TouchableOpacity
           style={[
             styles.togglePill,
-            { backgroundColor: showDiffHighlights ? theme.colors.primaryLight : theme.colors.surfaceMuted },
+            { backgroundColor: showDiffHighlights ? theme.colors.cardPastelYellow : theme.colors.surfaceMuted },
           ]}
           onPress={() => setShowDiffHighlights(!showDiffHighlights)}
           accessibilityRole="button"
@@ -233,18 +234,18 @@ export function TranslationCompareScreen() {
           <Ionicons
             name={showDiffHighlights ? 'color-wand' : 'color-wand-outline'}
             size={16}
-            color={showDiffHighlights ? theme.colors.primary : theme.colors.textMuted}
+            color={showDiffHighlights ? theme.colors.gold : theme.colors.textMuted}
           />
           <Text
             style={[
               styles.toggleText,
               {
-                color: showDiffHighlights ? theme.colors.primary : theme.colors.textMuted,
+                color: showDiffHighlights ? theme.colors.gold : theme.colors.textMuted,
                 fontFamily: 'Nunito_700Bold',
               },
             ]}
           >
-            {showDiffHighlights ? 'Destaque de diferenças ativo' : 'Destaque desativado'}
+            {showDiffHighlights ? 'Destaque de variações ativo' : 'Destaque desativado'}
           </Text>
         </TouchableOpacity>
       </View>
@@ -269,18 +270,18 @@ export function TranslationCompareScreen() {
             return (
               <Card
                 key={item.translationId}
-                variant={isBase ? 'pastelBlue' : 'surface'}
+                variant={isBase ? 'pastelYellow' : 'surface'}
                 style={styles.verseCard}
               >
                 <View style={styles.cardHeader}>
                   <View style={styles.versionBadge}>
-                    <Text style={[styles.versionName, { color: theme.colors.primary, fontFamily: 'Nunito_800ExtraBold' }]}>
+                    <Text style={[styles.versionName, { color: isBase ? theme.colors.gold : theme.colors.text, fontFamily: 'Nunito_800ExtraBold' }]}>
                       {item.translationId}
                     </Text>
                     {isBase && (
-                      <View style={[styles.baseTag, { backgroundColor: theme.colors.primary }]}>
+                      <View style={[styles.baseTag, { backgroundColor: theme.colors.gold }]}>
                         <Text style={[styles.baseTagText, { color: '#FFFFFF', fontFamily: 'Nunito_700Bold' }]}>
-                          Referência
+                          Texto Base
                         </Text>
                       </View>
                     )}
@@ -296,7 +297,15 @@ export function TranslationCompareScreen() {
                 </View>
 
                 {/* Verse Text with Diff */}
-                <Text style={styles.verseBody}>
+                <Text
+                  style={[
+                    styles.verseBody,
+                    {
+                      color: theme.colors.text,
+                      fontFamily: Platform.select({ ios: 'Georgia', android: 'serif', default: 'Georgia, serif' }),
+                    },
+                  ]}
+                >
                   {isBase || !diffResult
                     ? item.text
                     : renderDiffTokens(diffResult.compareTokens)}

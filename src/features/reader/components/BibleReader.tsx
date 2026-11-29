@@ -51,6 +51,7 @@ export function BibleReader() {
   const [copyFeedback, setCopyFeedback] = useState(false);
   const [audioPlaying, setAudioPlaying] = useState(false);
   const [activeAudioVerse, setActiveAudioVerse] = useState<number | null>(null);
+  const [distractionFreeMode, setDistractionFreeMode] = useState(false);
 
   const currentTranslation = useReaderStore((s) => s.currentTranslation);
 
@@ -125,104 +126,116 @@ export function BibleReader() {
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: theme.colors.background }]}>
       {/* Top Header Bar - Quiet, Dignified & Minimal */}
-      <View
-        style={[
-          styles.headerBar,
-          {
-            borderBottomColor: theme.colors.border,
-            backgroundColor: theme.colors.background,
-          },
-        ]}
-      >
-        <View style={styles.selectorsGroup}>
-          {/* Book & Chapter Selector Pill */}
-          <TouchableOpacity
-            style={[
-              styles.selectorPill,
-              {
-                backgroundColor: theme.colors.surface,
-                borderColor: theme.colors.border,
-              },
-            ]}
-            onPress={() => setBookModalVisible(true)}
-            accessibilityRole="button"
-            accessibilityLabel={`Selecionar livro e capítulo. Atual: ${currentBook.name} capítulo ${currentChapter}`}
-          >
-            <Text style={[styles.selectorTitle, { color: theme.colors.text, fontFamily: 'Nunito_800ExtraBold' }]}>
-              {currentBook.name} {currentChapter}
-            </Text>
-            <Ionicons name="chevron-down" size={13} color={theme.colors.gold} />
-          </TouchableOpacity>
+      {!distractionFreeMode && (
+        <View
+          style={[
+            styles.headerBar,
+            {
+              borderBottomColor: theme.colors.border,
+              backgroundColor: theme.colors.background,
+            },
+          ]}
+        >
+          <View style={styles.selectorsGroup}>
+            {/* Book & Chapter Selector Pill */}
+            <TouchableOpacity
+              style={[
+                styles.selectorPill,
+                {
+                  backgroundColor: theme.colors.surface,
+                  borderColor: theme.colors.border,
+                },
+              ]}
+              onPress={() => setBookModalVisible(true)}
+              accessibilityRole="button"
+              accessibilityLabel={`Selecionar livro e capítulo. Atual: ${currentBook.name} capítulo ${currentChapter}`}
+            >
+              <Text style={[styles.selectorTitle, { color: theme.colors.text, fontFamily: 'Nunito_800ExtraBold' }]}>
+                {currentBook.name} {currentChapter}
+              </Text>
+              <Ionicons name="chevron-down" size={13} color={theme.colors.gold} />
+            </TouchableOpacity>
 
-          {/* Translation Picker Pill */}
-          <TouchableOpacity
-            style={[
-              styles.translationPill,
-              {
-                backgroundColor: theme.colors.surfaceMuted,
-                borderColor: theme.colors.border,
-              },
-            ]}
-            onPress={() => setTranslationModalVisible(true)}
-            accessibilityRole="button"
-            accessibilityLabel={`Tradução atual: ${currentTranslation}. Toque para alterar`}
-          >
-            <Text style={[styles.translationText, { color: theme.colors.text, fontFamily: 'Nunito_700Bold' }]}>
-              {currentTranslation}
-            </Text>
-          </TouchableOpacity>
+            {/* Translation Picker Pill */}
+            <TouchableOpacity
+              style={[
+                styles.translationPill,
+                {
+                  backgroundColor: theme.colors.surfaceMuted,
+                  borderColor: theme.colors.border,
+                },
+              ]}
+              onPress={() => setTranslationModalVisible(true)}
+              accessibilityRole="button"
+              accessibilityLabel={`Tradução atual: ${currentTranslation}. Toque para alterar`}
+            >
+              <Text style={[styles.translationText, { color: theme.colors.text, fontFamily: 'Nunito_700Bold' }]}>
+                {currentTranslation}
+              </Text>
+            </TouchableOpacity>
+          </View>
+
+          {/* Quiet, Essential Action Icons */}
+          <View style={styles.headerActions}>
+            {/* 🎧 Audio Narration */}
+            <TouchableOpacity
+              style={[
+                styles.iconButton,
+                audioPlaying && { backgroundColor: theme.colors.cardPastelYellow },
+              ]}
+              onPress={() => setAudioPlaying((prev) => !prev)}
+              accessibilityRole="button"
+              accessibilityLabel={audioPlaying ? 'Ocultar áudio' : 'Ouvir narração em áudio'}
+            >
+              <Ionicons
+                name={audioPlaying ? 'volume-high' : 'volume-medium-outline'}
+                size={21}
+                color={audioPlaying ? theme.colors.gold : theme.colors.text}
+              />
+            </TouchableOpacity>
+
+            {/* 🔍 Search */}
+            <TouchableOpacity
+              style={styles.iconButton}
+              onPress={() => setSearchModalVisible(true)}
+              accessibilityRole="button"
+              accessibilityLabel="Buscar na Bíblia"
+            >
+              <Ionicons name="search-outline" size={20} color={theme.colors.text} />
+            </TouchableOpacity>
+
+            {/* 🔖 Bookmarks & Notes */}
+            <TouchableOpacity
+              style={styles.iconButton}
+              onPress={() => setFavoritesModalVisible(true)}
+              accessibilityRole="button"
+              accessibilityLabel="Ver versículos destacados e notas de estudo"
+            >
+              <Ionicons name="bookmark-outline" size={20} color={theme.colors.text} />
+            </TouchableOpacity>
+
+            {/* Aa Reading Options & Typography */}
+            <TouchableOpacity
+              style={styles.iconButton}
+              onPress={() => setOptionsModalVisible(true)}
+              accessibilityRole="button"
+              accessibilityLabel="Ajustes de leitura, tamanho de texto e opções"
+            >
+              <Ionicons name="text-outline" size={20} color={theme.colors.text} />
+            </TouchableOpacity>
+
+            {/* 📖 Modo Focado (Sem distrações) */}
+            <TouchableOpacity
+              style={styles.iconButton}
+              onPress={() => setDistractionFreeMode(true)}
+              accessibilityRole="button"
+              accessibilityLabel="Ativar modo leitura sem distrações"
+            >
+              <Ionicons name="expand-outline" size={19} color={theme.colors.text} />
+            </TouchableOpacity>
+          </View>
         </View>
-
-        {/* Quiet, Essential Action Icons */}
-        <View style={styles.headerActions}>
-          {/* 🎧 Audio Narration */}
-          <TouchableOpacity
-            style={[
-              styles.iconButton,
-              audioPlaying && { backgroundColor: theme.colors.cardPastelYellow },
-            ]}
-            onPress={() => setAudioPlaying((prev) => !prev)}
-            accessibilityRole="button"
-            accessibilityLabel={audioPlaying ? 'Ocultar áudio' : 'Ouvir narração em áudio'}
-          >
-            <Ionicons
-              name={audioPlaying ? 'volume-high' : 'volume-medium-outline'}
-              size={21}
-              color={audioPlaying ? theme.colors.gold : theme.colors.text}
-            />
-          </TouchableOpacity>
-
-          {/* 🔍 Search */}
-          <TouchableOpacity
-            style={styles.iconButton}
-            onPress={() => setSearchModalVisible(true)}
-            accessibilityRole="button"
-            accessibilityLabel="Buscar na Bíblia"
-          >
-            <Ionicons name="search-outline" size={20} color={theme.colors.text} />
-          </TouchableOpacity>
-
-          {/* 🔖 Bookmarks & Notes */}
-          <TouchableOpacity
-            style={styles.iconButton}
-            onPress={() => setFavoritesModalVisible(true)}
-            accessibilityRole="button"
-            accessibilityLabel="Ver versículos destacados e notas de estudo"
-          >
-            <Ionicons name="bookmark-outline" size={20} color={theme.colors.text} />
-          </TouchableOpacity>
-
-          {/* Aa Reading Options & Typography */}
-          <TouchableOpacity
-            style={styles.iconButton}
-            onPress={() => setOptionsModalVisible(true)}
-            accessibilityRole="button"
-            accessibilityLabel="Ajustes de leitura, tamanho de texto e opções"
-          >
-            <Ionicons name="text-outline" size={20} color={theme.colors.text} />
-          </TouchableOpacity>
-        </View>
-      </View>
+      )}
 
       {/* Copy Feedback Toast */}
       {copyFeedback && (
@@ -327,69 +340,94 @@ export function BibleReader() {
       )}
 
       {/* Floating Bottom Chapter Navigator Bar */}
-      <View
-        style={[
-          styles.bottomNavBar,
-          {
-            backgroundColor: theme.colors.surface,
-            borderTopColor: theme.colors.border,
-          },
-        ]}
-      >
-        <TouchableOpacity
-          style={[styles.bottomNavBtn, isFirstChapter && styles.disabledNavBtn]}
-          onPress={handlePrevChapter}
-          disabled={isFirstChapter}
-          accessibilityRole="button"
-          accessibilityLabel="Capítulo anterior"
+      {!distractionFreeMode && (
+        <View
+          style={[
+            styles.bottomNavBar,
+            {
+              backgroundColor: theme.colors.surface,
+              borderTopColor: theme.colors.border,
+            },
+          ]}
         >
-          <Ionicons name="chevron-back" size={18} color={isFirstChapter ? theme.colors.textMuted : theme.colors.gold} />
-          <Text
+          <TouchableOpacity
+            style={[styles.bottomNavBtn, isFirstChapter && styles.disabledNavBtn]}
+            onPress={handlePrevChapter}
+            disabled={isFirstChapter}
+            accessibilityRole="button"
+            accessibilityLabel="Capítulo anterior"
+          >
+            <Ionicons name="chevron-back" size={18} color={isFirstChapter ? theme.colors.textMuted : theme.colors.gold} />
+            <Text
+              style={[
+                styles.bottomNavBtnText,
+                {
+                  color: isFirstChapter ? theme.colors.textMuted : theme.colors.text,
+                  fontFamily: 'Nunito_700Bold',
+                },
+              ]}
+            >
+              Anterior
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.bottomNavCenterBtn}
+            onPress={() => setBookModalVisible(true)}
+            accessibilityRole="button"
+            accessibilityLabel="Selecionar outro livro e capítulo"
+          >
+            <Text style={[styles.bottomNavCenterText, { color: theme.colors.textSecondary, fontFamily: 'Nunito_600SemiBold' }]}>
+              {currentBook.name} {currentChapter} de {currentBook.chaptersCount}
+            </Text>
+            <Ionicons name="list-outline" size={14} color={theme.colors.gold} />
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.bottomNavBtn, isLastChapter && styles.disabledNavBtn]}
+            onPress={handleNextChapter}
+            disabled={isLastChapter}
+            accessibilityRole="button"
+            accessibilityLabel="Próximo capítulo"
+          >
+            <Text
+              style={[
+                styles.bottomNavBtnText,
+                {
+                  color: isLastChapter ? theme.colors.textMuted : theme.colors.text,
+                  fontFamily: 'Nunito_700Bold',
+                },
+              ]}
+            >
+              Próximo
+            </Text>
+            <Ionicons name="chevron-forward" size={18} color={isLastChapter ? theme.colors.textMuted : theme.colors.gold} />
+          </TouchableOpacity>
+        </View>
+      )}
+
+      {/* Floating Distraction-Free Exit Button */}
+      {distractionFreeMode && (
+        <View style={styles.floatingZenContainer} pointerEvents="box-none">
+          <TouchableOpacity
             style={[
-              styles.bottomNavBtnText,
+              styles.floatingZenPill,
               {
-                color: isFirstChapter ? theme.colors.textMuted : theme.colors.text,
-                fontFamily: 'Nunito_700Bold',
+                backgroundColor: theme.colors.surface,
+                borderColor: theme.colors.border,
               },
             ]}
+            onPress={() => setDistractionFreeMode(false)}
+            accessibilityRole="button"
+            accessibilityLabel="Sair do modo focado e restaurar menus"
           >
-            Anterior
-          </Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={styles.bottomNavCenterBtn}
-          onPress={() => setBookModalVisible(true)}
-          accessibilityRole="button"
-          accessibilityLabel="Selecionar outro livro e capítulo"
-        >
-          <Text style={[styles.bottomNavCenterText, { color: theme.colors.textSecondary, fontFamily: 'Nunito_600SemiBold' }]}>
-            {currentBook.name} {currentChapter} de {currentBook.chaptersCount}
-          </Text>
-          <Ionicons name="list-outline" size={14} color={theme.colors.gold} />
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={[styles.bottomNavBtn, isLastChapter && styles.disabledNavBtn]}
-          onPress={handleNextChapter}
-          disabled={isLastChapter}
-          accessibilityRole="button"
-          accessibilityLabel="Próximo capítulo"
-        >
-          <Text
-            style={[
-              styles.bottomNavBtnText,
-              {
-                color: isLastChapter ? theme.colors.textMuted : theme.colors.text,
-                fontFamily: 'Nunito_700Bold',
-              },
-            ]}
-          >
-            Próximo
-          </Text>
-          <Ionicons name="chevron-forward" size={18} color={isLastChapter ? theme.colors.textMuted : theme.colors.gold} />
-        </TouchableOpacity>
-      </View>
+            <Ionicons name="contract-outline" size={16} color={theme.colors.gold} />
+            <Text style={[styles.floatingZenText, { color: theme.colors.text, fontFamily: 'Nunito_700Bold' }]}>
+              {currentBook.name} {currentChapter} • Sair do Modo Focado
+            </Text>
+          </TouchableOpacity>
+        </View>
+      )}
 
       {/* Floating Audio Reader Bar */}
       {audioPlaying && verses && (
@@ -444,6 +482,7 @@ export function BibleReader() {
         onCopyChapter={handleCopyChapter}
         onStartAudio={() => setAudioPlaying(true)}
         onOpenDailyVerse={() => setDailyVerseModalVisible(true)}
+        onToggleDistractionFree={() => setDistractionFreeMode(true)}
       />
 
       <DailyVerseModal
@@ -615,5 +654,30 @@ const styles = StyleSheet.create({
   },
   bottomNavCenterText: {
     fontSize: 12,
+  },
+  floatingZenContainer: {
+    position: 'absolute',
+    bottom: 24,
+    left: 0,
+    right: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  floatingZenPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 24,
+    borderWidth: 1,
+    elevation: 6,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.15,
+    shadowRadius: 6,
+  },
+  floatingZenText: {
+    fontSize: 13,
   },
 });

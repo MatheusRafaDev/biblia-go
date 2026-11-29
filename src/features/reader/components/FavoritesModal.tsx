@@ -94,13 +94,13 @@ export function FavoritesModal({ visible, onClose }: FavoritesModalProps) {
           </Text>
           <View style={styles.headerActions}>
             <TouchableOpacity
-              style={[styles.exportBtn, { backgroundColor: theme.colors.primaryLight, borderColor: theme.colors.primary }]}
+              style={[styles.exportBtn, { backgroundColor: theme.colors.cardPastelYellow, borderColor: theme.colors.border }]}
               onPress={handleExportNotes}
               accessibilityRole="button"
               accessibilityLabel="Exportar todas as anotações em Markdown"
             >
-              <Ionicons name="share-outline" size={15} color={theme.colors.primary} />
-              <Text style={[styles.exportBtnText, { color: theme.colors.primary, fontFamily: 'Nunito_700Bold' }]}>
+              <Ionicons name="share-outline" size={15} color={theme.colors.gold} />
+              <Text style={[styles.exportBtnText, { color: theme.colors.gold, fontFamily: 'Nunito_700Bold' }]}>
                 Exportar
               </Text>
             </TouchableOpacity>
@@ -132,8 +132,8 @@ export function FavoritesModal({ visible, onClose }: FavoritesModalProps) {
             style={[
               styles.filterChip,
               {
-                backgroundColor: activeColorFilter === 'todos' ? theme.colors.primary : theme.colors.surface,
-                borderColor: activeColorFilter === 'todos' ? theme.colors.primary : theme.colors.border,
+                backgroundColor: activeColorFilter === 'todos' ? theme.colors.gold : theme.colors.surface,
+                borderColor: activeColorFilter === 'todos' ? theme.colors.gold : theme.colors.border,
               },
             ]}
             onPress={() => setActiveColorFilter('todos')}
@@ -205,13 +205,13 @@ export function FavoritesModal({ visible, onClose }: FavoritesModalProps) {
                     {
                       backgroundColor: theme.colors.surface,
                       borderColor: theme.colors.border,
-                      borderLeftColor: item.highlight_color ?? theme.colors.primary,
+                      borderLeftColor: item.highlight_color ?? theme.colors.gold,
                       borderLeftWidth: 6,
                     },
                   ]}
                 >
                   <TouchableOpacity onPress={() => handleOpenPassage(item)} style={styles.cardHeader}>
-                    <Text style={[styles.cardRef, { color: theme.colors.primary, fontFamily: 'Nunito_800ExtraBold' }]}>
+                    <Text style={[styles.cardRef, { color: theme.colors.gold, fontFamily: 'Nunito_800ExtraBold' }]}>
                       {book?.name ?? 'Livro'} {item.chapter}:{item.verse}
                     </Text>
                     <Ionicons name="arrow-forward" size={16} color={theme.colors.textMuted} />
