@@ -15,9 +15,14 @@ export default function TabLayout() {
         tabBarStyle: {
           backgroundColor: theme.colors.tabBarBg,
           borderTopColor: theme.colors.tabBarBorder,
-          height: 62,
+          height: 64,
           paddingBottom: 8,
-          paddingTop: 6,
+          paddingTop: 7,
+          elevation: 6,
+          shadowColor: '#000',
+          shadowOffset: { width: 0, height: -2 },
+          shadowOpacity: 0.04,
+          shadowRadius: 8,
         },
         tabBarLabelStyle: {
           fontFamily: 'Nunito_700Bold',

@@ -5,6 +5,7 @@ import {
   TouchableOpacity,
   ScrollView,
   StyleSheet,
+  Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -266,19 +267,34 @@ export function BibleReader() {
         >
           {/* Reverent, Sacred Chapter Header */}
           <View style={styles.chapterHeader}>
-            <Text style={[styles.bookNameTitle, { color: theme.colors.text, fontFamily: 'Nunito_800ExtraBold' }]}>
+            <Text
+              style={[
+                styles.bookNameTitle,
+                {
+                  color: theme.colors.text,
+                  fontFamily: Platform.select({ ios: 'Georgia', android: 'serif', default: 'Georgia, serif' }),
+                },
+              ]}
+            >
               {currentBook.name}
             </Text>
             <Text style={[styles.chapterSubtitle, { color: theme.colors.gold, fontFamily: 'Nunito_700Bold' }]}>
-              Capítulo {currentChapter}
+              CAPÍTULO {currentChapter}
             </Text>
+
+            {/* Sacred Ornamental Divider */}
+            <View style={styles.ornamentalDividerContainer}>
+              <View style={[styles.ornamentalLine, { backgroundColor: theme.colors.border }]} />
+              <Text style={[styles.ornamentalGlyph, { color: theme.colors.gold }]}>✦ ✟ ✦</Text>
+              <View style={[styles.ornamentalLine, { backgroundColor: theme.colors.border }]} />
+            </View>
+
             <View style={styles.metaRow}>
-              <Ionicons name="time-outline" size={13} color={theme.colors.textMuted} />
+              <Ionicons name="time-outline" size={12} color={theme.colors.textMuted} />
               <Text style={[styles.metaText, { color: theme.colors.textMuted, fontFamily: 'Nunito_600SemiBold' }]}>
                 {verses.length} versículos • {formatReadingTime(estimateReadingTimeMinutes(verses))}
               </Text>
             </View>
-            <View style={[styles.sacredDivider, { backgroundColor: theme.colors.border }]} />
           </View>
 
           {/* Verses Flow */}
@@ -594,30 +610,46 @@ const styles = StyleSheet.create({
   },
   chapterHeader: {
     alignItems: 'center',
-    marginTop: 18,
-    marginBottom: 20,
-    gap: 2,
+    marginTop: 22,
+    marginBottom: 24,
+    gap: 4,
   },
   bookNameTitle: {
-    fontSize: 26,
-    letterSpacing: 0.5,
+    fontSize: 28,
+    letterSpacing: 1.5,
+    textAlign: 'center',
   },
   chapterSubtitle: {
-    fontSize: 15,
+    fontSize: 13,
+    letterSpacing: 2,
+    textTransform: 'uppercase',
+  },
+  ornamentalDividerContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    marginVertical: 6,
+    width: '60%',
+  },
+  ornamentalLine: {
+    flex: 1,
+    height: 1,
+    opacity: 0.6,
+  },
+  ornamentalGlyph: {
+    fontSize: 11,
+    letterSpacing: 3,
+    opacity: 0.85,
   },
   metaRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    marginTop: 4,
+    marginTop: 2,
   },
   metaText: {
     fontSize: 12,
-  },
-  sacredDivider: {
-    width: 48,
-    height: 1,
-    marginTop: 10,
   },
   bottomNavBar: {
     position: 'absolute',

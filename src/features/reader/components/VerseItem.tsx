@@ -112,7 +112,7 @@ export function VerseItem({
             styles.targetVerseRow,
             {
               borderLeftColor: theme.colors.gold,
-              backgroundColor: theme.isDark ? '#2E2818' : '#FEF9EE',
+              backgroundColor: theme.isDark ? '#262116' : '#FAF4E8',
             },
           ],
         ]}
@@ -143,7 +143,7 @@ export function VerseItem({
             {
               color: theme.colors.text,
               fontSize,
-              lineHeight: Math.round(fontSize * 1.72),
+              lineHeight: Math.round(fontSize * 1.78),
               fontFamily:
                 fontFamilyPreference === 'serif'
                   ? Platform.select({ ios: 'Georgia', android: 'serif', default: 'Georgia, serif' })
@@ -309,12 +309,12 @@ export function VerseItem({
 
 const styles = StyleSheet.create({
   container: {
-    marginVertical: 1,
+    marginVertical: 1.5,
   },
   verseRow: {
-    paddingVertical: 5,
+    paddingVertical: 6,
     paddingHorizontal: 8,
-    borderRadius: 6,
+    borderRadius: 8,
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'baseline',
