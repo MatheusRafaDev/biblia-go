@@ -238,7 +238,7 @@ export function FavoritesModal({ visible, onClose }: FavoritesModalProps) {
                           </Text>
                         </TouchableOpacity>
                         <TouchableOpacity
-                          style={[styles.noteBtn, { backgroundColor: theme.colors.primary }]}
+                          style={[styles.noteBtn, { backgroundColor: theme.colors.gold }]}
                           onPress={() => handleSaveNote(item)}
                         >
                           <Text style={[styles.noteBtnText, { color: '#FFFFFF', fontFamily: 'Nunito_700Bold' }]}>

@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   View,
   Text,
@@ -30,11 +30,17 @@ export function TranslationCompareScreen() {
   const [verse, setVerse] = useState<number>(params.verse ? Number(params.verse) : 1);
 
   // Sync state if navigation params update
-  useEffect(() => {
-    if (params.bookId) setBookId(Number(params.bookId));
+  const [prevParamsKey, setPrevParamsKey] = useState<string>(
+    `${params.bookId}-${params.chapter}-${params.verse}`
+  );
+  const currentParamsKey = `${params.bookId}-${params.chapter}-${params.verse}`;
+
+  if (params.bookId && currentParamsKey !== prevParamsKey) {
+    setPrevParamsKey(currentParamsKey);
+    setBookId(Number(params.bookId));
     if (params.chapter) setChapter(Number(params.chapter));
     if (params.verse) setVerse(Number(params.verse));
-  }, [params.bookId, params.chapter, params.verse]);
+  }
 
   // Selected translations to compare (minimum 2, maximum 3)
   const [selectedTranslations, setSelectedTranslations] = useState<string[]>(['ACF11', 'ARA', 'KJV']);
@@ -260,7 +266,7 @@ export function TranslationCompareScreen() {
       {/* Content */}
       {isLoading ? (
         <View style={styles.center}>
-          <ActivityIndicator size="large" color={theme.colors.primary} />
+          <ActivityIndicator size="large" color={theme.colors.gold} />
           <Text style={[styles.loadingText, { color: theme.colors.textSecondary, fontFamily: 'Nunito_600SemiBold' }]}>
             Comparando traduções...
           </Text>
@@ -331,7 +337,7 @@ export function TranslationCompareScreen() {
                 accessibilityLabel="Alternar análise léxica das 3 versões"
               >
                 <View style={styles.analysisTitleRow}>
-                  <Ionicons name="analytics" size={18} color="#B78103" />
+                  <Ionicons name="analytics" size={18} color={theme.colors.gold} />
                   <Text style={[styles.analysisTitle, { color: theme.colors.text, fontFamily: 'Nunito_800ExtraBold' }]}>
                     Concordância & Similaridade (3 Versões)
                   </Text>

@@ -250,18 +250,18 @@ export function CloudSyncModal({ visible, onClose }: CloudSyncModalProps) {
             <Ionicons
               name="cloud-outline"
               size={18}
-              color={activeSection === 'cloud' ? theme.colors.primary : theme.colors.textMuted}
+              color={activeSection === 'cloud' ? theme.colors.gold : theme.colors.textMuted}
             />
             <Text
               style={[
                 styles.sectionTabText,
                 {
-                  color: activeSection === 'cloud' ? theme.colors.primary : theme.colors.textMuted,
+                  color: activeSection === 'cloud' ? theme.colors.gold : theme.colors.textMuted,
                   fontFamily: activeSection === 'cloud' ? 'Nunito_700Bold' : 'Nunito_600SemiBold',
                 },
               ]}
             >
-              Nuvem Fastify
+              Nuvem
             </Text>
           </TouchableOpacity>
 
@@ -280,18 +280,18 @@ export function CloudSyncModal({ visible, onClose }: CloudSyncModalProps) {
             <Ionicons
               name="file-tray-full-outline"
               size={18}
-              color={activeSection === 'local' ? theme.colors.primary : theme.colors.textMuted}
+              color={activeSection === 'local' ? theme.colors.gold : theme.colors.textMuted}
             />
             <Text
               style={[
                 styles.sectionTabText,
                 {
-                  color: activeSection === 'local' ? theme.colors.primary : theme.colors.textMuted,
+                  color: activeSection === 'local' ? theme.colors.gold : theme.colors.textMuted,
                   fontFamily: activeSection === 'local' ? 'Nunito_700Bold' : 'Nunito_600SemiBold',
                 },
               ]}
             >
-              Backup & Offline
+              Backup & Dados
             </Text>
           </TouchableOpacity>
         </View>
@@ -326,8 +326,8 @@ export function CloudSyncModal({ visible, onClose }: CloudSyncModalProps) {
                     { backgroundColor: theme.colors.surface, borderColor: theme.colors.border },
                   ]}
                 >
-                  <View style={[styles.avatarCircle, { backgroundColor: theme.colors.primaryLight }]}>
-                    <Text style={[styles.avatarInitials, { color: theme.colors.primary, fontFamily: 'Nunito_800ExtraBold' }]}>
+                  <View style={[styles.avatarCircle, { backgroundColor: theme.colors.surfaceMuted }]}>
+                    <Text style={[styles.avatarInitials, { color: theme.colors.gold, fontFamily: 'Nunito_800ExtraBold' }]}>
                       {user.name.slice(0, 2).toUpperCase()}
                     </Text>
                   </View>
@@ -352,7 +352,7 @@ export function CloudSyncModal({ visible, onClose }: CloudSyncModalProps) {
                   <Ionicons name="cloud-done-outline" size={28} color="#2E7D32" />
                   <View style={styles.syncTextGroup}>
                     <Text style={[styles.syncStatusTitle, { color: theme.colors.text, fontFamily: 'Nunito_700Bold' }]}>
-                      Servidor Fastify Conectado
+                      Sincronização em Nuvem Ativa
                     </Text>
                     <Text style={[styles.syncStatusSub, { color: theme.colors.textSecondary, fontFamily: 'Nunito_400Regular' }]}>
                       {lastSyncedAt
@@ -364,7 +364,7 @@ export function CloudSyncModal({ visible, onClose }: CloudSyncModalProps) {
 
                 {/* Sync Button */}
                 <TouchableOpacity
-                  style={[styles.syncNowBtn, { backgroundColor: theme.colors.primary }]}
+                  style={[styles.syncNowBtn, { backgroundColor: theme.colors.gold }]}
                   onPress={handleSyncNow}
                   disabled={isSyncing}
                   accessibilityRole="button"
@@ -376,7 +376,7 @@ export function CloudSyncModal({ visible, onClose }: CloudSyncModalProps) {
                     <>
                       <Ionicons name="sync-outline" size={20} color="#FFFFFF" />
                       <Text style={[styles.syncNowText, { color: '#FFFFFF', fontFamily: 'Nunito_700Bold' }]}>
-                        Sincronizar Agora (Fastify / SQLite)
+                        Sincronizar Agora com a Nuvem
                       </Text>
                     </>
                   )}
@@ -407,7 +407,7 @@ export function CloudSyncModal({ visible, onClose }: CloudSyncModalProps) {
                       style={[
                         styles.tabBtnText,
                         {
-                          color: authMode === 'login' ? theme.colors.primary : theme.colors.textMuted,
+                          color: authMode === 'login' ? theme.colors.gold : theme.colors.textMuted,
                           fontFamily: authMode === 'login' ? 'Nunito_700Bold' : 'Nunito_600SemiBold',
                         },
                       ]}
@@ -425,7 +425,7 @@ export function CloudSyncModal({ visible, onClose }: CloudSyncModalProps) {
                       style={[
                         styles.tabBtnText,
                         {
-                          color: authMode === 'register' ? theme.colors.primary : theme.colors.textMuted,
+                          color: authMode === 'register' ? theme.colors.gold : theme.colors.textMuted,
                           fontFamily: authMode === 'register' ? 'Nunito_700Bold' : 'Nunito_600SemiBold',
                         },
                       ]}
@@ -436,7 +436,7 @@ export function CloudSyncModal({ visible, onClose }: CloudSyncModalProps) {
                 </View>
 
                 <Text style={[styles.formSub, { color: theme.colors.textSecondary, fontFamily: 'Nunito_400Regular' }]}>
-                  Sincronize seus versículos favoritos, anotações de estudo e progresso de leitura entre dispositivos através do back-end Fastify.
+                  Sincronize seus versículos favoritos, anotações de estudo e progresso de leitura com segurança entre seus dispositivos.
                 </Text>
 
                 {authMode === 'register' && (
@@ -484,7 +484,7 @@ export function CloudSyncModal({ visible, onClose }: CloudSyncModalProps) {
                 </View>
 
                 <TouchableOpacity
-                  style={[styles.submitBtn, { backgroundColor: theme.colors.primary }]}
+                  style={[styles.submitBtn, { backgroundColor: theme.colors.gold }]}
                   onPress={handleAuth}
                   disabled={isLoading}
                   accessibilityRole="button"
@@ -494,7 +494,7 @@ export function CloudSyncModal({ visible, onClose }: CloudSyncModalProps) {
                     <ActivityIndicator size="small" color="#FFFFFF" />
                   ) : (
                     <Text style={[styles.submitText, { color: '#FFFFFF', fontFamily: 'Nunito_700Bold' }]}>
-                      {authMode === 'login' ? 'Entrar com JWT' : 'Cadastrar Usuário'}
+                      {authMode === 'login' ? 'Entrar na Conta' : 'Cadastrar Conta'}
                     </Text>
                   )}
                 </TouchableOpacity>
@@ -511,19 +511,19 @@ export function CloudSyncModal({ visible, onClose }: CloudSyncModalProps) {
                 ]}
               >
                 <View style={styles.cardHeaderRow}>
-                  <Ionicons name="save-outline" size={22} color={theme.colors.primary} />
+                  <Ionicons name="save-outline" size={22} color={theme.colors.gold} />
                   <Text style={[styles.cardTitle, { color: theme.colors.text, fontFamily: 'Nunito_700Bold' }]}>
-                    Backup Local em JSON
+                    Backup & Restauração de Dados
                   </Text>
                 </View>
 
                 <Text style={[styles.cardDesc, { color: theme.colors.textSecondary, fontFamily: 'Nunito_400Regular' }]}>
-                  Exporte ou restaure todos os seus dados locais do SQLite (favoritos, destaques coloridos, anotações de estudo, progresso de leitura e recordes do quiz) em formato JSON validado com Zod.
+                  Exporte ou restaure seus dados (favoritos, destaques coloridos, anotações de estudo, progresso de leitura e histórico) com segurança em arquivo de backup.
                 </Text>
 
                 <View style={styles.backupActions}>
                   <TouchableOpacity
-                    style={[styles.backupBtn, { backgroundColor: theme.colors.primary }]}
+                    style={[styles.backupBtn, { backgroundColor: theme.colors.gold }]}
                     onPress={handleExportBackup}
                     disabled={isExporting}
                     accessibilityRole="button"
@@ -606,22 +606,22 @@ export function CloudSyncModal({ visible, onClose }: CloudSyncModalProps) {
                 ]}
               >
                 <View style={styles.cardHeaderRow}>
-                  <Ionicons name="wifi-outline" size={22} color={theme.colors.primary} />
+                  <Ionicons name="wifi-outline" size={22} color={theme.colors.gold} />
                   <Text style={[styles.cardTitle, { color: theme.colors.text, fontFamily: 'Nunito_700Bold' }]}>
-                    Fila Offline de Requisições
+                    Fila de Sincronização Pendente
                   </Text>
                 </View>
 
                 <Text style={[styles.cardDesc, { color: theme.colors.textSecondary, fontFamily: 'Nunito_400Regular' }]}>
-                  Quando o dispositivo estiver sem internet, alterações são enfileiradas localmente com política de retentativa automática.
+                  Quando você estiver sem internet, suas marcações e leituras são salvas com segurança no aparelho e sincronizadas automaticamente assim que a conexão retornar.
                 </Text>
 
                 <View style={styles.queueStatusRow}>
                   <Text style={[styles.queueCountLabel, { color: theme.colors.text, fontFamily: 'Nunito_600SemiBold' }]}>
                     Itens pendentes na fila:
                   </Text>
-                  <View style={[styles.queueBadge, { backgroundColor: theme.colors.primaryLight }]}>
-                    <Text style={[styles.queueBadgeText, { color: theme.colors.primary, fontFamily: 'Nunito_700Bold' }]}>
+                  <View style={[styles.queueBadge, { backgroundColor: theme.colors.surfaceMuted }]}>
+                    <Text style={[styles.queueBadgeText, { color: theme.colors.gold, fontFamily: 'Nunito_700Bold' }]}>
                       {queueCount}
                     </Text>
                   </View>
@@ -630,13 +630,13 @@ export function CloudSyncModal({ visible, onClose }: CloudSyncModalProps) {
                 {queueCount > 0 && (
                   <View style={styles.queueActionsRow}>
                     <TouchableOpacity
-                      style={[styles.drainBtn, { backgroundColor: theme.colors.primary }]}
+                      style={[styles.drainBtn, { backgroundColor: theme.colors.gold }]}
                       onPress={handleDrainQueue}
                       disabled={isSyncing}
                       accessibilityRole="button"
                     >
                       <Text style={[styles.drainBtnText, { color: '#FFFFFF', fontFamily: 'Nunito_700Bold' }]}>
-                        Processar Fila Agora
+                        Sincronizar Fila Agora
                       </Text>
                     </TouchableOpacity>
 

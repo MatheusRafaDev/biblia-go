@@ -456,12 +456,12 @@ export function QuizScreen() {
               <Ionicons name="close" size={24} color={theme.colors.text} />
             </TouchableOpacity>
 
-            <Text style={[styles.questionCounter, { color: theme.colors.primary, fontFamily: 'Nunito_700Bold' }]}>
+            <Text style={[styles.questionCounter, { color: theme.colors.gold, fontFamily: 'Nunito_700Bold' }]}>
               Pergunta {currentQuestionIndex + 1} de {activeQuestions.length}
             </Text>
 
-            <View style={[styles.currentScoreBadge, { backgroundColor: theme.colors.primaryLight }]}>
-              <Text style={[styles.currentScoreText, { color: theme.colors.primary, fontFamily: 'Nunito_700Bold' }]}>
+            <View style={[styles.currentScoreBadge, { backgroundColor: theme.colors.surfaceMuted }]}>
+              <Text style={[styles.currentScoreText, { color: theme.colors.gold, fontFamily: 'Nunito_700Bold' }]}>
                 {score} pts
               </Text>
             </View>
@@ -533,24 +533,24 @@ export function QuizScreen() {
 
           {/* Explanation Banner */}
           {isAnswered && (
-            <Card variant="pastelBlue" style={styles.explanationCard}>
+            <Card variant="surface" style={styles.explanationCard}>
               <View style={styles.expHeader}>
                 <View style={styles.expHeaderLeft}>
-                  <Ionicons name="book-outline" size={18} color={theme.colors.primary} />
-                  <Text style={[styles.expRef, { color: theme.colors.primary, fontFamily: 'Nunito_700Bold' }]}>
+                  <Ionicons name="book-outline" size={18} color={theme.colors.gold} />
+                  <Text style={[styles.expRef, { color: theme.colors.gold, fontFamily: 'Nunito_700Bold' }]}>
                     {currentQuestion.reference}
                   </Text>
                 </View>
                 <TouchableOpacity
-                  style={[styles.readRefBtn, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}
+                  style={[styles.readRefBtn, { backgroundColor: theme.colors.surfaceMuted, borderColor: theme.colors.border }]}
                   onPress={() => handleOpenReferenceInReader(currentQuestion.reference)}
                   accessibilityRole="button"
                   accessibilityLabel={`Ler ${currentQuestion.reference} no leitor bíblico`}
                 >
-                  <Text style={[styles.readRefBtnText, { color: theme.colors.primary, fontFamily: 'Nunito_700Bold' }]}>
+                  <Text style={[styles.readRefBtnText, { color: theme.colors.gold, fontFamily: 'Nunito_700Bold' }]}>
                     Ler no Texto
                   </Text>
-                  <Ionicons name="arrow-forward" size={13} color={theme.colors.primary} />
+                  <Ionicons name="arrow-forward" size={13} color={theme.colors.gold} />
                 </TouchableOpacity>
               </View>
               <Text style={[styles.expText, { color: theme.colors.text, fontFamily: 'Nunito_400Regular' }]}>
@@ -562,7 +562,7 @@ export function QuizScreen() {
           {/* Next Button */}
           {isAnswered && (
             <TouchableOpacity
-              style={[styles.nextButton, { backgroundColor: theme.colors.primary }]}
+              style={[styles.nextButton, { backgroundColor: theme.colors.gold }]}
               onPress={handleNextQuestion}
               accessibilityRole="button"
               accessibilityLabel="Avançar para a próxima pergunta"
@@ -578,12 +578,12 @@ export function QuizScreen() {
 
       {mode === 'result' && (
         <View style={styles.resultContainer}>
-          <Card variant="pastelYellow" style={styles.resultCard}>
-            <Ionicons name="trophy" size={60} color="#B78103" />
+          <Card variant="surface" style={styles.resultCard}>
+            <Ionicons name="trophy" size={60} color={theme.colors.gold} />
             <Text style={[styles.resultTitle, { color: theme.colors.text, fontFamily: 'Nunito_800ExtraBold' }]}>
               {getRankTitle(score)}
             </Text>
-            <Text style={[styles.resultScore, { color: theme.colors.primary, fontFamily: 'Nunito_800ExtraBold' }]}>
+            <Text style={[styles.resultScore, { color: theme.colors.gold, fontFamily: 'Nunito_800ExtraBold' }]}>
               {score} Pontos
             </Text>
             <Text style={[styles.resultSub, { color: theme.colors.textSecondary, fontFamily: 'Nunito_600SemiBold' }]}>
@@ -591,7 +591,7 @@ export function QuizScreen() {
             </Text>
 
             <TouchableOpacity
-              style={[styles.replayButton, { backgroundColor: theme.colors.primary }]}
+              style={[styles.replayButton, { backgroundColor: theme.colors.gold }]}
               onPress={() => setMode('home')}
               accessibilityRole="button"
               accessibilityLabel="Voltar ao início do quiz"

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   Modal,
   View,
@@ -12,6 +12,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '@/src/shared/hooks/useTheme';
 import { CANONICAL_BOOKS, BibleBook, BOOKS_BY_ID } from '@/src/shared/constants/books';
+import { parsePassageReference } from '@/src/shared/utils/passageParser';
 
 interface ComparePassageSelectorModalProps {
   visible: boolean;
@@ -38,6 +39,17 @@ export function ComparePassageSelectorModal({
   const [selectedChapter, setSelectedChapter] = useState(initialChapter);
   const [activeTestament, setActiveTestament] = useState<'OT' | 'NT'>('OT');
   const [searchQuery, setSearchQuery] = useState('');
+
+  const directPassageMatch = useMemo(() => {
+    return parsePassageReference(searchQuery);
+  }, [searchQuery]);
+
+  const handleQuickJump = () => {
+    if (!directPassageMatch) return;
+    onSelect(directPassageMatch.book.id, directPassageMatch.chapter, directPassageMatch.verse ?? 1);
+    setStep('book');
+    onClose();
+  };
 
   const filteredBooks = CANONICAL_BOOKS.filter((b) => {
     if (searchQuery.trim().length > 0) {
@@ -118,6 +130,36 @@ export function ComparePassageSelectorModal({
               />
             </View>
 
+            {/* Quick Passage Jump Banner */}
+            {directPassageMatch && (
+              <TouchableOpacity
+                style={[
+                  styles.quickJumpBanner,
+                  {
+                    backgroundColor: theme.colors.surfaceMuted,
+                    borderColor: theme.colors.gold,
+                  },
+                ]}
+                onPress={handleQuickJump}
+                accessibilityRole="button"
+                accessibilityLabel={`Comparar diretamente ${directPassageMatch.book.name} ${directPassageMatch.chapter}:${directPassageMatch.verse ?? 1}`}
+              >
+                <View style={styles.quickJumpLeft}>
+                  <Ionicons name="flash" size={18} color={theme.colors.gold} />
+                  <View>
+                    <Text style={[styles.quickJumpTitle, { color: theme.colors.gold, fontFamily: 'Nunito_700Bold' }]}>
+                      Comparar: {directPassageMatch.book.name} {directPassageMatch.chapter}
+                      {directPassageMatch.verse ? `:${directPassageMatch.verse}` : ''}
+                    </Text>
+                    <Text style={[styles.quickJumpSub, { color: theme.colors.textMuted, fontFamily: 'Nunito_400Regular' }]}>
+                      Toque para abrir este versículo diretamente
+                    </Text>
+                  </View>
+                </View>
+                <Ionicons name="arrow-forward" size={18} color={theme.colors.gold} />
+              </TouchableOpacity>
+            )}
+
             {searchQuery.trim().length === 0 && (
               <View style={[styles.tabBar, { backgroundColor: theme.colors.surfaceMuted }]}>
                 <TouchableOpacity
@@ -132,7 +174,7 @@ export function ComparePassageSelectorModal({
                     style={[
                       styles.tabText,
                       {
-                        color: activeTestament === 'OT' ? theme.colors.primary : theme.colors.textMuted,
+                        color: activeTestament === 'OT' ? theme.colors.gold : theme.colors.textMuted,
                         fontFamily: activeTestament === 'OT' ? 'Nunito_700Bold' : 'Nunito_600SemiBold',
                       },
                     ]}
@@ -153,7 +195,7 @@ export function ComparePassageSelectorModal({
                     style={[
                       styles.tabText,
                       {
-                        color: activeTestament === 'NT' ? theme.colors.primary : theme.colors.textMuted,
+                        color: activeTestament === 'NT' ? theme.colors.gold : theme.colors.textMuted,
                         fontFamily: activeTestament === 'NT' ? 'Nunito_700Bold' : 'Nunito_600SemiBold',
                       },
                     ]}
@@ -171,8 +213,8 @@ export function ComparePassageSelectorModal({
                   style={[
                     styles.bookCard,
                     {
-                      backgroundColor: b.id === selectedBook.id ? theme.colors.cardPastelBlue : theme.colors.surface,
-                      borderColor: b.id === selectedBook.id ? theme.colors.primary : theme.colors.border,
+                      backgroundColor: b.id === selectedBook.id ? theme.colors.surfaceMuted : theme.colors.surface,
+                      borderColor: b.id === selectedBook.id ? theme.colors.gold : theme.colors.border,
                     },
                   ]}
                   onPress={() => handleSelectBook(b)}
@@ -205,8 +247,8 @@ export function ComparePassageSelectorModal({
                   style={[
                     styles.numberBox,
                     {
-                      backgroundColor: ch === selectedChapter ? theme.colors.primary : theme.colors.surface,
-                      borderColor: ch === selectedChapter ? theme.colors.primary : theme.colors.border,
+                      backgroundColor: ch === selectedChapter ? theme.colors.gold : theme.colors.surface,
+                      borderColor: ch === selectedChapter ? theme.colors.gold : theme.colors.border,
                     },
                   ]}
                   onPress={() => handleSelectChapter(ch)}
@@ -313,6 +355,27 @@ const styles = StyleSheet.create({
   searchInput: {
     flex: 1,
     fontSize: 15,
+  },
+  quickJumpBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    padding: 12,
+    borderRadius: 12,
+    borderWidth: 1.5,
+    marginBottom: 12,
+  },
+  quickJumpLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    flex: 1,
+  },
+  quickJumpTitle: {
+    fontSize: 14,
+  },
+  quickJumpSub: {
+    fontSize: 12,
   },
   tabBar: {
     flexDirection: 'row',

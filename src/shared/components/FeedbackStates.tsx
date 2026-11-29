@@ -6,7 +6,7 @@ export function LoadingState({ message = 'Carregando dados...' }: { message?: st
   const theme = useAppTheme();
   return (
     <View style={[styles.center, { backgroundColor: theme.colors.background }]}>
-      <ActivityIndicator size="large" color={theme.colors.primary} />
+      <ActivityIndicator size="large" color={theme.colors.gold} />
       <Text
         style={[
           styles.message,
@@ -65,7 +65,7 @@ export function ErrorState({
           <TouchableOpacity
             style={[
               styles.retryButton,
-              { backgroundColor: theme.colors.primary },
+              { backgroundColor: theme.colors.gold },
             ]}
             onPress={onRetry}
             accessibilityRole="button"

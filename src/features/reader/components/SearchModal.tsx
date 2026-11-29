@@ -123,11 +123,11 @@ export function SearchModal({ visible, onClose }: SearchModalProps) {
       accessibilityLabel={`${item.book_name} ${item.chapter}:${item.verse}. ${item.text}`}
     >
       <View style={styles.resultHeader}>
-        <Text style={[styles.reference, { color: theme.colors.primary, fontFamily: 'Nunito_700Bold' }]}>
+        <Text style={[styles.reference, { color: theme.colors.gold, fontFamily: 'Nunito_700Bold' }]}>
           {item.book_name} {item.chapter}:{item.verse}
         </Text>
-        <View style={[styles.badge, { backgroundColor: theme.colors.primaryLight }]}>
-          <Text style={[styles.badgeText, { color: theme.colors.primary, fontFamily: 'Nunito_700Bold' }]}>
+        <View style={[styles.badge, { backgroundColor: theme.colors.surfaceMuted }]}>
+          <Text style={[styles.badgeText, { color: theme.colors.gold, fontFamily: 'Nunito_700Bold' }]}>
             {item.book_abbrev}
           </Text>
         </View>
@@ -157,7 +157,7 @@ export function SearchModal({ visible, onClose }: SearchModalProps) {
       )}%. ${item.text}`}
     >
       <View style={styles.resultHeader}>
-        <Text style={[styles.reference, { color: theme.colors.primary, fontFamily: 'Nunito_700Bold' }]}>
+        <Text style={[styles.reference, { color: theme.colors.gold, fontFamily: 'Nunito_700Bold' }]}>
           {item.bookName} {item.chapter}:{item.verse}
         </Text>
         <View style={[styles.scoreBadge, { backgroundColor: theme.colors.cardPastelGreen }]}>
@@ -173,9 +173,9 @@ export function SearchModal({ visible, onClose }: SearchModalProps) {
           {item.themeTags.map((t, idx) => (
             <View
               key={idx}
-              style={[styles.miniTag, { backgroundColor: theme.colors.primaryLight }]}
+              style={[styles.miniTag, { backgroundColor: theme.colors.surfaceMuted }]}
             >
-              <Text style={[styles.miniTagText, { color: theme.colors.primary, fontFamily: 'Nunito_600SemiBold' }]}>
+              <Text style={[styles.miniTagText, { color: theme.colors.gold, fontFamily: 'Nunito_600SemiBold' }]}>
                 #{t}
               </Text>
             </View>
@@ -310,7 +310,7 @@ export function SearchModal({ visible, onClose }: SearchModalProps) {
                     {
                       backgroundColor:
                         query.toLowerCase() === themeName.toLowerCase()
-                          ? theme.colors.primary
+                          ? theme.colors.gold
                           : theme.colors.surface,
                       borderColor: theme.colors.border,
                     },

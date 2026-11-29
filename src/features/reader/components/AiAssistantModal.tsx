@@ -67,13 +67,13 @@ export function AiAssistantModal({ visible, onClose }: AiAssistantModalProps) {
         <View style={[styles.header, { borderBottomColor: theme.colors.border }]}>
           <View style={styles.headerInfo}>
             <View style={styles.badgeRow}>
-              <Ionicons name="sparkles" size={18} color={theme.colors.primary} />
+              <Ionicons name="sparkles" size={18} color={theme.colors.gold} />
               <Text style={[styles.headerTitle, { color: theme.colors.text, fontFamily: 'Nunito_800ExtraBold' }]}>
-                Assistente Bíblico RAG
+                Assistente de Dúvidas Bíblicas
               </Text>
             </View>
             <Text style={[styles.headerSub, { color: theme.colors.textMuted, fontFamily: 'Nunito_400Regular' }]}>
-              Respostas com fundamentação e citação estrita de versículos
+              Respostas fundamentadas com versículos sagrados
             </Text>
           </View>
 
@@ -100,7 +100,7 @@ export function AiAssistantModal({ visible, onClose }: AiAssistantModalProps) {
             />
 
             <TouchableOpacity
-              style={[styles.sendBtn, { backgroundColor: theme.colors.primary }]}
+              style={[styles.sendBtn, { backgroundColor: theme.colors.gold }]}
               onPress={() => handleAsk()}
               disabled={isLoading || !question.trim()}
               accessibilityRole="button"
@@ -152,8 +152,8 @@ export function AiAssistantModal({ visible, onClose }: AiAssistantModalProps) {
             <View style={styles.responseSection}>
               <Card variant="surface" style={styles.answerCard}>
                 <View style={styles.answerHeader}>
-                  <Ionicons name="chatbubble-ellipses-outline" size={20} color={theme.colors.primary} />
-                  <Text style={[styles.answerHeaderTitle, { color: theme.colors.primary, fontFamily: 'Nunito_700Bold' }]}>
+                  <Ionicons name="chatbubble-ellipses-outline" size={20} color={theme.colors.gold} />
+                  <Text style={[styles.answerHeaderTitle, { color: theme.colors.gold, fontFamily: 'Nunito_700Bold' }]}>
                     Explicação Teológica & Pastoral
                   </Text>
                 </View>
@@ -168,13 +168,13 @@ export function AiAssistantModal({ visible, onClose }: AiAssistantModalProps) {
               </Text>
 
               {response.citations.map((c, idx) => (
-                <Card key={idx} variant="pastelBlue" style={styles.citationCard}>
+                <Card key={idx} variant="surface" style={styles.citationCard}>
                   <View style={styles.citationHeader}>
-                    <Text style={[styles.citationRef, { color: theme.colors.primary, fontFamily: 'Nunito_800ExtraBold' }]}>
+                    <Text style={[styles.citationRef, { color: theme.colors.gold, fontFamily: 'Nunito_800ExtraBold' }]}>
                       {c.bookName} {c.chapter}:{c.verse}
                     </Text>
                     <TouchableOpacity
-                      style={[styles.openCitationBtn, { backgroundColor: theme.colors.primary }]}
+                      style={[styles.openCitationBtn, { backgroundColor: theme.colors.gold }]}
                       onPress={() => handleOpenCitation(c.bookId, c.chapter, c.verse)}
                       accessibilityRole="button"
                       accessibilityLabel={`Ler ${c.bookName} ${c.chapter}:${c.verse} no leitor`}

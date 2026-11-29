@@ -72,7 +72,7 @@ export function CharacterGraphScreen() {
             Genealogias & Personagens
           </Text>
           <Text style={[styles.sub, { color: theme.colors.textMuted, fontFamily: 'Nunito_400Regular' }]}>
-            Linhagem Theographic ilustrada de Adão a Jesus Cristo
+            Linhagem sagrada e personagens ilustrados de Adão a Jesus Cristo
           </Text>
         </View>
 
@@ -261,16 +261,14 @@ export function CharacterGraphScreen() {
                       y2={targetNode.y}
                       stroke={
                         isEdgeActive
-                          ? theme.isDark
-                            ? '#60A5FA'
-                            : '#3B6EF5'
+                          ? theme.colors.gold
                           : theme.isDark
-                          ? '#334155'
-                          : '#E2E8F0'
+                          ? '#2A2724'
+                          : '#E6E0D2'
                       }
                       strokeWidth={isEdgeActive ? 3 : 1.5}
                       strokeDasharray={edge.relationship === 'irmao_de' ? '4,4' : undefined}
-                      opacity={isEdgeActive ? 0.9 : 0.25}
+                      opacity={isEdgeActive ? 0.9 : 0.3}
                     />
                   );
                 })}
@@ -371,7 +369,7 @@ export function CharacterGraphScreen() {
                     styles.galleryIllustrationWrapper,
                     {
                       borderColor: char.color,
-                      backgroundColor: theme.isDark ? '#1E293B' : '#F8FAFC',
+                      backgroundColor: theme.colors.surfaceMuted,
                     },
                   ]}
                 >
@@ -545,7 +543,7 @@ export function CharacterGraphScreen() {
                     styles.modalIllustrationFrame,
                     {
                       borderColor: selectedCharacter.color,
-                      backgroundColor: theme.isDark ? '#1E293B' : '#F1F5F9',
+                      backgroundColor: theme.colors.surfaceMuted,
                     },
                   ]}
                 >
@@ -599,7 +597,7 @@ export function CharacterGraphScreen() {
                 <Text
                   style={[
                     styles.modalSub,
-                    { color: theme.colors.primary, fontFamily: 'Nunito_700Bold' },
+                    { color: theme.colors.gold, fontFamily: 'Nunito_700Bold' },
                   ]}
                 >
                   {selectedCharacter.title}
@@ -607,7 +605,7 @@ export function CharacterGraphScreen() {
 
                 {selectedCharacter.symbolLabel && (
                   <View style={styles.symbolLabelRow}>
-                    <Ionicons name="sparkles" size={15} color="#F59E0B" />
+                    <Ionicons name="sparkles" size={15} color={theme.colors.gold} />
                     <Text
                       style={[
                         styles.modalSymbolText,
@@ -658,12 +656,12 @@ export function CharacterGraphScreen() {
                       <Text
                         style={[
                           styles.verseRef,
-                          { color: theme.colors.primary, fontFamily: 'Nunito_700Bold' },
+                          { color: theme.colors.gold, fontFamily: 'Nunito_700Bold' },
                         ]}
                       >
                         {v.bookName} {v.chapter}:{v.verse}
                       </Text>
-                      <Ionicons name="open-outline" size={16} color={theme.colors.primary} />
+                      <Ionicons name="open-outline" size={16} color={theme.colors.gold} />
                     </View>
                     <Text
                       style={[

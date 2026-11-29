@@ -179,7 +179,7 @@ export function CreateCustomPlanModal({
         {/* Header */}
         <View style={[styles.header, { borderBottomColor: theme.colors.border }]}>
           <Text style={[styles.title, { color: theme.colors.text, fontFamily: 'Nunito_800ExtraBold' }]}>
-            Novo Plano Personalizado 🗓️
+            Novo Plano de Leitura
           </Text>
           <TouchableOpacity
             onPress={onClose}
@@ -227,8 +227,8 @@ export function CreateCustomPlanModal({
                     style={[
                       styles.presetCard,
                       {
-                        backgroundColor: isSelected ? theme.colors.primaryLight : theme.colors.surface,
-                        borderColor: isSelected ? theme.colors.primary : theme.colors.border,
+                        backgroundColor: isSelected ? theme.colors.surfaceMuted : theme.colors.surface,
+                        borderColor: isSelected ? theme.colors.gold : theme.colors.border,
                       },
                     ]}
                     onPress={() => handleSelectPreset(preset)}
@@ -238,14 +238,14 @@ export function CreateCustomPlanModal({
                     <Ionicons
                       name={preset.icon}
                       size={22}
-                      color={isSelected ? theme.colors.primary : theme.colors.textMuted}
+                      color={isSelected ? theme.colors.gold : theme.colors.textMuted}
                     />
                     <View style={styles.presetTextGroup}>
                       <Text
                         style={[
                           styles.presetLabel,
                           {
-                            color: isSelected ? theme.colors.primary : theme.colors.text,
+                            color: isSelected ? theme.colors.gold : theme.colors.text,
                             fontFamily: 'Nunito_700Bold',
                           },
                         ]}
@@ -262,7 +262,7 @@ export function CreateCustomPlanModal({
                       </Text>
                     </View>
                     {isSelected && (
-                      <Ionicons name="checkmark-circle" size={20} color={theme.colors.primary} />
+                      <Ionicons name="checkmark-circle" size={20} color={theme.colors.gold} />
                     )}
                   </TouchableOpacity>
                 );
@@ -284,8 +284,8 @@ export function CreateCustomPlanModal({
                     style={[
                       styles.durationChip,
                       {
-                        backgroundColor: isSelected ? theme.colors.primary : theme.colors.surface,
-                        borderColor: isSelected ? theme.colors.primary : theme.colors.border,
+                        backgroundColor: isSelected ? theme.colors.gold : theme.colors.surface,
+                        borderColor: isSelected ? theme.colors.gold : theme.colors.border,
                       },
                     ]}
                     onPress={() => setDurationDays(days)}
@@ -313,14 +313,14 @@ export function CreateCustomPlanModal({
             style={[
               styles.summaryCard,
               {
-                backgroundColor: theme.colors.cardPastelBlue,
+                backgroundColor: theme.colors.surfaceMuted,
                 borderColor: theme.colors.border,
               },
             ]}
           >
             <View style={styles.summaryRow}>
               <View style={styles.summaryItem}>
-                <Ionicons name="layers-outline" size={20} color={theme.colors.primary} />
+                <Ionicons name="layers-outline" size={20} color={theme.colors.gold} />
                 <Text style={[styles.summaryVal, { color: theme.colors.text, fontFamily: 'Nunito_800ExtraBold' }]}>
                   {totalChapters}
                 </Text>
@@ -330,7 +330,7 @@ export function CreateCustomPlanModal({
               </View>
 
               <View style={styles.summaryItem}>
-                <Ionicons name="calendar-outline" size={20} color={theme.colors.primary} />
+                <Ionicons name="calendar-outline" size={20} color={theme.colors.gold} />
                 <Text style={[styles.summaryVal, { color: theme.colors.text, fontFamily: 'Nunito_800ExtraBold' }]}>
                   {durationDays}
                 </Text>
@@ -340,7 +340,7 @@ export function CreateCustomPlanModal({
               </View>
 
               <View style={styles.summaryItem}>
-                <Ionicons name="speedometer-outline" size={20} color={theme.colors.primary} />
+                <Ionicons name="speedometer-outline" size={20} color={theme.colors.gold} />
                 <Text style={[styles.summaryVal, { color: theme.colors.text, fontFamily: 'Nunito_800ExtraBold' }]}>
                   ~{avgChaptersPerDay}
                 </Text>
@@ -362,7 +362,7 @@ export function CreateCustomPlanModal({
 
           {/* Submit Button */}
           <TouchableOpacity
-            style={[styles.createBtn, { backgroundColor: theme.colors.primary }]}
+            style={[styles.createBtn, { backgroundColor: theme.colors.gold }]}
             onPress={handleCreate}
             disabled={createPlanMutation.isPending}
             accessibilityRole="button"
@@ -372,7 +372,7 @@ export function CreateCustomPlanModal({
               <ActivityIndicator color="#FFFFFF" size="small" />
             ) : (
               <>
-                <Ionicons name="sparkles" size={20} color="#FFFFFF" />
+                <Ionicons name="book-outline" size={20} color="#FFFFFF" />
                 <Text style={[styles.createBtnText, { fontFamily: 'Nunito_700Bold' }]}>
                   Gerar e Iniciar Plano
                 </Text>

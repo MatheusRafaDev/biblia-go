@@ -222,11 +222,11 @@ export function BookSelectorModal({ visible, onClose }: BookSelectorModalProps) 
                         {
                           backgroundColor:
                             item.bookId === currentBookId && item.chapter === currentChapter
-                              ? theme.colors.primaryLight
+                              ? theme.colors.cardPastelYellow
                               : theme.colors.surface,
                           borderColor:
                             item.bookId === currentBookId && item.chapter === currentChapter
-                              ? theme.colors.primary
+                              ? theme.colors.gold
                               : theme.colors.border,
                         },
                       ]}
@@ -243,7 +243,7 @@ export function BookSelectorModal({ visible, onClose }: BookSelectorModalProps) 
                           {
                             color:
                               item.bookId === currentBookId && item.chapter === currentChapter
-                                ? theme.colors.primary
+                                ? theme.colors.gold
                                 : theme.colors.text,
                             fontFamily: 'Nunito_600SemiBold',
                           },

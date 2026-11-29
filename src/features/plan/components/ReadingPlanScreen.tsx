@@ -82,13 +82,13 @@ export function ReadingPlanScreen() {
           Planos de Leitura
         </Text>
         <TouchableOpacity
-          style={[styles.newPlanBtn, { backgroundColor: theme.colors.primaryLight, borderColor: theme.colors.primary }]}
+          style={[styles.newPlanBtn, { backgroundColor: theme.colors.surfaceMuted, borderColor: theme.colors.gold }]}
           onPress={() => setCreatePlanModalVisible(true)}
           accessibilityRole="button"
           accessibilityLabel="Criar novo plano de leitura personalizado"
         >
-          <Ionicons name="add" size={18} color={theme.colors.primary} />
-          <Text style={[styles.newPlanBtnText, { color: theme.colors.primary, fontFamily: 'Nunito_700Bold' }]}>
+          <Ionicons name="add" size={18} color={theme.colors.gold} />
+          <Text style={[styles.newPlanBtnText, { color: theme.colors.gold, fontFamily: 'Nunito_700Bold' }]}>
             Novo Plano
           </Text>
         </TouchableOpacity>
@@ -114,7 +114,7 @@ export function ReadingPlanScreen() {
                   style={[
                     styles.planTabText,
                     {
-                      color: isActive ? theme.colors.primary : theme.colors.textMuted,
+                      color: isActive ? theme.colors.gold : theme.colors.textMuted,
                       fontFamily: isActive ? 'Nunito_700Bold' : 'Nunito_600SemiBold',
                     },
                   ]}
@@ -221,7 +221,7 @@ export function ReadingPlanScreen() {
         {/* Daily Reminder Card */}
         <Card variant="surface" style={styles.reminderCard}>
           <View style={styles.reminderInfo}>
-            <Ionicons name="notifications-outline" size={24} color={theme.colors.primary} />
+            <Ionicons name="notifications-outline" size={24} color={theme.colors.gold} />
             <View style={styles.reminderTextGroup}>
               <Text style={[styles.reminderTitle, { color: theme.colors.text, fontFamily: 'Nunito_700Bold' }]}>
                 Lembrete Diário
@@ -235,8 +235,8 @@ export function ReadingPlanScreen() {
           <Switch
             value={reminderEnabled}
             onValueChange={handleToggleReminder}
-            trackColor={{ false: theme.colors.border, true: theme.colors.primaryLight }}
-            thumbColor={reminderEnabled ? theme.colors.primary : '#F4F3F4'}
+            trackColor={{ false: theme.colors.border, true: theme.isDark ? '#5B4119' : '#FDE68A' }}
+            thumbColor={reminderEnabled ? theme.colors.gold : '#F4F3F4'}
             accessibilityLabel="Ativar lembrete diário de leitura"
           />
         </Card>
@@ -277,7 +277,7 @@ export function ReadingPlanScreen() {
         </Text>
 
         {isLoading ? (
-          <ActivityIndicator size="large" color={theme.colors.primary} style={styles.loading} />
+          <ActivityIndicator size="large" color={theme.colors.gold} style={styles.loading} />
         ) : (
           <View style={styles.daysList}>
             {dayReadings?.map((item) => {
@@ -289,7 +289,7 @@ export function ReadingPlanScreen() {
                     styles.dayRow,
                     {
                       backgroundColor: isDone ? theme.colors.cardPastelGreen : theme.colors.surface,
-                      borderColor: isDone ? '#A7F3D0' : theme.colors.border,
+                      borderColor: isDone ? (theme.isDark ? '#065F46' : '#A7F3D0') : theme.colors.border,
                     },
                   ]}
                 >
@@ -298,8 +298,8 @@ export function ReadingPlanScreen() {
                     style={[
                       styles.checkbox,
                       {
-                        backgroundColor: isDone ? theme.colors.primary : 'transparent',
-                        borderColor: isDone ? theme.colors.primary : theme.colors.border,
+                        backgroundColor: isDone ? theme.colors.gold : 'transparent',
+                        borderColor: isDone ? theme.colors.gold : theme.colors.border,
                       },
                     ]}
                     onPress={() => toggleDayMutation.mutate(item.day_number)}
@@ -317,7 +317,7 @@ export function ReadingPlanScreen() {
                     accessibilityRole="button"
                     accessibilityLabel={`Ler dia ${item.day_number}: ${item.passage_reference}`}
                   >
-                    <Text style={[styles.dayBadge, { color: theme.colors.primary, fontFamily: 'Nunito_700Bold' }]}>
+                    <Text style={[styles.dayBadge, { color: theme.colors.gold, fontFamily: 'Nunito_700Bold' }]}>
                       Dia {item.day_number}
                     </Text>
                     <Text

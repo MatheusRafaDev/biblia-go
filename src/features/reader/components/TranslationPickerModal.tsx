@@ -75,7 +75,7 @@ export function TranslationPickerModal({ visible, onClose }: TranslationPickerMo
 
         {isDownloading && (
           <View style={[styles.progressBox, { backgroundColor: theme.colors.cardPastelYellow }]}>
-            <ActivityIndicator size="small" color={theme.colors.primary} />
+            <ActivityIndicator size="small" color={theme.colors.gold} />
             <Text style={[styles.progressText, { color: theme.colors.text, fontFamily: 'Nunito_600SemiBold' }]}>
               {progress.message || 'Baixando tradução...'}
             </Text>
@@ -128,13 +128,13 @@ export function TranslationPickerModal({ visible, onClose }: TranslationPickerMo
 
                 {!isDownloaded && (
                   <TouchableOpacity
-                    style={[styles.downloadIconBtn, { backgroundColor: theme.colors.primaryLight }]}
+                    style={[styles.downloadIconBtn, { backgroundColor: theme.colors.surfaceMuted }]}
                     onPress={() => handleDownload(t.id)}
                     disabled={isDownloading}
                     accessibilityRole="button"
                     accessibilityLabel={`Baixar versão ${t.id} para uso offline`}
                   >
-                    <Ionicons name="cloud-download-outline" size={20} color={theme.colors.primary} />
+                    <Ionicons name="cloud-download-outline" size={20} color={theme.colors.gold} />
                   </TouchableOpacity>
                 )}
               </TouchableOpacity>

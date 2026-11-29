@@ -180,7 +180,7 @@ export function ReaderOptionsModal({
               <Ionicons
                 name={theme.isDark ? 'sunny-outline' : 'moon-outline'}
                 size={20}
-                color={theme.isDark ? '#E57A00' : theme.colors.primary}
+                color={theme.colors.gold}
               />
               <Text style={[styles.rowLabel, { color: theme.colors.text, fontFamily: 'Nunito_700Bold' }]}>
                 Tema Visual
