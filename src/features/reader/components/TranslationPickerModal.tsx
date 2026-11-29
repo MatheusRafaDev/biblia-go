@@ -93,8 +93,8 @@ export function TranslationPickerModal({ visible, onClose }: TranslationPickerMo
                 style={[
                   styles.card,
                   {
-                    backgroundColor: isSelected ? theme.colors.cardPastelBlue : theme.colors.surface,
-                    borderColor: isSelected ? theme.colors.primary : theme.colors.border,
+                    backgroundColor: isSelected ? theme.colors.cardPastelYellow : theme.colors.surface,
+                    borderColor: isSelected ? theme.colors.gold : theme.colors.border,
                   },
                 ]}
                 onPress={() => handleSelect(t.id)}

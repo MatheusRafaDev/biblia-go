@@ -25,8 +25,10 @@ import { CloudSyncModal } from './CloudSyncModal';
 import { AiAssistantModal } from './AiAssistantModal';
 import { ReaderOptionsModal } from './ReaderOptionsModal';
 import { AudioReaderBar } from './AudioReaderBar';
+import { DailyVerseModal } from '@/src/features/daily/components/DailyVerseModal';
 import { LoadingState, EmptyState } from '@/src/shared/components/FeedbackStates';
 import { formatChapterForShare } from '../utils/copyChapter';
+import { estimateReadingTimeMinutes, formatReadingTime } from '../utils/readingTime';
 
 export function BibleReader() {
   const theme = useAppTheme();
@@ -45,6 +47,7 @@ export function BibleReader() {
   const [cloudSyncModalVisible, setCloudSyncModalVisible] = useState(false);
   const [aiModalVisible, setAiModalVisible] = useState(false);
   const [optionsModalVisible, setOptionsModalVisible] = useState(false);
+  const [dailyVerseModalVisible, setDailyVerseModalVisible] = useState(false);
   const [copyFeedback, setCopyFeedback] = useState(false);
   const [audioPlaying, setAudioPlaying] = useState(false);
   const [activeAudioVerse, setActiveAudioVerse] = useState<number | null>(null);
@@ -256,6 +259,12 @@ export function BibleReader() {
             <Text style={[styles.chapterSubtitle, { color: theme.colors.gold, fontFamily: 'Nunito_700Bold' }]}>
               Capítulo {currentChapter}
             </Text>
+            <View style={styles.metaRow}>
+              <Ionicons name="time-outline" size={13} color={theme.colors.textMuted} />
+              <Text style={[styles.metaText, { color: theme.colors.textMuted, fontFamily: 'Nunito_600SemiBold' }]}>
+                {verses.length} versículos • {formatReadingTime(estimateReadingTimeMinutes(verses))}
+              </Text>
+            </View>
             <View style={[styles.sacredDivider, { backgroundColor: theme.colors.border }]} />
           </View>
 
@@ -274,6 +283,41 @@ export function BibleReader() {
               />
             );
           })}
+
+          {/* End of Chapter Card */}
+          <View
+            style={[
+              styles.endOfChapterCard,
+              { backgroundColor: theme.colors.surfaceMuted, borderColor: theme.colors.border },
+            ]}
+          >
+            <Ionicons name="sparkles-outline" size={22} color={theme.colors.gold} />
+            <Text style={[styles.endOfChapterTitle, { color: theme.colors.text, fontFamily: 'Nunito_800ExtraBold' }]}>
+              Fim de {currentBook.name} {currentChapter}
+            </Text>
+            <Text style={[styles.endOfChapterSub, { color: theme.colors.textMuted, fontFamily: 'Nunito_600SemiBold' }]}>
+              {isLastChapter
+                ? 'Você concluiu o último capítulo da Bíblia Sagrada!'
+                : `Próximo: ${
+                    currentChapter < currentBook.chaptersCount
+                      ? `${currentBook.name} ${currentChapter + 1}`
+                      : `${CANONICAL_BOOKS.find((b) => b.id === currentBook.id + 1)?.name ?? 'Próximo Livro'} 1`
+                  }`}
+            </Text>
+            {!isLastChapter && (
+              <TouchableOpacity
+                style={[styles.nextChapterActionBtn, { backgroundColor: theme.colors.gold }]}
+                onPress={handleNextChapter}
+                accessibilityRole="button"
+                accessibilityLabel="Continuar para o próximo capítulo"
+              >
+                <Text style={[styles.nextChapterActionBtnText, { fontFamily: 'Nunito_700Bold' }]}>
+                  Continuar Leitura
+                </Text>
+                <Ionicons name="chevron-forward" size={16} color="#FFFFFF" />
+              </TouchableOpacity>
+            )}
+          </View>
         </ScrollView>
       ) : (
         <EmptyState
@@ -399,6 +443,12 @@ export function BibleReader() {
         onOpenCloud={() => setCloudSyncModalVisible(true)}
         onCopyChapter={handleCopyChapter}
         onStartAudio={() => setAudioPlaying(true)}
+        onOpenDailyVerse={() => setDailyVerseModalVisible(true)}
+      />
+
+      <DailyVerseModal
+        visible={dailyVerseModalVisible}
+        onClose={() => setDailyVerseModalVisible(false)}
       />
     </SafeAreaView>
   );
@@ -473,6 +523,36 @@ const styles = StyleSheet.create({
     paddingTop: 12,
     paddingBottom: 90,
   },
+  endOfChapterCard: {
+    marginTop: 28,
+    marginBottom: 20,
+    padding: 20,
+    borderRadius: 16,
+    borderWidth: 1,
+    alignItems: 'center',
+    gap: 8,
+  },
+  endOfChapterTitle: {
+    fontSize: 18,
+    textAlign: 'center',
+  },
+  endOfChapterSub: {
+    fontSize: 13,
+    textAlign: 'center',
+  },
+  nextChapterActionBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+    borderRadius: 12,
+    marginTop: 8,
+  },
+  nextChapterActionBtnText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+  },
   chapterHeader: {
     alignItems: 'center',
     marginTop: 18,
@@ -485,6 +565,15 @@ const styles = StyleSheet.create({
   },
   chapterSubtitle: {
     fontSize: 15,
+  },
+  metaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    marginTop: 4,
+  },
+  metaText: {
+    fontSize: 12,
   },
   sacredDivider: {
     width: 48,

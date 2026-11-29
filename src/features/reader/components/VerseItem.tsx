@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, TouchableOpacity, TextInput, StyleSheet, Share } from 'react-native';
+import { View, Text, TouchableOpacity, TextInput, StyleSheet, Share, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useAppTheme } from '@/src/shared/hooks/useTheme';
@@ -32,6 +32,7 @@ export function VerseItem({
 }: VerseItemProps) {
   const theme = useAppTheme();
   const fontSize = useReaderStore((s) => s.fontSize);
+  const fontFamilyPreference = useReaderStore((s) => s.fontFamilyPreference);
   const currentChapter = useReaderStore((s) => s.currentChapter);
   const currentTranslation = useReaderStore((s) => s.currentTranslation);
   const currentBook = useCurrentBook();
@@ -143,7 +144,10 @@ export function VerseItem({
               color: theme.colors.text,
               fontSize,
               lineHeight: Math.round(fontSize * 1.72),
-              fontFamily: 'Nunito_400Regular',
+              fontFamily:
+                fontFamilyPreference === 'serif'
+                  ? Platform.select({ ios: 'Georgia', android: 'serif', default: 'Georgia, serif' })
+                  : 'Nunito_400Regular',
             },
           ]}
         >

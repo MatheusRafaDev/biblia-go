@@ -125,8 +125,8 @@ export function BookSelectorModal({ visible, onClose }: BookSelectorModalProps) 
                     style={[
                       styles.chapterBox,
                       {
-                        backgroundColor: isCurrent ? theme.colors.primary : theme.colors.surface,
-                        borderColor: isCurrent ? theme.colors.primary : theme.colors.border,
+                        backgroundColor: isCurrent ? theme.colors.gold : theme.colors.surface,
+                        borderColor: isCurrent ? theme.colors.gold : theme.colors.border,
                       },
                     ]}
                     onPress={() => handleSelectChapter(ch)}
@@ -238,7 +238,7 @@ export function BookSelectorModal({ visible, onClose }: BookSelectorModalProps) 
                     style={[
                       styles.tabText,
                       {
-                        color: activeTestament === 'OT' ? theme.colors.primary : theme.colors.textMuted,
+                        color: activeTestament === 'OT' ? theme.colors.gold : theme.colors.textMuted,
                         fontFamily: activeTestament === 'OT' ? 'Nunito_700Bold' : 'Nunito_600SemiBold',
                       },
                     ]}
@@ -260,7 +260,7 @@ export function BookSelectorModal({ visible, onClose }: BookSelectorModalProps) 
                     style={[
                       styles.tabText,
                       {
-                        color: activeTestament === 'NT' ? theme.colors.primary : theme.colors.textMuted,
+                        color: activeTestament === 'NT' ? theme.colors.gold : theme.colors.textMuted,
                         fontFamily: activeTestament === 'NT' ? 'Nunito_700Bold' : 'Nunito_600SemiBold',
                       },
                     ]}
@@ -281,8 +281,8 @@ export function BookSelectorModal({ visible, onClose }: BookSelectorModalProps) 
                     style={[
                       styles.bookCard,
                       {
-                        backgroundColor: isCurrent ? theme.colors.cardPastelBlue : theme.colors.surface,
-                        borderColor: isCurrent ? theme.colors.primary : theme.colors.border,
+                        backgroundColor: isCurrent ? theme.colors.cardPastelYellow : theme.colors.surface,
+                        borderColor: isCurrent ? theme.colors.gold : theme.colors.border,
                       },
                     ]}
                     onPress={() => handleSelectBook(b)}
@@ -293,8 +293,8 @@ export function BookSelectorModal({ visible, onClose }: BookSelectorModalProps) 
                       <Text style={[styles.bookName, { color: theme.colors.text, fontFamily: 'Nunito_700Bold' }]}>
                         {b.name}
                       </Text>
-                      <View style={[styles.abbrevBadge, { backgroundColor: theme.colors.primaryLight }]}>
-                        <Text style={[styles.abbrevText, { color: theme.colors.primary, fontFamily: 'Nunito_700Bold' }]}>
+                      <View style={[styles.abbrevBadge, { backgroundColor: isCurrent ? theme.colors.surface : theme.colors.cardPastelYellow }]}>
+                        <Text style={[styles.abbrevText, { color: theme.colors.gold, fontFamily: 'Nunito_700Bold' }]}>
                           {b.abbrev}
                         </Text>
                       </View>

@@ -65,7 +65,7 @@ export function SearchModal({ visible, onClose }: SearchModalProps) {
         setSemanticResults(res);
       } catch {
         setSemanticError(
-          'Não foi possível conectar ao servidor Fastify para busca semântica. Verifique sua conexão ou use a aba FTS5 Offline.'
+          'Não foi possível carregar sugestões temáticas online no momento. Você pode pesquisar normalmente na aba Texto Bíblico.'
         );
       } finally {
         setIsSemanticLoading(false);
@@ -197,8 +197,8 @@ export function SearchModal({ visible, onClose }: SearchModalProps) {
               autoFocus
               placeholder={
                 searchMode === 'fts'
-                  ? 'Buscar palavra exata (FTS5)... Ex: amor, princípio'
-                  : 'Buscar por tema ou emoção... Ex: ansiedade, medo'
+                  ? 'Buscar no texto bíblico... Ex: amor, princípio, oração'
+                  : 'Buscar por tema ou momento... Ex: consolo, paz, esperança'
               }
               placeholderTextColor={theme.colors.textMuted}
               value={query}
@@ -225,7 +225,7 @@ export function SearchModal({ visible, onClose }: SearchModalProps) {
             accessibilityLabel="Fechar busca"
             style={styles.cancelButton}
           >
-            <Text style={[styles.cancelText, { color: theme.colors.primary, fontFamily: 'Nunito_700Bold' }]}>
+            <Text style={[styles.cancelText, { color: theme.colors.gold, fontFamily: 'Nunito_700Bold' }]}>
               Fechar
             </Text>
           </TouchableOpacity>
@@ -240,23 +240,23 @@ export function SearchModal({ visible, onClose }: SearchModalProps) {
             ]}
             onPress={() => setSearchMode('fts')}
             accessibilityRole="tab"
-            accessibilityLabel="Busca textual offline SQLite FTS5"
+            accessibilityLabel="Busca textual na Bíblia"
           >
             <Ionicons
-              name="flash-outline"
+              name="book-outline"
               size={16}
-              color={searchMode === 'fts' ? theme.colors.primary : theme.colors.textMuted}
+              color={searchMode === 'fts' ? theme.colors.gold : theme.colors.textMuted}
             />
             <Text
               style={[
                 styles.tabText,
                 {
-                  color: searchMode === 'fts' ? theme.colors.primary : theme.colors.textMuted,
+                  color: searchMode === 'fts' ? theme.colors.gold : theme.colors.textMuted,
                   fontFamily: searchMode === 'fts' ? 'Nunito_700Bold' : 'Nunito_600SemiBold',
                 },
               ]}
             >
-              FTS5 Offline (Palavra Exata)
+              Texto Bíblico
             </Text>
           </TouchableOpacity>
 
@@ -267,23 +267,23 @@ export function SearchModal({ visible, onClose }: SearchModalProps) {
             ]}
             onPress={() => setSearchMode('semantic')}
             accessibilityRole="tab"
-            accessibilityLabel="Busca semântica por temas e IA Fastify"
+            accessibilityLabel="Busca por temas e sentimentos"
           >
             <Ionicons
               name="sparkles-outline"
               size={16}
-              color={searchMode === 'semantic' ? theme.colors.primary : theme.colors.textMuted}
+              color={searchMode === 'semantic' ? theme.colors.gold : theme.colors.textMuted}
             />
             <Text
               style={[
                 styles.tabText,
                 {
-                  color: searchMode === 'semantic' ? theme.colors.primary : theme.colors.textMuted,
+                  color: searchMode === 'semantic' ? theme.colors.gold : theme.colors.textMuted,
                   fontFamily: searchMode === 'semantic' ? 'Nunito_700Bold' : 'Nunito_600SemiBold',
                 },
               ]}
             >
-              Semântica & Temas (IA)
+              Temas & Momentos
             </Text>
           </TouchableOpacity>
         </View>
@@ -337,16 +337,16 @@ export function SearchModal({ visible, onClose }: SearchModalProps) {
         {searchMode === 'fts' ? (
           isFtsLoading || isFtsFetching ? (
             <View style={styles.centered}>
-              <ActivityIndicator size="large" color={theme.colors.primary} />
+              <ActivityIndicator size="large" color={theme.colors.gold} />
               <Text style={[styles.infoText, { color: theme.colors.textSecondary, fontFamily: 'Nunito_600SemiBold' }]}>
-                Pesquisando no SQLite FTS5...
+                Pesquisando nas Escrituras...
               </Text>
             </View>
           ) : query.trim().length < 2 ? (
             <View style={styles.centered}>
-              <Ionicons name="book-outline" size={48} color={theme.colors.textMuted} />
+              <Ionicons name="book-outline" size={48} color={theme.colors.gold} />
               <Text style={[styles.infoTitle, { color: theme.colors.text, fontFamily: 'Nunito_700Bold' }]}>
-                Busca Textual Offline
+                Busca nas Escrituras
               </Text>
               <Text style={[styles.infoText, { color: theme.colors.textSecondary, fontFamily: 'Nunito_400Regular' }]}>
                 Digite pelo menos 2 letras para pesquisar rapidamente por palavras ou expressões em todos os livros da Bíblia.
@@ -366,12 +366,12 @@ export function SearchModal({ visible, onClose }: SearchModalProps) {
             />
           ) : (
             <View style={styles.centered}>
-              <Ionicons name="alert-circle-outline" size={48} color={theme.colors.textMuted} />
+              <Ionicons name="search-outline" size={48} color={theme.colors.textMuted} />
               <Text style={[styles.infoTitle, { color: theme.colors.text, fontFamily: 'Nunito_700Bold' }]}>
                 Nenhum versículo encontrado
               </Text>
               <Text style={[styles.infoText, { color: theme.colors.textSecondary, fontFamily: 'Nunito_400Regular' }]}>
-                Tente buscar por termos mais genéricos ou verifique se a tradução foi baixada offline.
+                Tente buscar por termos mais simples ou sinônimos.
               </Text>
             </View>
           )
@@ -379,16 +379,16 @@ export function SearchModal({ visible, onClose }: SearchModalProps) {
           /* Semantic Mode Content */
           isSemanticLoading ? (
             <View style={styles.centered}>
-              <ActivityIndicator size="large" color={theme.colors.primary} />
+              <ActivityIndicator size="large" color={theme.colors.gold} />
               <Text style={[styles.infoText, { color: theme.colors.textSecondary, fontFamily: 'Nunito_600SemiBold' }]}>
-                Pesquisando temas semânticos no servidor Fastify...
+                Pesquisando temas bíblicos...
               </Text>
             </View>
           ) : semanticError ? (
             <View style={styles.centered}>
-              <Ionicons name="cloud-offline-outline" size={48} color="#D85A38" />
+              <Ionicons name="cloud-offline-outline" size={48} color={theme.colors.textMuted} />
               <Text style={[styles.infoTitle, { color: theme.colors.text, fontFamily: 'Nunito_700Bold' }]}>
-                Servidor Offline
+                Busca Online Indisponível
               </Text>
               <Text style={[styles.infoText, { color: theme.colors.textSecondary, fontFamily: 'Nunito_400Regular' }]}>
                 {semanticError}
@@ -396,12 +396,12 @@ export function SearchModal({ visible, onClose }: SearchModalProps) {
             </View>
           ) : query.trim().length < 2 ? (
             <View style={styles.centered}>
-              <Ionicons name="sparkles-outline" size={48} color={theme.colors.primary} />
+              <Ionicons name="sparkles-outline" size={48} color={theme.colors.gold} />
               <Text style={[styles.infoTitle, { color: theme.colors.text, fontFamily: 'Nunito_700Bold' }]}>
-                Busca Semântica por Conceitos
+                Momentos & Temas Bíblicos
               </Text>
               <Text style={[styles.infoText, { color: theme.colors.textSecondary, fontFamily: 'Nunito_400Regular' }]}>
-                Selecione um dos temas populares acima ou digite uma situação de vida (ex: ansiedade, luto, casamento, perseverança) para encontrar versículos temáticos.
+                Selecione um dos temas acima ou busque por palavras como consolo, gratidão, família ou oração para encontrar passagens edificantes.
               </Text>
             </View>
           ) : semanticResults.length > 0 ? (
@@ -423,7 +423,7 @@ export function SearchModal({ visible, onClose }: SearchModalProps) {
                 Nenhum tema localizado
               </Text>
               <Text style={[styles.infoText, { color: theme.colors.textSecondary, fontFamily: 'Nunito_400Regular' }]}>
-                Tente palavras-chave como ansiedade, fé, esperança, perdão ou amor.
+                Tente palavras-chave como paz, fé, esperança, consolo, perdão ou gratidão.
               </Text>
             </View>
           )

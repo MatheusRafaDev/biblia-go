@@ -23,12 +23,14 @@ interface ReaderState {
   currentBookId: number;
   currentChapter: number;
   fontSize: number;
+  fontFamilyPreference: 'serif' | 'sans';
   targetVerse: number | null;
   recentPassages: RecentPassage[];
   setTranslation: (translation: string) => void;
   setBook: (bookId: number) => void;
   setChapter: (chapter: number) => void;
   setFontSize: (fontSize: number) => void;
+  setFontFamilyPreference: (fontFamily: 'serif' | 'sans') => void;
   goToPassage: (bookId: number, chapter: number, verse?: number) => void;
   clearTargetVerse: () => void;
   clearRecentPassages: () => void;
@@ -39,6 +41,7 @@ export const useReaderStore = create<ReaderState>((set) => ({
   currentBookId: 1, // Gênesis
   currentChapter: 1,
   fontSize: 18,
+  fontFamilyPreference: 'serif',
   targetVerse: null,
   recentPassages: [{ bookId: 1, chapter: 1, timestamp: Date.now() }],
   setTranslation: (currentTranslation) => set({ currentTranslation }),
@@ -60,6 +63,7 @@ export const useReaderStore = create<ReaderState>((set) => ({
       ),
     })),
   setFontSize: (fontSize) => set({ fontSize }),
+  setFontFamilyPreference: (fontFamilyPreference) => set({ fontFamilyPreference }),
   goToPassage: (bookId, chapter, verse) =>
     set((state) => ({
       currentBookId: bookId,

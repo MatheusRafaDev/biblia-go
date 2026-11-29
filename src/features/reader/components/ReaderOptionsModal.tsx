@@ -18,6 +18,7 @@ interface ReaderOptionsModalProps {
   onOpenCloud: () => void;
   onCopyChapter: () => void;
   onStartAudio?: () => void;
+  onOpenDailyVerse?: () => void;
 }
 
 export function ReaderOptionsModal({
@@ -27,6 +28,7 @@ export function ReaderOptionsModal({
   onOpenCloud,
   onCopyChapter,
   onStartAudio,
+  onOpenDailyVerse,
 }: ReaderOptionsModalProps) {
   const theme = useAppTheme();
   const themePreference = useThemeStore((s) => s.preference);
@@ -34,6 +36,8 @@ export function ReaderOptionsModal({
 
   const fontSize = useReaderStore((s) => s.fontSize);
   const setFontSize = useReaderStore((s) => s.setFontSize);
+  const fontFamilyPreference = useReaderStore((s) => s.fontFamilyPreference);
+  const setFontFamilyPreference = useReaderStore((s) => s.setFontFamilyPreference);
 
   const handleDecreaseFont = () => {
     if (fontSize > 14) setFontSize(fontSize - 2);
@@ -101,6 +105,68 @@ export function ReaderOptionsModal({
             </View>
           </View>
 
+          {/* Typography Style Selector */}
+          <View style={[styles.optionRow, { borderBottomColor: theme.colors.border }]}>
+            <View style={styles.rowLabelGroup}>
+              <Ionicons name="book-outline" size={20} color={theme.colors.text} />
+              <Text style={[styles.rowLabel, { color: theme.colors.text, fontFamily: 'Nunito_700Bold' }]}>
+                Estilo de Letra
+              </Text>
+            </View>
+            <View style={styles.segmentedGroup}>
+              <TouchableOpacity
+                style={[
+                  styles.segmentBtn,
+                  { backgroundColor: theme.colors.surfaceMuted, borderColor: theme.colors.border },
+                  fontFamilyPreference === 'serif' && {
+                    backgroundColor: theme.colors.gold,
+                    borderColor: theme.colors.gold,
+                  },
+                ]}
+                onPress={() => setFontFamilyPreference('serif')}
+                accessibilityRole="button"
+                accessibilityLabel="Estilo serifa clássica bíblica"
+              >
+                <Text
+                  style={[
+                    styles.segmentBtnText,
+                    {
+                      color: fontFamilyPreference === 'serif' ? '#FFFFFF' : theme.colors.text,
+                      fontFamily: 'Nunito_700Bold',
+                    },
+                  ]}
+                >
+                  Clássica
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[
+                  styles.segmentBtn,
+                  { backgroundColor: theme.colors.surfaceMuted, borderColor: theme.colors.border },
+                  fontFamilyPreference === 'sans' && {
+                    backgroundColor: theme.colors.gold,
+                    borderColor: theme.colors.gold,
+                  },
+                ]}
+                onPress={() => setFontFamilyPreference('sans')}
+                accessibilityRole="button"
+                accessibilityLabel="Estilo moderno sem serifa"
+              >
+                <Text
+                  style={[
+                    styles.segmentBtnText,
+                    {
+                      color: fontFamilyPreference === 'sans' ? '#FFFFFF' : theme.colors.text,
+                      fontFamily: 'Nunito_700Bold',
+                    },
+                  ]}
+                >
+                  Moderna
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+
           {/* Theme Mode Toggle */}
           <TouchableOpacity
             style={[styles.optionRow, { borderBottomColor: theme.colors.border }]}
@@ -164,6 +230,31 @@ export function ReaderOptionsModal({
               <View style={[styles.badge, { backgroundColor: theme.colors.cardPastelYellow }]}>
                 <Text style={[styles.badgeText, { color: '#B78103', fontFamily: 'Nunito_700Bold' }]}>
                   Voz & Áudio
+                </Text>
+              </View>
+            </TouchableOpacity>
+          )}
+
+          {/* Daily Verse & Devotional */}
+          {onOpenDailyVerse && (
+            <TouchableOpacity
+              style={[styles.optionRow, { borderBottomColor: theme.colors.border }]}
+              onPress={() => {
+                onClose();
+                onOpenDailyVerse();
+              }}
+              accessibilityRole="button"
+              accessibilityLabel="Abrir Versículo do Dia e Devocional Diário"
+            >
+              <View style={styles.rowLabelGroup}>
+                <Ionicons name="sunny-outline" size={20} color={theme.colors.gold} />
+                <Text style={[styles.rowLabel, { color: theme.colors.text, fontFamily: 'Nunito_700Bold' }]}>
+                  Versículo do Dia & Devocional
+                </Text>
+              </View>
+              <View style={[styles.badge, { backgroundColor: theme.colors.cardPastelYellow }]}>
+                <Text style={[styles.badgeText, { color: '#B45309', fontFamily: 'Nunito_700Bold' }]}>
+                  Hoje
                 </Text>
               </View>
             </TouchableOpacity>
@@ -267,6 +358,19 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
+  },
+  segmentedGroup: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  segmentBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 8,
+    borderWidth: 1,
+  },
+  segmentBtnText: {
+    fontSize: 13,
   },
   stepperBtn: {
     width: 34,

@@ -55,7 +55,7 @@ export function DailyVerseModal({ visible, onClose }: DailyVerseModalProps) {
               {todayFormatted.charAt(0).toUpperCase() + todayFormatted.slice(1)}
             </Text>
             <Text style={[styles.headerTitle, { color: theme.colors.text, fontFamily: 'Nunito_800ExtraBold' }]}>
-              Versículo do Dia 📖
+              Versículo do Dia
             </Text>
           </View>
 
@@ -71,9 +71,9 @@ export function DailyVerseModal({ visible, onClose }: DailyVerseModalProps) {
 
         <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
           {/* Theme Pill Badge */}
-          <View style={[styles.themeBadge, { backgroundColor: theme.colors.primaryLight }]}>
-            <Ionicons name="sparkles" size={14} color={theme.colors.primary} />
-            <Text style={[styles.themeBadgeText, { color: theme.colors.primary, fontFamily: 'Nunito_700Bold' }]}>
+          <View style={[styles.themeBadge, { backgroundColor: theme.colors.cardPastelYellow, borderColor: theme.colors.border, borderWidth: 1 }]}>
+            <Ionicons name="sparkles" size={14} color={theme.colors.gold} />
+            <Text style={[styles.themeBadgeText, { color: theme.colors.gold, fontFamily: 'Nunito_700Bold' }]}>
               {dailyVerse.theme}
             </Text>
           </View>
@@ -85,11 +85,11 @@ export function DailyVerseModal({ visible, onClose }: DailyVerseModalProps) {
               { backgroundColor: theme.colors.surface, borderColor: theme.colors.border },
             ]}
           >
-            <Ionicons name="chatbubble-ellipses-outline" size={28} color={theme.colors.primary} style={styles.quoteIcon} />
+            <Ionicons name="chatbubble-ellipses-outline" size={28} color={theme.colors.gold} style={styles.quoteIcon} />
             <Text style={[styles.scriptureText, { color: theme.colors.text, fontFamily: 'Nunito_600SemiBold' }]}>
               &ldquo;{dailyVerse.text}&rdquo;
             </Text>
-            <Text style={[styles.referenceText, { color: theme.colors.primary, fontFamily: 'Nunito_800ExtraBold' }]}>
+            <Text style={[styles.referenceText, { color: theme.colors.gold, fontFamily: 'Nunito_800ExtraBold' }]}>
               — {dailyVerse.bookName} {dailyVerse.chapter}:{dailyVerse.verse}
             </Text>
           </View>
@@ -98,12 +98,12 @@ export function DailyVerseModal({ visible, onClose }: DailyVerseModalProps) {
           <View
             style={[
               styles.sectionCard,
-              { backgroundColor: theme.colors.cardPastelGreen, borderColor: '#A7F3D0' },
+              { backgroundColor: theme.colors.surfaceMuted, borderColor: theme.colors.border },
             ]}
           >
             <View style={styles.sectionHeader}>
-              <Ionicons name="bulb-outline" size={20} color="#2E7D32" />
-              <Text style={[styles.sectionTitle, { color: '#1B5E20', fontFamily: 'Nunito_700Bold' }]}>
+              <Ionicons name="bulb-outline" size={20} color={theme.colors.gold} />
+              <Text style={[styles.sectionTitle, { color: theme.colors.text, fontFamily: 'Nunito_700Bold' }]}>
                 Reflexão Devocional
               </Text>
             </View>
@@ -116,12 +116,12 @@ export function DailyVerseModal({ visible, onClose }: DailyVerseModalProps) {
           <View
             style={[
               styles.sectionCard,
-              { backgroundColor: theme.colors.cardPastelBlue, borderColor: '#BAE6FD' },
+              { backgroundColor: theme.colors.surfaceMuted, borderColor: theme.colors.border },
             ]}
           >
             <View style={styles.sectionHeader}>
-              <Ionicons name="heart-outline" size={20} color="#0284C7" />
-              <Text style={[styles.sectionTitle, { color: '#0369A1', fontFamily: 'Nunito_700Bold' }]}>
+              <Ionicons name="heart-outline" size={20} color={theme.colors.gold} />
+              <Text style={[styles.sectionTitle, { color: theme.colors.text, fontFamily: 'Nunito_700Bold' }]}>
                 Oração do Dia
               </Text>
             </View>
@@ -133,7 +133,7 @@ export function DailyVerseModal({ visible, onClose }: DailyVerseModalProps) {
           {/* Actions */}
           <View style={styles.actionsContainer}>
             <TouchableOpacity
-              style={[styles.primaryAction, { backgroundColor: theme.colors.primary }]}
+              style={[styles.primaryAction, { backgroundColor: theme.colors.gold }]}
               onPress={handleOpenInChapter}
               accessibilityRole="button"
               accessibilityLabel={`Ler ${dailyVerse.bookName} capítulo ${dailyVerse.chapter} no leitor`}

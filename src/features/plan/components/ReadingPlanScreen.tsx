@@ -24,13 +24,18 @@ import { ReadingNotificationService } from '../services/notificationService';
 import { CANONICAL_BOOKS } from '@/src/shared/constants/books';
 import { getEarnedMilestones, getNextMilestone } from '../utils/streakMilestones';
 import { CreateCustomPlanModal } from './CreateCustomPlanModal';
+import { DailyVerseModal } from '@/src/features/daily/components/DailyVerseModal';
+import { getDailyVerse } from '@/src/features/daily/utils/getDailyVerse';
 
 export function ReadingPlanScreen() {
   const theme = useAppTheme();
   const [activePlanId, setActivePlanId] = useState<string>('nt_90_days');
   const [reminderEnabled, setReminderEnabled] = useState(false);
   const [createPlanModalVisible, setCreatePlanModalVisible] = useState(false);
+  const [dailyModalVisible, setDailyModalVisible] = useState(false);
   const goToPassage = useReaderStore((s) => s.goToPassage);
+
+  const todayVerse = getDailyVerse();
 
   const { data: plans } = useReadingPlans();
   const { data: progress } = useReadingPlanProgress(activePlanId);
@@ -41,6 +46,8 @@ export function ReadingPlanScreen() {
   const earnedMilestones = getEarnedMilestones(streak);
   const latestMilestone = earnedMilestones[earnedMilestones.length - 1];
   const nextMilestoneInfo = getNextMilestone(streak);
+
+  const nextUncompletedDay = dayReadings?.find((d) => d.is_completed === 0) ?? dayReadings?.[0];
 
   const handleToggleReminder = async (val: boolean) => {
     setReminderEnabled(val);
@@ -131,10 +138,10 @@ export function ReadingPlanScreen() {
               </Text>
             </View>
 
-            {/* Streak Badge */}
-            <View style={[styles.streakBadge, { backgroundColor: '#FFEDD5' }]}>
-              <Text style={[styles.streakText, { color: '#C2410C', fontFamily: 'Nunito_700Bold' }]}>
-                🔥 {progress?.streak ?? 0} dias
+            {/* Constancy Badge */}
+            <View style={[styles.streakBadge, { backgroundColor: theme.colors.cardPastelYellow }]}>
+              <Text style={[styles.streakText, { color: theme.colors.gold, fontFamily: 'Nunito_700Bold' }]}>
+                📖 {progress?.streak ?? 0} dias de constância
               </Text>
             </View>
           </View>
@@ -144,7 +151,7 @@ export function ReadingPlanScreen() {
             <View
               style={[
                 styles.progressBarFill,
-                { width: `${Math.min(progress?.percent ?? 0, 100)}%`, backgroundColor: theme.colors.primary },
+                { width: `${Math.min(progress?.percent ?? 0, 100)}%`, backgroundColor: theme.colors.gold },
               ]}
             />
           </View>
@@ -162,13 +169,54 @@ export function ReadingPlanScreen() {
                 </Text>
                 <Text style={[styles.milestoneDesc, { color: theme.colors.textSecondary, fontFamily: 'Nunito_400Regular' }]}>
                   {nextMilestoneInfo
-                    ? `Faltam ${nextMilestoneInfo.daysRemaining} dias para ${nextMilestoneInfo.nextMilestone.title} ${nextMilestoneInfo.nextMilestone.icon}`
-                    : '🏆 Nível Máximo de Sequência Conquistado!'}
+                    ? `Faltam ${nextMilestoneInfo.daysRemaining} dias para ${nextMilestoneInfo.nextMilestone.title}`
+                    : 'Plano concluído com perseverança na Palavra! ✨'}
                 </Text>
               </View>
             </View>
           )}
         </Card>
+
+        {/* Continue Reading Action Card */}
+        {nextUncompletedDay && (
+          <View
+            style={[
+              styles.continueCard,
+              {
+                backgroundColor: theme.colors.surface,
+                borderColor: theme.colors.border,
+              },
+            ]}
+          >
+            <View style={styles.continueHeader}>
+              <View style={[styles.continueDayBadge, { backgroundColor: theme.colors.primaryLight }]}>
+                <Ionicons name="bookmark" size={13} color={theme.colors.gold} />
+                <Text style={[styles.continueDayText, { color: theme.colors.gold, fontFamily: 'Nunito_700Bold' }]}>
+                  Dia {nextUncompletedDay.day_number}
+                </Text>
+              </View>
+              <Text style={[styles.continueHint, { color: theme.colors.textMuted, fontFamily: 'Nunito_600SemiBold' }]}>
+                Sua leitura atual
+              </Text>
+            </View>
+
+            <Text style={[styles.continuePassageTitle, { color: theme.colors.text, fontFamily: 'Nunito_800ExtraBold' }]}>
+              {nextUncompletedDay.passage_reference}
+            </Text>
+
+            <TouchableOpacity
+              style={[styles.continueActionBtn, { backgroundColor: theme.colors.gold }]}
+              onPress={() => handleOpenPassage(nextUncompletedDay.passage_reference)}
+              accessibilityRole="button"
+              accessibilityLabel={`Continuar leitura: Dia ${nextUncompletedDay.day_number}, ${nextUncompletedDay.passage_reference}`}
+            >
+              <Text style={[styles.continueActionBtnText, { fontFamily: 'Nunito_700Bold' }]}>
+                Ler Agora na Bíblia
+              </Text>
+              <Ionicons name="arrow-forward" size={16} color="#FFFFFF" />
+            </TouchableOpacity>
+          </View>
+        )}
 
         {/* Daily Reminder Card */}
         <Card variant="surface" style={styles.reminderCard}>
@@ -192,6 +240,36 @@ export function ReadingPlanScreen() {
             accessibilityLabel="Ativar lembrete diário de leitura"
           />
         </Card>
+
+        {/* Daily Devotional & Verse of the Day Card */}
+        <TouchableOpacity
+          style={[
+            styles.dailyVerseCard,
+            { backgroundColor: theme.colors.cardPastelYellow, borderColor: theme.colors.border },
+          ]}
+          onPress={() => setDailyModalVisible(true)}
+          accessibilityRole="button"
+          accessibilityLabel="Abrir devocional e versículo do dia"
+        >
+          <View style={styles.dailyVerseTop}>
+            <View style={styles.dailyVerseBadge}>
+              <Ionicons name="sunny" size={15} color="#B45309" />
+              <Text style={[styles.dailyVerseBadgeText, { color: '#B45309', fontFamily: 'Nunito_700Bold' }]}>
+                Versículo do Dia & Devocional
+              </Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color="#B45309" />
+          </View>
+          <Text
+            style={[styles.dailyVerseText, { color: theme.colors.text, fontFamily: 'Nunito_600SemiBold' }]}
+            numberOfLines={2}
+          >
+            &ldquo;{todayVerse.text}&rdquo;
+          </Text>
+          <Text style={[styles.dailyVerseRef, { color: theme.colors.gold, fontFamily: 'Nunito_700Bold' }]}>
+            {todayVerse.bookName} {todayVerse.chapter}:{todayVerse.verse} • Toque para ver reflexão e oração ✨
+          </Text>
+        </TouchableOpacity>
 
         {/* Days Checklist */}
         <Text style={[styles.sectionTitle, { color: theme.colors.text, fontFamily: 'Nunito_700Bold' }]}>
@@ -276,6 +354,11 @@ export function ReadingPlanScreen() {
         visible={createPlanModalVisible}
         onClose={() => setCreatePlanModalVisible(false)}
         onPlanCreated={(newPlanId) => setActivePlanId(newPlanId)}
+      />
+
+      <DailyVerseModal
+        visible={dailyModalVisible}
+        onClose={() => setDailyModalVisible(false)}
       />
     </SafeAreaView>
   );
@@ -390,6 +473,53 @@ const styles = StyleSheet.create({
   milestoneDesc: {
     fontSize: 11,
   },
+  continueCard: {
+    borderRadius: 16,
+    borderWidth: 1,
+    padding: 18,
+    gap: 10,
+    elevation: 2,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 4,
+  },
+  continueHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  continueDayBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 8,
+  },
+  continueDayText: {
+    fontSize: 12,
+  },
+  continueHint: {
+    fontSize: 12,
+  },
+  continuePassageTitle: {
+    fontSize: 20,
+    marginTop: 2,
+  },
+  continueActionBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingVertical: 12,
+    borderRadius: 12,
+    marginTop: 4,
+  },
+  continueActionBtnText: {
+    color: '#FFFFFF',
+    fontSize: 15,
+  },
   reminderCard: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -408,6 +538,34 @@ const styles = StyleSheet.create({
     fontSize: 15,
   },
   reminderSub: {
+    fontSize: 12,
+  },
+  dailyVerseCard: {
+    borderRadius: 16,
+    borderWidth: 1,
+    padding: 16,
+    marginBottom: 20,
+    gap: 8,
+  },
+  dailyVerseTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  dailyVerseBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  dailyVerseBadgeText: {
+    fontSize: 13,
+  },
+  dailyVerseText: {
+    fontSize: 15,
+    fontStyle: 'italic',
+    lineHeight: 22,
+  },
+  dailyVerseRef: {
     fontSize: 12,
   },
   sectionTitle: {
