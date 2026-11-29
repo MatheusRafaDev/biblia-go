@@ -22,7 +22,7 @@ const HIGHLIGHT_OPTIONS = [
   { label: 'Coral', color: '#FECDD3' },
 ];
 
-export function VerseItem({
+function VerseItemComponent({
   verseNumber,
   text,
   isFavorited = false,
@@ -306,6 +306,8 @@ export function VerseItem({
     </View>
   );
 }
+
+export const VerseItem = React.memo(VerseItemComponent);
 
 const styles = StyleSheet.create({
   container: {

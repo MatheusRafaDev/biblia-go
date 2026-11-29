@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   View,
   Text,
@@ -35,7 +35,7 @@ export function ReadingPlanScreen() {
   const [dailyModalVisible, setDailyModalVisible] = useState(false);
   const goToPassage = useReaderStore((s) => s.goToPassage);
 
-  const todayVerse = getDailyVerse();
+  const todayVerse = useMemo(() => getDailyVerse(), []);
 
   const { data: plans } = useReadingPlans();
   const { data: progress } = useReadingPlanProgress(activePlanId);
@@ -43,11 +43,14 @@ export function ReadingPlanScreen() {
   const toggleDayMutation = useToggleDayCompleted(activePlanId);
 
   const streak = progress?.streak ?? 0;
-  const earnedMilestones = getEarnedMilestones(streak);
+  const earnedMilestones = useMemo(() => getEarnedMilestones(streak), [streak]);
   const latestMilestone = earnedMilestones[earnedMilestones.length - 1];
-  const nextMilestoneInfo = getNextMilestone(streak);
+  const nextMilestoneInfo = useMemo(() => getNextMilestone(streak), [streak]);
 
-  const nextUncompletedDay = dayReadings?.find((d) => d.is_completed === 0) ?? dayReadings?.[0];
+  const nextUncompletedDay = useMemo(
+    () => dayReadings?.find((d) => d.is_completed === 0) ?? dayReadings?.[0],
+    [dayReadings]
+  );
 
   const handleToggleReminder = async (val: boolean) => {
     setReminderEnabled(val);

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import {
   View,
   Text,
@@ -61,12 +61,15 @@ export function BibleReader() {
 
   const scrollViewRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
 
-  const favoritesMap = new Map<number, { color: string | null; note: string | null }>();
-  if (favorites) {
-    for (const f of favorites) {
-      favoritesMap.set(f.verse, { color: f.highlight_color, note: f.note });
+  const favoritesMap = useMemo(() => {
+    const map = new Map<number, { color: string | null; note: string | null }>();
+    if (favorites) {
+      for (const f of favorites) {
+        map.set(f.verse, { color: f.highlight_color, note: f.note });
+      }
     }
-  }
+    return map;
+  }, [favorites]);
 
   // Clear target verse highlight after 3.5s
   useEffect(() => {

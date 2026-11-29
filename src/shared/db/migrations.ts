@@ -132,6 +132,12 @@ export const migrations: Migration[] = [
           is_completed INTEGER NOT NULL DEFAULT 0,
           FOREIGN KEY (plan_id) REFERENCES reading_plans(id)
         );
+
+        CREATE INDEX IF NOT EXISTS idx_reading_progress_plan
+        ON reading_progress(plan_id, day_number);
+
+        CREATE INDEX IF NOT EXISTS idx_favorites_lookup
+        ON favorites(translation_id, book_id, chapter);
       `);
 
       // 7. Quiz Progress (MVP 4)

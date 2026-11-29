@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   View,
   Text,
@@ -22,6 +22,10 @@ import {
 } from '../data/theographicData';
 import { CharacterIllustration } from './CharacterIllustration';
 
+const NODES_MAP = new Map<string, CharacterNode>(
+  THEOGRAPHIC_CHARACTERS.map((c) => [c.id, c])
+);
+
 export function CharacterGraphScreen() {
   const theme = useAppTheme();
   const goToPassage = useReaderStore((s) => s.goToPassage);
@@ -32,22 +36,20 @@ export function CharacterGraphScreen() {
   const [selectedTestament, setSelectedTestament] = useState<'ALL' | 'OT' | 'NT'>('ALL');
   const [zoomLevel, setZoomLevel] = useState(1);
 
-  const filteredCharacters = THEOGRAPHIC_CHARACTERS.filter((c) => {
-    const matchesSearch =
-      c.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      c.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (c.era && c.era.toLowerCase().includes(searchQuery.toLowerCase())) ||
-      (c.symbolLabel && c.symbolLabel.toLowerCase().includes(searchQuery.toLowerCase()));
-    const matchesTestament =
-      selectedTestament === 'ALL' || c.testament === selectedTestament;
-    return matchesSearch && matchesTestament;
-  });
+  const filteredCharacters = useMemo(() => {
+    return THEOGRAPHIC_CHARACTERS.filter((c) => {
+      const matchesSearch =
+        c.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        c.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        (c.era && c.era.toLowerCase().includes(searchQuery.toLowerCase())) ||
+        (c.symbolLabel && c.symbolLabel.toLowerCase().includes(searchQuery.toLowerCase()));
+      const matchesTestament =
+        selectedTestament === 'ALL' || c.testament === selectedTestament;
+      return matchesSearch && matchesTestament;
+    });
+  }, [searchQuery, selectedTestament]);
 
-  const activeIds = new Set(filteredCharacters.map((c) => c.id));
-
-  const nodesMap = new Map<string, CharacterNode>(
-    THEOGRAPHIC_CHARACTERS.map((c) => [c.id, c])
-  );
+  const activeIds = useMemo(() => new Set(filteredCharacters.map((c) => c.id)), [filteredCharacters]);
 
   const handleOpenVerseInReader = (bookId: number, chapter: number, verse: number) => {
     setSelectedCharacter(null);
@@ -246,8 +248,8 @@ export function CharacterGraphScreen() {
               {/* Connecting Edges Layer */}
               <Svg width={400} height={1280} style={StyleSheet.absoluteFill}>
                 {THEOGRAPHIC_EDGES.map((edge) => {
-                  const sourceNode = nodesMap.get(edge.source);
-                  const targetNode = nodesMap.get(edge.target);
+                  const sourceNode = NODES_MAP.get(edge.source);
+                  const targetNode = NODES_MAP.get(edge.target);
                   if (!sourceNode || !targetNode) return null;
 
                   const isEdgeActive = activeIds.has(edge.source) && activeIds.has(edge.target);
