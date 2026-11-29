@@ -19,6 +19,7 @@ interface ReaderOptionsModalProps {
   onCopyChapter: () => void;
   onStartAudio?: () => void;
   onOpenDailyVerse?: () => void;
+  onOpenFavorites?: () => void;
   onToggleDistractionFree?: () => void;
 }
 
@@ -30,6 +31,7 @@ export function ReaderOptionsModal({
   onCopyChapter,
   onStartAudio,
   onOpenDailyVerse,
+  onOpenFavorites,
   onToggleDistractionFree,
 }: ReaderOptionsModalProps) {
   const theme = useAppTheme();
@@ -215,6 +217,27 @@ export function ReaderOptionsModal({
                   Imersivo
                 </Text>
               </View>
+            </TouchableOpacity>
+          )}
+
+          {/* Saved Verses & Study Notes */}
+          {onOpenFavorites && (
+            <TouchableOpacity
+              style={[styles.optionRow, { borderBottomColor: theme.colors.border }]}
+              onPress={() => {
+                onClose();
+                onOpenFavorites();
+              }}
+              accessibilityRole="button"
+              accessibilityLabel="Ver versículos destacados e notas de estudo"
+            >
+              <View style={styles.rowLabelGroup}>
+                <Ionicons name="bookmark-outline" size={20} color={theme.colors.gold} />
+                <Text style={[styles.rowLabel, { color: theme.colors.text, fontFamily: 'Nunito_700Bold' }]}>
+                  Versículos Salvos & Notas
+                </Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} />
             </TouchableOpacity>
           )}
 

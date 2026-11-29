@@ -82,7 +82,7 @@ export function ReadingPlanScreen() {
       {/* Top Header */}
       <View style={[styles.header, { borderBottomColor: theme.colors.border }]}>
         <Text style={[styles.title, { color: theme.colors.text, fontFamily: 'Nunito_800ExtraBold' }]}>
-          Planos de Leitura
+          Devocional & Planos
         </Text>
         <TouchableOpacity
           style={[styles.newPlanBtn, { backgroundColor: theme.colors.surfaceMuted, borderColor: theme.colors.gold }]}

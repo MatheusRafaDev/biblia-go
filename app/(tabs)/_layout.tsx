@@ -46,10 +46,10 @@ export default function TabLayout() {
       <Tabs.Screen
         name="plan"
         options={{
-          title: 'Planos',
-          tabBarAccessibilityLabel: 'Aba Planos de Leitura e Devocionais',
+          title: 'Devocional',
+          tabBarAccessibilityLabel: 'Aba Planos de Leitura e Devocional Diário',
           tabBarIcon: ({ color, size, focused }) => (
-            <Ionicons name={focused ? 'calendar' : 'calendar-outline'} size={size} color={String(color)} />
+            <Ionicons name={focused ? 'heart' : 'heart-outline'} size={size} color={String(color)} />
           ),
         }}
       />
@@ -66,10 +66,10 @@ export default function TabLayout() {
       <Tabs.Screen
         name="compare"
         options={{
-          title: 'Concordância',
-          tabBarAccessibilityLabel: 'Aba Concordância e Comparação de Traduções',
+          title: 'Versões',
+          tabBarAccessibilityLabel: 'Aba Comparação e Concordância de Versões Bíblicas',
           tabBarIcon: ({ color, size, focused }) => (
-            <Ionicons name={focused ? 'git-compare' : 'git-compare-outline'} size={size} color={String(color)} />
+            <Ionicons name={focused ? 'layers' : 'layers-outline'} size={size} color={String(color)} />
           ),
         }}
       />
@@ -77,9 +77,9 @@ export default function TabLayout() {
         name="quiz"
         options={{
           title: 'Estudo',
-          tabBarAccessibilityLabel: 'Aba Estudo Bíblico e Conhecimento',
+          tabBarAccessibilityLabel: 'Aba Estudo Bíblico e Conhecimento da Palavra',
           tabBarIcon: ({ color, size, focused }) => (
-            <Ionicons name={focused ? 'school' : 'school-outline'} size={size} color={String(color)} />
+            <Ionicons name={focused ? 'library' : 'library-outline'} size={size} color={String(color)} />
           ),
         }}
       />

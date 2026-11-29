@@ -173,7 +173,7 @@ export function BibleReader() {
               accessibilityRole="button"
               accessibilityLabel={`Tradução atual: ${currentTranslation}. Toque para alterar`}
             >
-              <Text style={[styles.translationText, { color: theme.colors.text, fontFamily: 'Nunito_700Bold' }]}>
+              <Text style={[styles.translationText, { color: theme.colors.gold, fontFamily: 'Nunito_800ExtraBold' }]}>
                 {currentTranslation}
               </Text>
             </TouchableOpacity>
@@ -181,6 +181,16 @@ export function BibleReader() {
 
           {/* Quiet, Essential Action Icons */}
           <View style={styles.headerActions}>
+            {/* 🔍 Search */}
+            <TouchableOpacity
+              style={styles.iconButton}
+              onPress={() => setSearchModalVisible(true)}
+              accessibilityRole="button"
+              accessibilityLabel="Buscar na Bíblia"
+            >
+              <Ionicons name="search-outline" size={20} color={theme.colors.text} />
+            </TouchableOpacity>
+
             {/* 🎧 Audio Narration */}
             <TouchableOpacity
               style={[
@@ -196,16 +206,6 @@ export function BibleReader() {
                 size={21}
                 color={audioPlaying ? theme.colors.gold : theme.colors.text}
               />
-            </TouchableOpacity>
-
-            {/* 🔍 Search */}
-            <TouchableOpacity
-              style={styles.iconButton}
-              onPress={() => setSearchModalVisible(true)}
-              accessibilityRole="button"
-              accessibilityLabel="Buscar na Bíblia"
-            >
-              <Ionicons name="search-outline" size={20} color={theme.colors.text} />
             </TouchableOpacity>
 
             {/* 🔖 Bookmarks & Notes */}
@@ -226,16 +226,6 @@ export function BibleReader() {
               accessibilityLabel="Ajustes de leitura, tamanho de texto e opções"
             >
               <Ionicons name="text-outline" size={20} color={theme.colors.text} />
-            </TouchableOpacity>
-
-            {/* 📖 Modo Focado (Sem distrações) */}
-            <TouchableOpacity
-              style={styles.iconButton}
-              onPress={() => setDistractionFreeMode(true)}
-              accessibilityRole="button"
-              accessibilityLabel="Ativar modo leitura sem distrações"
-            >
-              <Ionicons name="expand-outline" size={19} color={theme.colors.text} />
             </TouchableOpacity>
           </View>
         </View>
@@ -272,6 +262,14 @@ export function BibleReader() {
           <View style={styles.chapterHeader}>
             <Text
               style={[
+                styles.testamentHeader,
+                { color: theme.colors.textMuted, fontFamily: 'Nunito_700Bold' },
+              ]}
+            >
+              {currentBook.testament === 'OT' ? 'ANTIGO TESTAMENTO' : 'NOVO TESTAMENTO'}
+            </Text>
+            <Text
+              style={[
                 styles.bookNameTitle,
                 {
                   color: theme.colors.text,
@@ -281,9 +279,18 @@ export function BibleReader() {
             >
               {currentBook.name}
             </Text>
-            <Text style={[styles.chapterSubtitle, { color: theme.colors.gold, fontFamily: 'Nunito_700Bold' }]}>
-              CAPÍTULO {currentChapter}
-            </Text>
+            <View style={styles.chapterBadgeRow}>
+              <View
+                style={[
+                  styles.chapterPill,
+                  { backgroundColor: theme.colors.surfaceMuted, borderColor: theme.colors.border },
+                ]}
+              >
+                <Text style={[styles.chapterSubtitle, { color: theme.colors.gold, fontFamily: 'Nunito_800ExtraBold' }]}>
+                  CAPÍTULO {currentChapter}
+                </Text>
+              </View>
+            </View>
 
             {/* Sacred Ornamental Divider */}
             <View style={styles.ornamentalDividerContainer}>
@@ -293,7 +300,7 @@ export function BibleReader() {
             </View>
 
             <View style={styles.metaRow}>
-              <Ionicons name="time-outline" size={12} color={theme.colors.textMuted} />
+              <Ionicons name="time-outline" size={12} color={theme.colors.gold} />
               <Text style={[styles.metaText, { color: theme.colors.textMuted, fontFamily: 'Nunito_600SemiBold' }]}>
                 {verses.length} versículos • {formatReadingTime(estimateReadingTimeMinutes(verses))}
               </Text>
@@ -360,68 +367,74 @@ export function BibleReader() {
 
       {/* Floating Bottom Chapter Navigator Bar */}
       {!distractionFreeMode && (
-        <View
-          style={[
-            styles.bottomNavBar,
-            {
-              backgroundColor: theme.colors.surface,
-              borderTopColor: theme.colors.border,
-            },
-          ]}
-        >
-          <TouchableOpacity
-            style={[styles.bottomNavBtn, isFirstChapter && styles.disabledNavBtn]}
-            onPress={handlePrevChapter}
-            disabled={isFirstChapter}
-            accessibilityRole="button"
-            accessibilityLabel="Capítulo anterior"
+        <View style={styles.bottomNavContainer} pointerEvents="box-none">
+          <View
+            style={[
+              styles.bottomNavBar,
+              {
+                backgroundColor: theme.colors.surface,
+                borderColor: theme.colors.border,
+                shadowColor: theme.isDark ? '#000000' : '#1C1917',
+              },
+            ]}
           >
-            <Ionicons name="chevron-back" size={18} color={isFirstChapter ? theme.colors.textMuted : theme.colors.gold} />
-            <Text
-              style={[
-                styles.bottomNavBtnText,
-                {
-                  color: isFirstChapter ? theme.colors.textMuted : theme.colors.text,
-                  fontFamily: 'Nunito_700Bold',
-                },
-              ]}
+            <TouchableOpacity
+              style={[styles.bottomNavBtn, isFirstChapter && styles.disabledNavBtn]}
+              onPress={handlePrevChapter}
+              disabled={isFirstChapter}
+              accessibilityRole="button"
+              accessibilityLabel="Capítulo anterior"
             >
-              Anterior
-            </Text>
-          </TouchableOpacity>
+              <Ionicons name="chevron-back" size={18} color={isFirstChapter ? theme.colors.textMuted : theme.colors.gold} />
+              <Text
+                style={[
+                  styles.bottomNavBtnText,
+                  {
+                    color: isFirstChapter ? theme.colors.textMuted : theme.colors.text,
+                    fontFamily: 'Nunito_700Bold',
+                  },
+                ]}
+              >
+                Anterior
+              </Text>
+            </TouchableOpacity>
 
-          <TouchableOpacity
-            style={styles.bottomNavCenterBtn}
-            onPress={() => setBookModalVisible(true)}
-            accessibilityRole="button"
-            accessibilityLabel="Selecionar outro livro e capítulo"
-          >
-            <Text style={[styles.bottomNavCenterText, { color: theme.colors.textSecondary, fontFamily: 'Nunito_600SemiBold' }]}>
-              {currentBook.name} {currentChapter} de {currentBook.chaptersCount}
-            </Text>
-            <Ionicons name="list-outline" size={14} color={theme.colors.gold} />
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[styles.bottomNavBtn, isLastChapter && styles.disabledNavBtn]}
-            onPress={handleNextChapter}
-            disabled={isLastChapter}
-            accessibilityRole="button"
-            accessibilityLabel="Próximo capítulo"
-          >
-            <Text
+            <TouchableOpacity
               style={[
-                styles.bottomNavBtnText,
-                {
-                  color: isLastChapter ? theme.colors.textMuted : theme.colors.text,
-                  fontFamily: 'Nunito_700Bold',
-                },
+                styles.bottomNavCenterBtn,
+                { backgroundColor: theme.colors.surfaceMuted, borderColor: theme.colors.border },
               ]}
+              onPress={() => setBookModalVisible(true)}
+              accessibilityRole="button"
+              accessibilityLabel="Selecionar outro livro e capítulo"
             >
-              Próximo
-            </Text>
-            <Ionicons name="chevron-forward" size={18} color={isLastChapter ? theme.colors.textMuted : theme.colors.gold} />
-          </TouchableOpacity>
+              <Ionicons name="book-outline" size={13} color={theme.colors.gold} />
+              <Text style={[styles.bottomNavCenterText, { color: theme.colors.text, fontFamily: 'Nunito_700Bold' }]}>
+                {currentBook.name} {currentChapter} de {currentBook.chaptersCount}
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[styles.bottomNavBtn, isLastChapter && styles.disabledNavBtn]}
+              onPress={handleNextChapter}
+              disabled={isLastChapter}
+              accessibilityRole="button"
+              accessibilityLabel="Próximo capítulo"
+            >
+              <Text
+                style={[
+                  styles.bottomNavBtnText,
+                  {
+                    color: isLastChapter ? theme.colors.textMuted : theme.colors.text,
+                    fontFamily: 'Nunito_700Bold',
+                  },
+                ]}
+              >
+                Próximo
+              </Text>
+              <Ionicons name="chevron-forward" size={18} color={isLastChapter ? theme.colors.textMuted : theme.colors.gold} />
+            </TouchableOpacity>
+          </View>
         </View>
       )}
 
@@ -501,6 +514,7 @@ export function BibleReader() {
         onCopyChapter={handleCopyChapter}
         onStartAudio={() => setAudioPlaying(true)}
         onOpenDailyVerse={() => setDailyVerseModalVisible(true)}
+        onOpenFavorites={() => setFavoritesModalVisible(true)}
         onToggleDistractionFree={() => setDistractionFreeMode(true)}
       />
 
@@ -617,13 +631,28 @@ const styles = StyleSheet.create({
     marginBottom: 24,
     gap: 4,
   },
+  testamentHeader: {
+    fontSize: 11,
+    letterSpacing: 2.5,
+    textTransform: 'uppercase',
+    marginBottom: 2,
+  },
   bookNameTitle: {
     fontSize: 28,
     letterSpacing: 1.5,
     textAlign: 'center',
   },
+  chapterBadgeRow: {
+    marginVertical: 4,
+  },
+  chapterPill: {
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+    borderRadius: 14,
+    borderWidth: 1,
+  },
   chapterSubtitle: {
-    fontSize: 13,
+    fontSize: 12,
     letterSpacing: 2,
     textTransform: 'uppercase',
   },
@@ -654,24 +683,35 @@ const styles = StyleSheet.create({
   metaText: {
     fontSize: 12,
   },
-  bottomNavBar: {
+  bottomNavContainer: {
     position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
+    bottom: 12,
+    left: 16,
+    right: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  bottomNavBar: {
+    width: '100%',
+    maxWidth: 520,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderTopWidth: 1,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 24,
+    borderWidth: 1,
+    elevation: 6,
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.12,
+    shadowRadius: 8,
   },
   bottomNavBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 12,
+    paddingHorizontal: 10,
     paddingVertical: 6,
-    borderRadius: 8,
+    borderRadius: 16,
     gap: 4,
   },
   bottomNavBtnText: {
@@ -683,9 +723,11 @@ const styles = StyleSheet.create({
   bottomNavCenterBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: 14,
+    borderWidth: 1,
   },
   bottomNavCenterText: {
     fontSize: 12,

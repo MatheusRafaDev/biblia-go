@@ -122,8 +122,8 @@ function VerseItemComponent({
           style={[
             styles.verseNumber,
             {
-              color: theme.colors.verseNumber,
-              fontSize: Math.max(11, fontSize - 4),
+              color: verseNumber === 1 ? theme.colors.gold : theme.colors.verseNumber,
+              fontSize: verseNumber === 1 ? Math.max(12, fontSize - 2) : Math.max(11, fontSize - 4),
               fontFamily: 'Nunito_800ExtraBold',
             },
           ]}
