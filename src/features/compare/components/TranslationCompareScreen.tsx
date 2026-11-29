@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   View,
   Text,
@@ -28,6 +28,13 @@ export function TranslationCompareScreen() {
   const [bookId, setBookId] = useState<number>(params.bookId ? Number(params.bookId) : 1);
   const [chapter, setChapter] = useState<number>(params.chapter ? Number(params.chapter) : 1);
   const [verse, setVerse] = useState<number>(params.verse ? Number(params.verse) : 1);
+
+  // Sync state if navigation params update
+  useEffect(() => {
+    if (params.bookId) setBookId(Number(params.bookId));
+    if (params.chapter) setChapter(Number(params.chapter));
+    if (params.verse) setVerse(Number(params.verse));
+  }, [params.bookId, params.chapter, params.verse]);
 
   // Selected translations to compare (minimum 2, maximum 3)
   const [selectedTranslations, setSelectedTranslations] = useState<string[]>(['ACF11', 'ARA', 'KJV']);

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   Modal,
   View,
@@ -18,6 +18,7 @@ import { useReaderStore } from '@/src/shared/stores/useReaderStore';
 import { SearchVerseResult } from '@/src/shared/db/types';
 import { api } from '@/src/shared/api/client';
 import { SemanticSearchResult } from '@/src/shared/api/types';
+import { parsePassageReference } from '@/src/shared/utils/passageParser';
 
 interface SearchModalProps {
   visible: boolean;
@@ -42,6 +43,11 @@ export function SearchModal({ visible, onClose }: SearchModalProps) {
   const [searchMode, setSearchMode] = useState<'fts' | 'semantic'>('fts');
   const [query, setQuery] = useState('');
   const goToPassage = useReaderStore((s) => s.goToPassage);
+
+  // Check if query is a direct passage reference (e.g. "Jo 3:16", "Sl 23", "Gn 1")
+  const parsedPassage = useMemo(() => {
+    return parsePassageReference(query);
+  }, [query]);
 
   // FTS5 Local Search
   const { data: ftsResults, isLoading: isFtsLoading, isFetching: isFtsFetching } = useVerseSearch(
@@ -333,6 +339,43 @@ export function SearchModal({ visible, onClose }: SearchModalProps) {
           </View>
         )}
 
+        {/* Instant Direct Passage Jump Card */}
+        {parsedPassage && (
+          <TouchableOpacity
+            style={[
+              styles.directJumpCard,
+              {
+                backgroundColor: theme.colors.cardPastelYellow,
+                borderColor: theme.colors.gold,
+              },
+            ]}
+            onPress={() => {
+              goToPassage(parsedPassage.book.id, parsedPassage.chapter, parsedPassage.verse ?? 1);
+              onClose();
+            }}
+            accessibilityRole="button"
+            accessibilityLabel={`Ir diretamente para ${parsedPassage.book.name} ${parsedPassage.chapter}${
+              parsedPassage.verse ? `:${parsedPassage.verse}` : ''
+            }`}
+          >
+            <View style={styles.directJumpLeft}>
+              <View style={[styles.directJumpIconBadge, { backgroundColor: theme.colors.surface }]}>
+                <Ionicons name="book" size={20} color={theme.colors.gold} />
+              </View>
+              <View style={styles.directJumpTextGroup}>
+                <Text style={[styles.directJumpTitle, { color: theme.colors.text, fontFamily: 'Nunito_800ExtraBold' }]}>
+                  {parsedPassage.book.name} {parsedPassage.chapter}
+                  {parsedPassage.verse ? `:${parsedPassage.verse}` : ''}
+                </Text>
+                <Text style={[styles.directJumpSub, { color: theme.colors.textMuted, fontFamily: 'Nunito_600SemiBold' }]}>
+                  Toque para abrir este versículo diretamente na Bíblia ✨
+                </Text>
+              </View>
+            </View>
+            <Ionicons name="arrow-forward-circle" size={26} color={theme.colors.gold} />
+          </TouchableOpacity>
+        )}
+
         {/* Content based on Mode */}
         {searchMode === 'fts' ? (
           isFtsLoading || isFtsFetching ? (
@@ -515,6 +558,45 @@ const styles = StyleSheet.create({
   },
   themePillText: {
     fontSize: 13,
+  },
+  directJumpCard: {
+    marginHorizontal: 16,
+    marginVertical: 8,
+    padding: 14,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    elevation: 3,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 4,
+  },
+  directJumpLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    flex: 1,
+    marginRight: 8,
+  },
+  directJumpIconBadge: {
+    width: 38,
+    height: 38,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  directJumpTextGroup: {
+    flex: 1,
+    gap: 2,
+  },
+  directJumpTitle: {
+    fontSize: 16,
+  },
+  directJumpSub: {
+    fontSize: 12,
   },
   listContainer: {
     padding: 16,

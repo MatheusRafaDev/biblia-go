@@ -13,6 +13,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '@/src/shared/hooks/useTheme';
 import { CANONICAL_BOOKS, BibleBook } from '@/src/shared/constants/books';
 import { useReaderStore } from '@/src/shared/stores/useReaderStore';
+import { parsePassageReference } from '@/src/shared/utils/passageParser';
 
 interface BookSelectorModalProps {
   visible: boolean;
@@ -51,6 +52,11 @@ export function BookSelectorModal({ visible, onClose }: BookSelectorModalProps) 
       return b.testament === activeTestament;
     });
   }, [activeTestament, searchQuery]);
+
+  // Check if search query matches a direct reference like "Jo 3", "Sl 23", "Gn 1"
+  const parsedPassageQuery = useMemo(() => {
+    return parsePassageReference(searchQuery);
+  }, [searchQuery]);
 
   const handleSelectBook = (book: BibleBook) => {
     setSelectedBook(book);
@@ -156,7 +162,7 @@ export function BookSelectorModal({ visible, onClose }: BookSelectorModalProps) 
             <View style={[styles.searchBox, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}>
               <Ionicons name="search" size={20} color={theme.colors.textMuted} style={styles.searchIcon} />
               <TextInput
-                placeholder="Buscar livro por nome ou sigla (ex: Mt, Salmos)..."
+                placeholder="Buscar livro por nome ou sigla (ex: Mt, Sl 23)..."
                 placeholderTextColor={theme.colors.textMuted}
                 value={searchQuery}
                 onChangeText={setSearchQuery}
@@ -164,6 +170,35 @@ export function BookSelectorModal({ visible, onClose }: BookSelectorModalProps) 
                 clearButtonMode="while-editing"
               />
             </View>
+
+            {/* Instant Quick Jump to Passage if Reference matched */}
+            {parsedPassageQuery && (
+              <TouchableOpacity
+                style={[
+                  styles.quickJumpBanner,
+                  { backgroundColor: theme.colors.cardPastelYellow, borderColor: theme.colors.gold },
+                ]}
+                onPress={() => {
+                  goToPassage(
+                    parsedPassageQuery.book.id,
+                    parsedPassageQuery.chapter,
+                    parsedPassageQuery.verse
+                  );
+                  handleClose();
+                }}
+                accessibilityRole="button"
+                accessibilityLabel={`Ir diretamente para ${parsedPassageQuery.book.name} ${parsedPassageQuery.chapter}`}
+              >
+                <View style={styles.quickJumpLeft}>
+                  <Ionicons name="flash" size={16} color={theme.colors.gold} />
+                  <Text style={[styles.quickJumpText, { color: theme.colors.text, fontFamily: 'Nunito_700Bold' }]}>
+                    Ir direto para {parsedPassageQuery.book.name} {parsedPassageQuery.chapter}
+                    {parsedPassageQuery.verse ? `:${parsedPassageQuery.verse}` : ''}
+                  </Text>
+                </View>
+                <Ionicons name="arrow-forward" size={16} color={theme.colors.gold} />
+              </TouchableOpacity>
+            )}
 
             {/* Recent Passages Quick Chips */}
             {searchQuery.trim().length === 0 && recentItems.length > 0 && (
@@ -355,6 +390,25 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     marginBottom: 12,
     minHeight: 48,
+  },
+  quickJumpBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 12,
+    borderWidth: 1.5,
+    marginBottom: 12,
+  },
+  quickJumpLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    flex: 1,
+  },
+  quickJumpText: {
+    fontSize: 14,
   },
   searchIcon: {
     marginRight: 8,

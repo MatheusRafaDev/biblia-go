@@ -171,7 +171,7 @@ export function AudioReaderBar({
       {/* Top info row */}
       <View style={styles.infoRow}>
         <View style={styles.titleGroup}>
-          <Ionicons name="volume-high" size={16} color={theme.colors.primary} />
+          <Ionicons name="volume-high" size={16} color={theme.colors.gold} />
           <Text style={[styles.titleText, { color: theme.colors.text, fontFamily: 'Nunito_700Bold' }]}>
             {bookName} {chapter}:{currentVerse?.verse ?? 1}
           </Text>
@@ -184,6 +184,19 @@ export function AudioReaderBar({
         <TouchableOpacity onPress={onClose} style={styles.closeBtn} accessibilityLabel="Fechar leitor de áudio">
           <Ionicons name="close" size={20} color={theme.colors.textMuted} />
         </TouchableOpacity>
+      </View>
+
+      {/* Chapter Audio Progress Track */}
+      <View style={[styles.progressTrack, { backgroundColor: theme.colors.surfaceMuted }]}>
+        <View
+          style={[
+            styles.progressFill,
+            {
+              backgroundColor: theme.colors.gold,
+              width: `${Math.round(((currentIdx + 1) / verses.length) * 100)}%`,
+            },
+          ]}
+        />
       </View>
 
       {/* Controls row */}
@@ -275,6 +288,17 @@ const styles = StyleSheet.create({
   },
   closeBtn: {
     padding: 2,
+  },
+  progressTrack: {
+    height: 3,
+    borderRadius: 2,
+    overflow: 'hidden',
+    width: '100%',
+    marginVertical: 4,
+  },
+  progressFill: {
+    height: '100%',
+    borderRadius: 2,
   },
   controlsRow: {
     flexDirection: 'row',
