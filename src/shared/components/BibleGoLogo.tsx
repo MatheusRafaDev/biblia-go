@@ -7,8 +7,6 @@ import Svg, {
   Rect,
   G,
   Path,
-  Circle,
-  Polygon,
   Line,
 } from 'react-native-svg';
 import { useAppTheme } from '@/src/shared/hooks/useTheme';
@@ -25,138 +23,122 @@ export interface BibleGoLogoProps {
 export function BibleGoLogo({
   variant = 'horizontal',
   size = 'md',
-  showSubtitle = true,
+  showSubtitle = false,
 }: BibleGoLogoProps) {
   const theme = useAppTheme();
 
   // Dimensions based on size
   const iconDimensions = {
-    sm: 32,
-    md: 44,
-    lg: 68,
+    sm: 28,
+    md: 38,
+    lg: 56,
   }[size];
 
   const titleFontSize = {
-    sm: 18,
-    md: 24,
-    lg: 34,
+    sm: 17,
+    md: 22,
+    lg: 30,
   }[size];
 
   const subtitleFontSize = {
     sm: 9,
-    md: 11,
-    lg: 13,
+    md: 10,
+    lg: 12,
   }[size];
 
-  const renderIconSvg = () => (
+  // Minimalist palette
+  const iconBgColor = theme.isDark ? '#1E293B' : '#0F172A';
+  const pageColor = '#F8FAFC';
+
+  const renderMinimalistIconSvg = () => (
     <Svg
       width={iconDimensions}
       height={iconDimensions}
-      viewBox="0 0 160 160"
+      viewBox="0 0 100 100"
       style={{ overflow: 'hidden' }}
     >
       <Defs>
-        {/* Royal Blue Gradient for Icon Container */}
-        <LinearGradient id="logoBgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-          <Stop offset="0%" stopColor="#3B82F6" />
-          <Stop offset="100%" stopColor="#1D4ED8" />
-        </LinearGradient>
-
-        {/* Sacred Gold Gradient */}
-        <LinearGradient id="logoGoldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-          <Stop offset="0%" stopColor="#FDE68A" />
-          <Stop offset="60%" stopColor="#F59E0B" />
+        <LinearGradient id="minimalGold" x1="0%" y1="0%" x2="100%" y2="100%">
+          <Stop offset="0%" stopColor="#F59E0B" />
           <Stop offset="100%" stopColor="#D97706" />
-        </LinearGradient>
-
-        {/* Book Left Page Gradient */}
-        <LinearGradient id="logoPageLeft" x1="0%" y1="0%" x2="100%" y2="0%">
-          <Stop offset="0%" stopColor="#E2DCD0" />
-          <Stop offset="100%" stopColor="#FFFFFF" />
-        </LinearGradient>
-
-        {/* Book Right Page Gradient */}
-        <LinearGradient id="logoPageRight" x1="0%" y1="0%" x2="100%" y2="0%">
-          <Stop offset="0%" stopColor="#FFFFFF" />
-          <Stop offset="100%" stopColor="#FAF6ED" />
         </LinearGradient>
       </Defs>
 
-      {/* Background Rounded Squircle */}
+      {/* Clean Squircle Badge */}
       <Rect
-        x="4"
-        y="4"
-        width="152"
-        height="152"
-        rx="36"
-        fill="url(#logoBgGrad)"
+        x="2"
+        y="2"
+        width="96"
+        height="96"
+        rx="26"
+        fill={iconBgColor}
       />
 
-      {/* Inner Glow Border */}
+      {/* Subtle Inner Border */}
       <Rect
-        x="8"
-        y="8"
-        width="144"
-        height="144"
-        rx="32"
+        x="3"
+        y="3"
+        width="94"
+        height="94"
+        rx="25"
         fill="none"
         stroke="#FFFFFF"
-        strokeOpacity={0.22}
-        strokeWidth="2"
+        strokeOpacity={0.08}
+        strokeWidth="1.5"
       />
 
-      {/* Gentle Sunbeam Rays */}
-      <G opacity={0.15} fill="#FFFFFF">
-        <Polygon points="80,18 84,52 76,52" />
-        <Polygon points="108,26 94,54 88,50" />
-        <Polygon points="130,46 100,60 98,54" />
-        <Polygon points="52,26 66,54 72,50" />
-        <Polygon points="30,46 60,60 62,54" />
-      </G>
-
-      {/* Guiding Holy Star (8 points) */}
-      <G transform="translate(80, 42)">
+      {/* Minimalist Open Bible Pages - Clean Geometric Vectors */}
+      <G transform="translate(0, 4)">
+        {/* Left Page Wing */}
         <Path
-          d="M0,-20 L4,-6 L18,-18 L6,-4 L20,0 L6,4 L18,18 L4,6 L0,20 L-4,6 L-18,18 L-6,4 L-20,0 L-6,-4 L-18,-18 L-4,-6 Z"
-          fill="url(#logoGoldGrad)"
+          d="M 50 67 C 39 60 27 60 17 64 C 15.5 64.5 14 63.5 14 61.8 L 14 36.2 C 14 35 15.2 34 16.5 33.6 C 27 30 39 30.5 50 37.5 Z"
+          fill={pageColor}
+          fillOpacity={0.95}
         />
-        <Circle cx="0" cy="0" r="4.5" fill="#FFFFFF" />
+
+        {/* Right Page Wing */}
+        <Path
+          d="M 50 67 C 61 60 73 60 83 64 C 84.5 64.5 86 63.5 86 61.8 L 86 36.2 C 86 35 84.8 34 83.5 33.6 C 73 30 61 30.5 50 37.5 Z"
+          fill={pageColor}
+          fillOpacity={0.88}
+        />
+
+        {/* Minimal Center Fold Line */}
+        <Line
+          x1="50"
+          y1="38"
+          x2="50"
+          y2="66"
+          stroke={iconBgColor}
+          strokeWidth="1.8"
+          strokeLinecap="round"
+        />
+
+        {/* Minimal Golden Cross at Apex */}
+        <Line
+          x1="50"
+          y1="16"
+          x2="50"
+          y2="31"
+          stroke="url(#minimalGold)"
+          strokeWidth="3"
+          strokeLinecap="round"
+        />
+        <Line
+          x1="43"
+          y1="22"
+          x2="57"
+          y2="22"
+          stroke="url(#minimalGold)"
+          strokeWidth="3"
+          strokeLinecap="round"
+        />
       </G>
-
-      {/* Open Holy Bible - Left & Right Curving Pages */}
-      <Path
-        d="M80,68 C71,62 52,60 30,65 C26,66 24,70 24,74 L24,116 C24,120 27,122 32,122 C49,118 69,120 80,127 Z"
-        fill="url(#logoPageLeft)"
-      />
-      <Path
-        d="M80,68 C89,62 108,60 130,65 C134,66 136,70 136,74 L136,116 C136,120 133,122 128,122 C111,118 91,120 80,127 Z"
-        fill="url(#logoPageRight)"
-      />
-
-      {/* Center Spine */}
-      <Line x1="80" y1="68" x2="80" y2="127" stroke="#C4B89F" strokeWidth="2" />
-
-      {/* Scripture Page Text Lines */}
-      <G stroke="#A89E88" strokeWidth="2" strokeLinecap="round" opacity={0.45}>
-        <Line x1="38" y1="80" x2="69" y2="77" />
-        <Line x1="38" y1="90" x2="69" y2="87" />
-        <Line x1="38" y1="100" x2="69" y2="97" />
-
-        <Line x1="91" y1="77" x2="122" y2="80" />
-        <Line x1="91" y1="87" x2="122" y2="90" />
-        <Line x1="91" y1="97" x2="122" y2="100" />
-      </G>
-
-      {/* Sacred Gold Ribbon Marker */}
-      <Path
-        d="M80,120 L80,140 L84,136 L88,140 L88,122 Z"
-        fill="url(#logoGoldGrad)"
-      />
     </Svg>
   );
 
   if (variant === 'icon') {
-    return <View style={styles.iconWrapper}>{renderIconSvg()}</View>;
+    return <View style={styles.iconWrapper}>{renderMinimalistIconSvg()}</View>;
   }
 
   const isVertical = variant === 'vertical';
@@ -165,10 +147,10 @@ export function BibleGoLogo({
     <View
       style={[
         isVertical ? styles.containerVertical : styles.containerHorizontal,
-        { alignItems: isVertical ? 'center' : 'center' },
+        { alignItems: 'center' },
       ]}
     >
-      {renderIconSvg()}
+      {renderMinimalistIconSvg()}
 
       <View
         style={[
@@ -187,30 +169,20 @@ export function BibleGoLogo({
               },
             ]}
           >
-            Bíblia{' '}
+            Bíblia
           </Text>
           <Text
             style={[
               styles.titleGo,
               {
                 fontSize: titleFontSize,
-                color: '#2563EB',
+                color: theme.colors.gold,
                 fontFamily: 'Nunito_800ExtraBold',
               },
             ]}
           >
             Go
           </Text>
-          <View
-            style={[
-              styles.sparkleDot,
-              {
-                width: Math.max(5, titleFontSize * 0.22),
-                height: Math.max(5, titleFontSize * 0.22),
-                backgroundColor: theme.colors.gold,
-              },
-            ]}
-          />
         </View>
 
         {showSubtitle && (
@@ -224,7 +196,7 @@ export function BibleGoLogo({
               },
             ]}
           >
-            LEIA • ESTUDE • GUARDE
+            A PALAVRA DE DEUS
           </Text>
         )}
       </View>
@@ -240,12 +212,12 @@ const styles = StyleSheet.create({
   containerHorizontal: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: 10,
   },
   containerVertical: {
     flexDirection: 'column',
     alignItems: 'center',
-    gap: 10,
+    gap: 8,
   },
   textGroupHorizontal: {
     flexDirection: 'column',
@@ -254,25 +226,21 @@ const styles = StyleSheet.create({
   textGroupVertical: {
     flexDirection: 'column',
     alignItems: 'center',
-    gap: 2,
+    gap: 1,
   },
   titleRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 3,
   },
   titleBiblia: {
-    letterSpacing: -0.5,
+    letterSpacing: -0.4,
   },
   titleGo: {
-    letterSpacing: -0.5,
-  },
-  sparkleDot: {
-    borderRadius: 99,
-    marginLeft: 3,
-    marginBottom: 6,
+    letterSpacing: -0.4,
   },
   subtitle: {
-    letterSpacing: 2,
+    letterSpacing: 2.5,
     textTransform: 'uppercase',
     marginTop: 1,
   },
