@@ -19,7 +19,7 @@ class MockBackupDb implements ISqliteDb {
     if (sql.includes('FROM reading_progress')) {
       return this.progress as unknown as T[];
     }
-    if (sql.includes('FROM quiz_scores')) {
+    if (sql.includes('FROM quiz_progress')) {
       return this.quizScores as unknown as T[];
     }
     return [];
@@ -36,23 +36,23 @@ class MockBackupDb implements ISqliteDb {
         book_id: params[1],
         chapter: params[2],
         verse: params[3],
-        color: params[4],
+        highlight_color: params[4],
         note: params[5],
-        updated_at: params[6],
+        created_at: params[6],
       });
-    } else if (sql.includes('INTO reading_progress')) {
+    } else if (sql.includes('INTO reading_progress') || sql.includes('UPDATE reading_progress')) {
       this.progress.push({
         plan_id: params[0],
-        day: params[1],
-        completed_at: params[2],
+        day_number: params[1],
+        passage_reference: params[2],
+        completed_at: params[3],
       });
-    } else if (sql.includes('INTO quiz_scores')) {
+    } else if (sql.includes('INTO quiz_progress')) {
       this.quizScores.push({
         category: params[0],
         score: params[1],
         total_questions: params[2],
-        correct_answers: params[3],
-        completed_at: params[4],
+        played_at: params[3],
       });
     }
     return { changes: 1, lastInsertRowId: 1 };
@@ -69,27 +69,27 @@ describe('backupManager', () => {
     const db = new MockBackupDb();
     db.favorites.push({
       translation_id: 'ACF11',
-      book_id: 'GEN',
+      book_id: 1,
       chapter: 1,
       verse: 1,
-      color: '#FFE699',
+      highlight_color: '#FFE699',
       note: 'Primeiro versículo da Bíblia',
       created_at: '2026-01-01T00:00:00.000Z',
-      updated_at: '2026-01-01T00:00:00.000Z',
     });
 
     db.progress.push({
       plan_id: 'plano_anual',
-      day: 1,
+      day_number: 1,
+      passage_reference: 'Gênesis 1-3',
       completed_at: '2026-01-01T00:00:00.000Z',
+      is_completed: 1,
     });
 
     db.quizScores.push({
       category: 'Gênesis',
       score: 100,
       total_questions: 5,
-      correct_answers: 5,
-      completed_at: '2026-01-01T00:00:00.000Z',
+      played_at: '2026-01-01T00:00:00.000Z',
     });
 
     const backup = await exportLocalUserData(db);
@@ -123,20 +123,19 @@ describe('backupManager', () => {
       favorites: [
         {
           translation_id: 'ARA',
-          book_id: 'JHN',
+          book_id: 43,
           chapter: 3,
           verse: 16,
-          color: '#B9FBC0',
+          highlight_color: '#B9FBC0',
           note: 'Versículo central da graça',
         },
       ],
-      readingProgress: [{ plan_id: 'nt_90_dias', day: 14 }],
+      readingProgress: [{ plan_id: 'nt_90_dias', day_number: 14, day: 14 }],
       quizScores: [
         {
           category: 'Evangelhos',
           score: 80,
           total_questions: 10,
-          correct_answers: 8,
         },
       ],
     };
@@ -148,9 +147,9 @@ describe('backupManager', () => {
     expect(summary.quizScoresImported).toBe(1);
 
     expect(db.favorites).toHaveLength(1);
-    expect(db.favorites[0].book_id).toBe('JHN');
+    expect(db.favorites[0].book_id).toBe(43);
     expect(db.progress).toHaveLength(1);
-    expect(db.progress[0].day).toBe(14);
+    expect(db.progress[0].day_number).toBe(14);
     expect(db.quizScores).toHaveLength(1);
     expect(db.quizScores[0].score).toBe(80);
   });

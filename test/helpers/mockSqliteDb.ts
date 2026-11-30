@@ -8,6 +8,7 @@ export class MockSqliteDb implements ISqliteDb {
   plans: { id: string; title: string; description: string; total_days: number }[] = [];
   readingProgress: { id: number; plan_id: string; day_number: number; passage_reference: string; completed_at: string | null; is_completed: number }[] = [];
   quizProgress: { id: number; category: string; score: number; total_questions: number; played_at: string }[] = [];
+  settings: Map<string, string> = new Map();
   private nextVerseId = 1;
   private nextFavId = 1;
   private nextProgressId = 1;
@@ -19,6 +20,18 @@ export class MockSqliteDb implements ISqliteDb {
 
   async runAsync(sql: string, ...params: unknown[]): Promise<{ changes: number; lastInsertRowId: number }> {
     const s = sql.replace(/\s+/g, ' ').trim();
+
+    if (s.includes('INSERT INTO app_settings')) {
+      const [key, value] = params as [string, string];
+      this.settings.set(key, value);
+      return { changes: 1, lastInsertRowId: 1 };
+    }
+
+    if (s.includes('DELETE FROM app_settings WHERE key = ?')) {
+      const [key] = params as [string];
+      this.settings.delete(key);
+      return { changes: 1, lastInsertRowId: 1 };
+    }
 
     if (s.startsWith('INSERT OR IGNORE INTO translations')) {
       const [id, name, language] = params as [string, string, string];
@@ -282,11 +295,22 @@ export class MockSqliteDb implements ISqliteDb {
       return [...this.favorites] as unknown as T[];
     }
 
+    if (s.includes('FROM app_settings')) {
+      const list = Array.from(this.settings.entries()).map(([key, value]) => ({ key, value }));
+      return list as unknown as T[];
+    }
+
     return [];
   }
 
   async getFirstAsync<T>(sql: string, ...params: unknown[]): Promise<T | null> {
     const s = sql.replace(/\s+/g, ' ').trim();
+
+    if (s.includes('FROM app_settings WHERE key = ?')) {
+      const [key] = params as [string];
+      const val = this.settings.get(key);
+      return (val !== undefined ? { value: val } : null) as unknown as T;
+    }
 
     if (s.includes('FROM verses WHERE translation_id = ? AND book_id = ? AND chapter = ? AND verse = ?')) {
       const [translation_id, book_id, chapter, verse] = params as [string, number, number, number];
