@@ -13,6 +13,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useAppTheme } from '@/src/shared/hooks/useTheme';
 import { Card } from '@/src/shared/components/Card';
+import { BibleGoLogo } from '@/src/shared/components/BibleGoLogo';
 import { useReaderStore } from '@/src/shared/stores/useReaderStore';
 import {
   useReadingPlans,
@@ -100,9 +101,7 @@ export function ReadingPlanScreen() {
     <SafeAreaView edges={['top', 'left', 'right']} style={[styles.container, { backgroundColor: theme.colors.background }]}>
       {/* Top Header */}
       <View style={[styles.header, { borderBottomColor: theme.colors.border }]}>
-        <Text style={[styles.title, { color: theme.colors.text, fontFamily: 'Nunito_800ExtraBold' }]}>
-          Devocional & Planos
-        </Text>
+        <BibleGoLogo size="sm" variant="horizontal" showSubtitle={false} />
         <TouchableOpacity
           style={[styles.newPlanBtn, { backgroundColor: theme.colors.surfaceMuted, borderColor: theme.colors.gold }]}
           onPress={() => setCreatePlanModalVisible(true)}

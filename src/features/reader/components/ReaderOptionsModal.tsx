@@ -11,6 +11,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme, useThemeStore } from '@/src/shared/hooks/useTheme';
 import { useReaderStore } from '@/src/shared/stores/useReaderStore';
+import { BibleGoLogo } from '@/src/shared/components/BibleGoLogo';
 
 interface ReaderOptionsModalProps {
   visible: boolean;
@@ -380,6 +381,14 @@ export function ReaderOptionsModal({
             </View>
             <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} />
           </TouchableOpacity>
+
+          {/* Brand Logo & App Info */}
+          <View style={styles.brandFooter}>
+            <BibleGoLogo size="sm" variant="horizontal" showSubtitle />
+            <Text style={[styles.brandVersion, { color: theme.colors.textMuted, fontFamily: 'Nunito_600SemiBold' }]}>
+              v1.1.0 • 100% Offline • Lâmpada para os meus pés
+            </Text>
+          </View>
         </ScrollView>
       </Pressable>
     </Pressable>
@@ -476,5 +485,16 @@ const styles = StyleSheet.create({
   },
   badgeText: {
     fontSize: 12,
+  },
+  brandFooter: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingTop: 24,
+    paddingBottom: 6,
+    gap: 6,
+  },
+  brandVersion: {
+    fontSize: 11,
+    letterSpacing: 0.5,
   },
 });

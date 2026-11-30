@@ -14,6 +14,7 @@ import { useAppTheme } from '@/src/shared/hooks/useTheme';
 import { CANONICAL_BOOKS, BibleBook } from '@/src/shared/constants/books';
 import { useReaderStore } from '@/src/shared/stores/useReaderStore';
 import { parsePassageReference } from '@/src/shared/utils/passageParser';
+import { BibleGoLogo } from '@/src/shared/components/BibleGoLogo';
 
 interface BookSelectorModalProps {
   visible: boolean;
@@ -99,9 +100,7 @@ export function BookSelectorModal({ visible, onClose }: BookSelectorModalProps) 
               </Text>
             </TouchableOpacity>
           ) : (
-            <Text style={[styles.headerTitle, { color: theme.colors.text, fontFamily: 'Nunito_700Bold' }]}>
-              Selecione o Livro
-            </Text>
+            <BibleGoLogo size="sm" variant="horizontal" showSubtitle={false} />
           )}
 
           <TouchableOpacity
