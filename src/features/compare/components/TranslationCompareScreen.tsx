@@ -135,7 +135,7 @@ export function TranslationCompareScreen() {
   };
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: theme.colors.background }]}>
+    <SafeAreaView edges={['top', 'left', 'right']} style={[styles.container, { backgroundColor: theme.colors.background }]}>
       {/* Header Bar */}
       <View style={[styles.headerBar, { borderBottomColor: theme.colors.border }]}>
         <TouchableOpacity

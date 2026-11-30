@@ -128,7 +128,7 @@ export function BibleReader() {
   const isLastChapter = currentBook.id === 66 && currentChapter === currentBook.chaptersCount;
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: theme.colors.background }]}>
+    <SafeAreaView edges={['top', 'left', 'right']} style={[styles.container, { backgroundColor: theme.colors.background }]}>
       {/* Top Header Bar - Quiet, Dignified & Minimal */}
       {!distractionFreeMode && (
         <View
@@ -189,6 +189,7 @@ export function BibleReader() {
             <TouchableOpacity
               style={styles.iconButton}
               onPress={() => setSearchModalVisible(true)}
+              hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
               accessibilityRole="button"
               accessibilityLabel="Buscar na Bíblia"
             >
@@ -202,6 +203,7 @@ export function BibleReader() {
                 audioPlaying && { backgroundColor: theme.colors.cardPastelYellow },
               ]}
               onPress={() => setAudioPlaying((prev) => !prev)}
+              hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
               accessibilityRole="button"
               accessibilityLabel={audioPlaying ? 'Ocultar áudio' : 'Ouvir narração em áudio'}
             >
@@ -216,6 +218,7 @@ export function BibleReader() {
             <TouchableOpacity
               style={styles.iconButton}
               onPress={() => setFavoritesModalVisible(true)}
+              hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
               accessibilityRole="button"
               accessibilityLabel="Ver versículos destacados e notas de estudo"
             >
@@ -226,6 +229,7 @@ export function BibleReader() {
             <TouchableOpacity
               style={styles.iconButton}
               onPress={() => setOptionsModalVisible(true)}
+              hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
               accessibilityRole="button"
               accessibilityLabel="Ajustes de leitura, tamanho de texto e opções"
             >
@@ -590,11 +594,11 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   iconButton: {
-    width: 38,
-    height: 38,
+    width: 40,
+    height: 40,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 19,
+    borderRadius: 20,
   },
   toastBanner: {
     flexDirection: 'row',
@@ -726,8 +730,10 @@ const styles = StyleSheet.create({
   bottomNavBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+    justifyContent: 'center',
+    minHeight: 44,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
     borderRadius: 16,
     gap: 4,
   },
@@ -740,9 +746,11 @@ const styles = StyleSheet.create({
   bottomNavCenterBtn: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 44,
     gap: 6,
     paddingHorizontal: 12,
-    paddingVertical: 5,
+    paddingVertical: 8,
     borderRadius: 14,
     borderWidth: 1,
     flexShrink: 1,
