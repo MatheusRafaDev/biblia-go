@@ -8,6 +8,7 @@ import Svg, {
   G,
   Path,
   Line,
+  Circle,
 } from 'react-native-svg';
 import { useAppTheme } from '@/src/shared/hooks/useTheme';
 
@@ -29,9 +30,9 @@ export function BibleGoLogo({
 
   // Dimensions based on size
   const iconDimensions = {
-    sm: 28,
-    md: 38,
-    lg: 56,
+    sm: 30,
+    md: 42,
+    lg: 60,
   }[size];
 
   const titleFontSize = {
@@ -46,11 +47,13 @@ export function BibleGoLogo({
     lg: 12,
   }[size];
 
-  // Minimalist palette
-  const iconBgColor = theme.isDark ? '#1E293B' : '#0F172A';
-  const pageColor = '#F8FAFC';
+  // Catholic Liturgical Colors
+  // Burgundy (Vinho Litúrgico Romano) & Sacred Gold (Ouro Sacro)
+  const liturgicalWine = theme.isDark ? '#380B14' : '#4A0E17';
+  const sacredGold = '#D4AF37';
+  const lightGold = '#FDE047';
 
-  const renderMinimalistIconSvg = () => (
+  const renderCatholicIconSvg = () => (
     <Svg
       width={iconDimensions}
       height={iconDimensions}
@@ -58,87 +61,110 @@ export function BibleGoLogo({
       style={{ overflow: 'hidden' }}
     >
       <Defs>
-        <LinearGradient id="minimalGold" x1="0%" y1="0%" x2="100%" y2="100%">
-          <Stop offset="0%" stopColor="#F59E0B" />
-          <Stop offset="100%" stopColor="#D97706" />
+        <LinearGradient id="catholicGold" x1="0%" y1="0%" x2="100%" y2="100%">
+          <Stop offset="0%" stopColor={lightGold} />
+          <Stop offset="60%" stopColor={sacredGold} />
+          <Stop offset="100%" stopColor="#A16207" />
+        </LinearGradient>
+
+        <LinearGradient id="liturgicalGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+          <Stop offset="0%" stopColor={liturgicalWine} />
+          <Stop offset="100%" stopColor="#25050C" />
         </LinearGradient>
       </Defs>
 
-      {/* Clean Squircle Badge */}
+      {/* Liturgical Wine Squircle Container */}
       <Rect
         x="2"
         y="2"
         width="96"
         height="96"
-        rx="26"
-        fill={iconBgColor}
+        rx="24"
+        fill="url(#liturgicalGrad)"
       />
 
-      {/* Subtle Inner Border */}
+      {/* Sacred Golden Filigree Border */}
       <Rect
-        x="3"
-        y="3"
-        width="94"
-        height="94"
-        rx="25"
+        x="5"
+        y="5"
+        width="90"
+        height="90"
+        rx="21"
         fill="none"
-        stroke="#FFFFFF"
-        strokeOpacity={0.08}
-        strokeWidth="1.5"
+        stroke="url(#catholicGold)"
+        strokeWidth="1.2"
+        strokeOpacity={0.65}
       />
 
-      {/* Minimalist Open Bible Pages - Clean Geometric Vectors */}
-      <G transform="translate(0, 4)">
-        {/* Left Page Wing */}
-        <Path
-          d="M 50 67 C 39 60 27 60 17 64 C 15.5 64.5 14 63.5 14 61.8 L 14 36.2 C 14 35 15.2 34 16.5 33.6 C 27 30 39 30.5 50 37.5 Z"
-          fill={pageColor}
-          fillOpacity={0.95}
-        />
+      {/* Catholic Holy Halo / Aureola Disc */}
+      <Circle
+        cx="50"
+        cy="44"
+        r="24"
+        fill="none"
+        stroke="url(#catholicGold)"
+        strokeWidth="1"
+        strokeOpacity={0.35}
+        strokeDasharray="2.5,2.5"
+      />
 
-        {/* Right Page Wing */}
-        <Path
-          d="M 50 67 C 61 60 73 60 83 64 C 84.5 64.5 86 63.5 86 61.8 L 86 36.2 C 86 35 84.8 34 83.5 33.6 C 73 30 61 30.5 50 37.5 Z"
-          fill={pageColor}
-          fillOpacity={0.88}
-        />
-
-        {/* Minimal Center Fold Line */}
-        <Line
-          x1="50"
-          y1="38"
-          x2="50"
-          y2="66"
-          stroke={iconBgColor}
-          strokeWidth="1.8"
-          strokeLinecap="round"
-        />
-
-        {/* Minimal Golden Cross at Apex */}
+      {/* Sacred Chi-Rho (☧) & Latin Cross Catholic Monogram */}
+      <G>
+        {/* Latin Cross Vertical Staff */}
         <Line
           x1="50"
           y1="16"
           x2="50"
-          y2="31"
-          stroke="url(#minimalGold)"
-          strokeWidth="3"
+          y2="76"
+          stroke="url(#catholicGold)"
+          strokeWidth="3.2"
           strokeLinecap="round"
         />
+
+        {/* Latin Cross Horizontal Bar */}
         <Line
-          x1="43"
-          y1="22"
-          x2="57"
-          y2="22"
-          stroke="url(#minimalGold)"
+          x1="32"
+          y1="34"
+          x2="68"
+          y2="34"
+          stroke="url(#catholicGold)"
+          strokeWidth="3.2"
+          strokeLinecap="round"
+        />
+
+        {/* Serif finials on horizontal bar */}
+        <Line x1="32" y1="30" x2="32" y2="38" stroke="url(#catholicGold)" strokeWidth="2.5" strokeLinecap="round" />
+        <Line x1="68" y1="30" x2="68" y2="38" stroke="url(#catholicGold)" strokeWidth="2.5" strokeLinecap="round" />
+
+        {/* Rho (P) Loop - The Historic Chi-Rho of Christ */}
+        <Path
+          d="M 50 16 C 65 16 65 34 50 34"
+          fill="none"
+          stroke="url(#catholicGold)"
           strokeWidth="3"
           strokeLinecap="round"
         />
+
+        {/* Open Evangeliarium / Catholic Scripture Base */}
+        <Path
+          d="M 50 75 C 41 71 31 71 22 74 C 20.8 74.4 20 73.6 20 72.4 L 20 62 C 20 61 21 60 22 59.8 C 31 57.5 41 57.5 50 61 Z"
+          fill="#FAF5EB"
+          fillOpacity={0.92}
+        />
+        <Path
+          d="M 50 75 C 59 71 69 71 78 74 C 79.2 74.4 80 73.6 80 72.4 L 80 62 C 80 61 79 60 78 59.8 C 69 57.5 59 57.5 50 61 Z"
+          fill="#FAF5EB"
+          fillOpacity={0.85}
+        />
+
+        {/* Small Golden Cross at base of scripture */}
+        <Line x1="50" y1="61" x2="50" y2="75" stroke="#78350F" strokeWidth="1.5" />
       </G>
     </Svg>
   );
 
   if (variant === 'icon') {
-    return <View style={styles.iconWrapper}>{renderMinimalistIconSvg()}</View>;
+    return <View style={styles.iconWrapper}>{renderCatholicIconSvg()}</View>;
   }
 
   const isVertical = variant === 'vertical';
@@ -150,7 +176,7 @@ export function BibleGoLogo({
         { alignItems: 'center' },
       ]}
     >
-      {renderMinimalistIconSvg()}
+      {renderCatholicIconSvg()}
 
       <View
         style={[
@@ -176,12 +202,12 @@ export function BibleGoLogo({
               styles.titleGo,
               {
                 fontSize: titleFontSize,
-                color: theme.colors.gold,
+                color: '#B45309',
                 fontFamily: 'Nunito_800ExtraBold',
               },
             ]}
           >
-            Go
+            Católica
           </Text>
         </View>
 
@@ -196,7 +222,7 @@ export function BibleGoLogo({
               },
             ]}
           >
-            A PALAVRA DE DEUS
+            SAGRADA ESCRITURA • VERBUM DEI
           </Text>
         )}
       </View>
@@ -231,16 +257,16 @@ const styles = StyleSheet.create({
   titleRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 3,
+    gap: 4,
   },
   titleBiblia: {
-    letterSpacing: -0.4,
+    letterSpacing: -0.3,
   },
   titleGo: {
-    letterSpacing: -0.4,
+    letterSpacing: -0.3,
   },
   subtitle: {
-    letterSpacing: 2.5,
+    letterSpacing: 2,
     textTransform: 'uppercase',
     marginTop: 1,
   },
