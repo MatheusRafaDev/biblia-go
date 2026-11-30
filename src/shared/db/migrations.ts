@@ -189,6 +189,164 @@ export const migrations: Migration[] = [
       `);
     },
   },
+  {
+    version: 3,
+    name: 'local_semantic_themes',
+    up: async (db: ISqliteDb) => {
+      await db.execAsync(`
+        CREATE TABLE IF NOT EXISTS semantic_themes (
+          id TEXT PRIMARY KEY,
+          theme TEXT NOT NULL,
+          keywords TEXT NOT NULL,
+          book_id INTEGER NOT NULL,
+          book_name TEXT NOT NULL,
+          chapter INTEGER NOT NULL,
+          verse INTEGER NOT NULL,
+          text TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_semantic_theme_name ON semantic_themes(theme);
+        CREATE INDEX IF NOT EXISTS idx_semantic_keywords ON semantic_themes(keywords);
+      `);
+
+      const localThemes = [
+        {
+          id: 'sem_1',
+          theme: 'ansiedade',
+          keywords: 'ansiedade preocupação inquietação medo aflição futuro cuidado paz descanso oração petição',
+          bookId: 50,
+          bookName: 'Filipenses',
+          chapter: 4,
+          verse: 6,
+          text: 'Não estejais inquietos por coisa alguma; antes as vossas petições sejam em tudo conhecidas diante de Deus pela oração e súplica, com ação de graças.',
+        },
+        {
+          id: 'sem_2',
+          theme: 'ansiedade',
+          keywords: 'cansaço fardo descanso alívio paz fardos pesados jugo suave',
+          bookId: 40,
+          bookName: 'Mateus',
+          chapter: 11,
+          verse: 28,
+          text: 'Vinde a mim, todos os que estais cansados e oprimidos, e eu vos aliviarei.',
+        },
+        {
+          id: 'sem_3',
+          theme: 'esperança',
+          keywords: 'esperança renovo futuro desânimo asas águias força esperar socorro',
+          bookId: 23,
+          bookName: 'Isaías',
+          chapter: 40,
+          verse: 31,
+          text: 'Mas os que esperam no Senhor renovarão as forças, subirão com asas como águias; correrão, e não se cansarão; caminharão, e não se fatigarão.',
+        },
+        {
+          id: 'sem_4',
+          theme: 'fé',
+          keywords: 'fé certeza convicção crer fidelidade invisível fundamento promessa',
+          bookId: 58,
+          bookName: 'Hebreus',
+          chapter: 11,
+          verse: 1,
+          text: 'Ora, a fé é o firme fundamento das coisas que se esperam, e a prova das coisas que se não veem.',
+        },
+        {
+          id: 'sem_5',
+          theme: 'perdão',
+          keywords: 'perdão mágoa ofensa reconciliação misericórdia perdoar graça benignidade',
+          bookId: 49,
+          bookName: 'Efésios',
+          chapter: 4,
+          verse: 32,
+          text: 'Antes sede uns para com os outros benignos, misericordiosos, perdoando-vos uns aos outros, como também Deus vos perdoou em Cristo.',
+        },
+        {
+          id: 'sem_6',
+          theme: 'amor',
+          keywords: 'amor ágape compaixão paciência bondade sacrifício supremo benevolência caridade',
+          bookId: 46,
+          bookName: '1 Coríntios',
+          chapter: 13,
+          verse: 4,
+          text: 'O amor é sofredor, é benigno; o amor não é invejoso; o amor não trata com leviandade, não se ensoberbece.',
+        },
+        {
+          id: 'sem_7',
+          theme: 'provisão',
+          keywords: 'provisão pastor falta sustento cuidado vale sombra mesa cálice águas tranqüilas',
+          bookId: 19,
+          bookName: 'Salmos',
+          chapter: 23,
+          verse: 1,
+          text: 'O Senhor é o meu pastor, nada me faltará.',
+        },
+        {
+          id: 'sem_8',
+          theme: 'propósito',
+          keywords: 'propósito vontade planos futuro esperança soberania desígnio',
+          bookId: 24,
+          bookName: 'Jeremias',
+          chapter: 29,
+          verse: 11,
+          text: 'Porque eu bem sei os pensamentos que tenho a vosso respeito, diz o Senhor; pensamentos de paz, e não de mal, para vos dar o fim que esperais.',
+        },
+        {
+          id: 'sem_9',
+          theme: 'paz',
+          keywords: 'paz serenidade tranquilidade coração medo consolo',
+          bookId: 43,
+          bookName: 'João',
+          chapter: 14,
+          verse: 27,
+          text: 'Deixo-vos a paz, a minha paz vos dou; não vo-la dou como o mundo a dá. Não se turbe o vosso coração, nem se atemorize.',
+        },
+        {
+          id: 'sem_10',
+          theme: 'sabedoria',
+          keywords: 'sabedoria entendimento discernimento conselho caminho direção veredas',
+          bookId: 20,
+          bookName: 'Provérbios',
+          chapter: 3,
+          verse: 5,
+          text: 'Confia no Senhor de todo o teu coração, e não te estribes no teu próprio entendimento.',
+        },
+        {
+          id: 'sem_11',
+          theme: 'gratidão',
+          keywords: 'gratidão render graças louvor ações de graça coração alegre bênçãos',
+          bookId: 52,
+          bookName: '1 Tessalonicenses',
+          chapter: 5,
+          verse: 18,
+          text: 'Em tudo dai graças, porque esta é a vontade de Deus em Cristo Jesus para convosco.',
+        },
+        {
+          id: 'sem_12',
+          theme: 'consolo',
+          keywords: 'consolo tristeza choro lágrimas luto alívio refúgio abrigo fortaleza socorro',
+          bookId: 19,
+          bookName: 'Salmos',
+          chapter: 46,
+          verse: 1,
+          text: 'Deus é o nosso refúgio e fortaleza, socorro bem presente na angústia.',
+        },
+      ];
+
+      for (const t of localThemes) {
+        await db.runAsync(
+          `INSERT OR IGNORE INTO semantic_themes (id, theme, keywords, book_id, book_name, chapter, verse, text)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?);`,
+          t.id,
+          t.theme,
+          t.keywords,
+          t.bookId,
+          t.bookName,
+          t.chapter,
+          t.verse,
+          t.text
+        );
+      }
+    },
+  },
 ];
 
 export async function runMigrations(db: ISqliteDb): Promise<void> {

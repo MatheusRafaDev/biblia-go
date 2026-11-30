@@ -112,5 +112,16 @@ describe('BibleRepository', () => {
     const emptyResults = await repo.searchVerses('galileu', 'ACF11');
     expect(emptyResults).toHaveLength(0);
   });
+
+  it('deve realizar busca temática no banco local', async () => {
+    const themeResults = await repo.searchThemes('ansiedade');
+    expect(themeResults).toHaveLength(1);
+    expect(themeResults[0].book_name).toBe('Filipenses');
+    expect(themeResults[0].chapter).toBe(4);
+    expect(themeResults[0].verse).toBe(6);
+
+    const empty = await repo.searchThemes('');
+    expect(empty).toHaveLength(0);
+  });
 });
 

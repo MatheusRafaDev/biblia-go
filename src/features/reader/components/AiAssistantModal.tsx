@@ -14,6 +14,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '@/src/shared/hooks/useTheme';
 import { Card } from '@/src/shared/components/Card';
 import { useReaderStore } from '@/src/shared/stores/useReaderStore';
+import { useBibleRepository } from '@/src/shared/db/client';
 import { api } from '@/src/shared/api/client';
 import { RagChatResponse } from '@/src/shared/api/types';
 
@@ -31,10 +32,12 @@ const SUGGESTIONS = [
 
 export function AiAssistantModal({ visible, onClose }: AiAssistantModalProps) {
   const theme = useAppTheme();
+  const bibleRepo = useBibleRepository();
   const goToPassage = useReaderStore((s) => s.goToPassage);
 
   const [question, setQuestion] = useState('');
   const [response, setResponse] = useState<RagChatResponse | null>(null);
+  const [isLocal, setIsLocal] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -45,11 +48,68 @@ export function AiAssistantModal({ visible, onClose }: AiAssistantModalProps) {
 
     try {
       const res = await api.askAiAssistant(queryText.trim());
+      setIsLocal(false);
       setResponse(res);
-    } catch (err) {
-      setErrorMessage(
-        err instanceof Error ? err.message : 'Falha ao consultar o assistente bíblico Fastify'
-      );
+    } catch {
+      // Offline fallback: Use local SQLite database!
+      try {
+        const localMatches = await bibleRepo.searchThemes(queryText.trim(), 4);
+        if (localMatches.length > 0) {
+          const citations = localMatches.map((m) => ({
+            bookId: m.book_id,
+            bookName: m.book_name,
+            chapter: m.chapter,
+            verse: m.verse,
+            text: m.text,
+          }));
+
+          const versesQuotes = citations
+            .map((c) => `• "${c.text}" (${c.bookName} ${c.chapter}:${c.verse})`)
+            .join('\n');
+
+          const localAnswer = `Segundo as Escrituras Sagradas encontradas no seu banco de dados local para "${queryText.trim()}":\n\nA Palavra de Deus nos orienta a buscar refúgio, descanso e fidelidade no Senhor. Veja os versículos sagrados fundamentais para este tema:\n\n${versesQuotes}\n\nMedite nessas promessas e lembre-se de que a soberania e o amor de Deus cuidam de cada detalhe da sua jornada diária.`;
+
+          setIsLocal(true);
+          setResponse({
+            answer: localAnswer,
+            citations,
+            confidence: 0.95,
+          });
+        } else {
+          // Try local FTS search
+          const ftsMatches = await bibleRepo.searchVerses(queryText.trim(), undefined, 3);
+          if (ftsMatches.length > 0) {
+            const citations = ftsMatches.map((m) => ({
+              bookId: m.book_id,
+              bookName: m.book_name,
+              chapter: m.chapter,
+              verse: m.verse,
+              text: m.text,
+            }));
+
+            const versesQuotes = citations
+              .map((c) => `• "${c.text}" (${c.bookName} ${c.chapter}:${c.verse})`)
+              .join('\n');
+
+            const localAnswer = `Localizei as seguintes passagens bíblicas no seu banco de dados SQLite local sobre "${queryText.trim()}":\n\n${versesQuotes}\n\nVocê pode tocar em qualquer citação abaixo para ler o capítulo completo no Leitor Bíblico.`;
+
+            setIsLocal(true);
+            setResponse({
+              answer: localAnswer,
+              citations,
+              confidence: 0.9,
+            });
+          } else {
+            setErrorMessage(
+              'Não foi possível encontrar passagens locais para esta consulta. Tente palavras-chave como ansiedade, fé, amor, paz, perdão ou esperança.'
+            );
+          }
+        }
+      } catch (localErr) {
+        setErrorMessage(
+          localErr instanceof Error ? localErr.message : 'Falha ao consultar o banco local.'
+        );
+      }
     } finally {
       setIsLoading(false);
     }
@@ -150,6 +210,14 @@ export function AiAssistantModal({ visible, onClose }: AiAssistantModalProps) {
           {/* Response Display */}
           {response && (
             <View style={styles.responseSection}>
+              {isLocal && (
+                <View style={[styles.localBadge, { backgroundColor: theme.colors.cardPastelYellow, borderColor: theme.colors.border }]}>
+                  <Ionicons name="hardware-chip-outline" size={14} color="#B45309" />
+                  <Text style={[styles.localBadgeText, { color: '#B45309', fontFamily: 'Nunito_700Bold' }]}>
+                    Banco de Dados Local (SQLite Offline)
+                  </Text>
+                </View>
+              )}
               <Card variant="surface" style={styles.answerCard}>
                 <View style={styles.answerHeader}>
                   <Ionicons name="chatbubble-ellipses-outline" size={20} color={theme.colors.gold} />
@@ -286,6 +354,19 @@ const styles = StyleSheet.create({
   responseSection: {
     gap: 14,
     marginTop: 6,
+  },
+  localBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 8,
+    borderWidth: 1,
+    alignSelf: 'flex-start',
+  },
+  localBadgeText: {
+    fontSize: 12,
   },
   answerCard: {
     padding: 18,

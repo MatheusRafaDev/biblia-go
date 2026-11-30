@@ -273,6 +273,19 @@ export class MockSqliteDb implements ISqliteDb {
       return this.favorites.filter((f) => f.translation_id === translation_id) as unknown as T[];
     }
 
+    if (s.includes('FROM semantic_themes')) {
+      return [
+        {
+          id: 'sem_1',
+          book_id: 50,
+          book_name: 'Filipenses',
+          chapter: 4,
+          verse: 6,
+          text: 'Não estejais inquietos por coisa alguma; antes as vossas petições sejam em tudo conhecidas diante de Deus.',
+        },
+      ] as unknown as T[];
+    }
+
     if (s.includes('FROM quiz_progress')) {
       return [...this.quizProgress].reverse() as unknown as T[];
     }

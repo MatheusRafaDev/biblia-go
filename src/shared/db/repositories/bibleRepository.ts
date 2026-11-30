@@ -14,6 +14,7 @@ export interface IBibleRepository {
     verse: number
   ): Promise<DbVerse | null>;
   searchVerses(query: string, translationId?: string, limit?: number): Promise<SearchVerseResult[]>;
+  searchThemes(query: string, limit?: number): Promise<SearchVerseResult[]>;
   bulkInsertVerses(
     translationId: string,
     verses: { book: number; chapter: number; verse: number; text: string }[]
@@ -148,6 +149,44 @@ export class BibleRepository implements IBibleRepository {
         likeQuery,
         limit
       );
+    }
+  }
+
+  async searchThemes(query: string, limit = 10): Promise<SearchVerseResult[]> {
+    const trimmed = query.trim().toLowerCase();
+    if (!trimmed) return [];
+
+    try {
+      const results = await this.db.getAllAsync<{
+        id: string;
+        book_id: number;
+        book_name: string;
+        chapter: number;
+        verse: number;
+        text: string;
+      }>(
+        `SELECT id, book_id, book_name, chapter, verse, text
+         FROM semantic_themes
+         WHERE theme LIKE ? OR keywords LIKE ?
+         ORDER BY id ASC
+         LIMIT ?;`,
+        `%${trimmed}%`,
+        `%${trimmed}%`,
+        limit
+      );
+
+      return results.map((r, idx) => ({
+        id: idx + 1,
+        translation_id: 'ACF11',
+        book_id: r.book_id,
+        chapter: r.chapter,
+        verse: r.verse,
+        text: r.text,
+        book_name: r.book_name,
+        book_abbrev: r.book_name.slice(0, 3).toUpperCase(),
+      }));
+    } catch {
+      return [];
     }
   }
 

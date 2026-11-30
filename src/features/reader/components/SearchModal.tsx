@@ -16,6 +16,7 @@ import { useAppTheme } from '@/src/shared/hooks/useTheme';
 import { useVerseSearch } from '../hooks/useBibleReader';
 import { useReaderStore } from '@/src/shared/stores/useReaderStore';
 import { SearchVerseResult } from '@/src/shared/db/types';
+import { useBibleRepository } from '@/src/shared/db/client';
 import { api } from '@/src/shared/api/client';
 import { SemanticSearchResult } from '@/src/shared/api/types';
 import { parsePassageReference } from '@/src/shared/utils/passageParser';
@@ -40,6 +41,7 @@ const POPULAR_THEMES = [
 
 export function SearchModal({ visible, onClose }: SearchModalProps) {
   const theme = useAppTheme();
+  const bibleRepo = useBibleRepository();
   const [searchMode, setSearchMode] = useState<'fts' | 'semantic'>('fts');
   const [query, setQuery] = useState('');
   const goToPassage = useReaderStore((s) => s.goToPassage);
@@ -54,7 +56,7 @@ export function SearchModal({ visible, onClose }: SearchModalProps) {
     searchMode === 'fts' ? query : ''
   );
 
-  // Semantic AI Search State
+  // Semantic Search State (Hybrid Fastify + Local SQLite fallback)
   const [semanticResults, setSemanticResults] = useState<SemanticSearchResult[]>([]);
   const [isSemanticLoading, setIsSemanticLoading] = useState(false);
   const [semanticError, setSemanticError] = useState<string | null>(null);
@@ -70,16 +72,38 @@ export function SearchModal({ visible, onClose }: SearchModalProps) {
         const res = await api.semanticSearch(query.trim(), 15);
         setSemanticResults(res);
       } catch {
-        setSemanticError(
-          'Não foi possível carregar sugestões temáticas online no momento. Você pode pesquisar normalmente na aba Texto Bíblico.'
-        );
+        // Fallback to local SQLite database semantic_themes table!
+        try {
+          const localThemes = await bibleRepo.searchThemes(query.trim(), 15);
+          if (localThemes.length > 0) {
+            setSemanticResults(
+              localThemes.map((r) => ({
+                bookId: r.book_id,
+                bookName: r.book_name,
+                chapter: r.chapter,
+                verse: r.verse,
+                text: r.text,
+                similarityScore: 0.95,
+                themeTags: [query.trim()],
+              }))
+            );
+          } else {
+            setSemanticError(
+              'Nenhum tema correspondente encontrado no banco local. Você pode pesquisar normalmente na aba Texto Bíblico.'
+            );
+          }
+        } catch {
+          setSemanticError(
+            'Você pode pesquisar normalmente na aba Texto Bíblico.'
+          );
+        }
       } finally {
         setIsSemanticLoading(false);
       }
     }, 400);
 
     return () => clearTimeout(timer);
-  }, [query, searchMode]);
+  }, [query, searchMode, bibleRepo]);
 
   const handleQueryChange = (text: string) => {
     setQuery(text);

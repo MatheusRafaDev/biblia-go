@@ -6,7 +6,7 @@ export interface SeedVerse {
 }
 
 export const INITIAL_SEED_VERSES: SeedVerse[] = [
-  // Gênesis 1 (1-10)
+  // Gênesis 1 (1-31 Completo)
   { book: 1, chapter: 1, verse: 1, text: 'No princípio criou Deus os céus e a terra.' },
   { book: 1, chapter: 1, verse: 2, text: 'E a terra era sem forma e vazia; e havia trevas sobre a face do abismo; e o Espírito de Deus se movia sobre a face das águas.' },
   { book: 1, chapter: 1, verse: 3, text: 'E disse Deus: Haja luz; e houve luz.' },
@@ -17,8 +17,37 @@ export const INITIAL_SEED_VERSES: SeedVerse[] = [
   { book: 1, chapter: 1, verse: 8, text: 'E chamou Deus à expansão Céus, e foi a tarde e a manhã, o dia segundo.' },
   { book: 1, chapter: 1, verse: 9, text: 'E disse Deus: Ajuntem-se as águas debaixo dos céus num só lugar; e apareça a porção seca; e assim foi.' },
   { book: 1, chapter: 1, verse: 10, text: 'E chamou Deus à porção seca Terra; e ao ajuntamento das águas chamou Mares; e viu Deus que era bom.' },
+  { book: 1, chapter: 1, verse: 11, text: 'E disse Deus: Produza a terra erva verde, erva que dê semente, árvore frutífera que dê fruto segundo a sua espécie, cuja semente esteja nela sobre a terra; e assim foi.' },
+  { book: 1, chapter: 1, verse: 12, text: 'E a terra produziu erva, erva dando semente conforme a sua espécie, e a árvore frutífera, cuja semente está nela conforme a sua espécie; e viu Deus que era bom.' },
+  { book: 1, chapter: 1, verse: 13, text: 'E foi a tarde e a manhã, o dia terceiro.' },
+  { book: 1, chapter: 1, verse: 14, text: 'E disse Deus: Haja luminares na expansão dos céus, para haver separação entre o dia e a noite; e sejam eles para sinais e para tempos determinados e para dias e anos.' },
+  { book: 1, chapter: 1, verse: 15, text: 'E sejam para luminares na expansão dos céus, para iluminar a terra; e assim foi.' },
+  { book: 1, chapter: 1, verse: 16, text: 'E fez Deus os dois grandes luminares: o luminar maior para governar o dia, e o luminar menor para governar a noite; e fez as estrelas.' },
+  { book: 1, chapter: 1, verse: 17, text: 'E Deus os pôs na expansão dos céus para iluminar a terra,' },
+  { book: 1, chapter: 1, verse: 18, text: 'E para governar o dia e a noite, e para fazer separação entre a luz e as trevas; e viu Deus que era bom.' },
+  { book: 1, chapter: 1, verse: 19, text: 'E foi a tarde e a manhã, o dia quarto.' },
+  { book: 1, chapter: 1, verse: 20, text: 'E disse Deus: Produzam as águas abundantemente répteis de alma vivente; e voem as aves sobre a face da expansão dos céus.' },
+  { book: 1, chapter: 1, verse: 21, text: 'E Deus criou as grandes baleias, e todo o réptil de alma vivente que as águas abundantemente produziram conforme as suas espécies; e toda a ave de asas conforme a sua espécie; e viu Deus que era bom.' },
+  { book: 1, chapter: 1, verse: 22, text: 'E Deus os abençoou, dizendo: Frutificai e multiplicai-vos, e enchei as águas nos mares; e as aves se multipliquem na terra.' },
+  { book: 1, chapter: 1, verse: 23, text: 'E foi a tarde e a manhã, o dia quinto.' },
+  { book: 1, chapter: 1, verse: 24, text: 'E disse Deus: Produza a terra alma vivente conforme a sua espécie; gado, e répteis e feras da terra conforme a sua espécie; e assim foi.' },
+  { book: 1, chapter: 1, verse: 25, text: 'E fez Deus as feras da terra conforme a sua espécie, e o gado conforme a sua espécie, e todo o réptil da terra conforme a sua espécie; e viu Deus que era bom.' },
+  { book: 1, chapter: 1, verse: 26, text: 'E disse Deus: Façamos o homem à nossa imagem, conforme a nossa semelhança; e domine sobre os peixes do mar, e sobre as aves dos céus, e sobre o gado, e sobre toda a terra, e sobre todo o réptil que se move sobre a terra.' },
+  { book: 1, chapter: 1, verse: 27, text: 'E criou Deus o homem à sua imagem; à imagem de Deus o criou; homem e mulher os criou.' },
+  { book: 1, chapter: 1, verse: 28, text: 'E Deus os abençoou, e Deus lhes disse: Frutificai e multiplicai-vos, e enchei a terra, e sujeitai-a; e dominai sobre os peixes do mar e sobre as aves dos céus, e sobre todo o animal que se move sobre a terra.' },
+  { book: 1, chapter: 1, verse: 29, text: 'E disse Deus: Eis que vos tenho dado toda a erva que dê semente, que está sobre a face de toda a terra; e toda a árvore, em que há fruto que dê semente, ser-vos-á para mantimento.' },
+  { book: 1, chapter: 1, verse: 30, text: 'E a todo o animal da terra, e a toda a ave dos céus, e a todo o réptil da terra, em que há alma vivente, toda a erva verde será para mantimento; e assim foi.' },
+  { book: 1, chapter: 1, verse: 31, text: 'E viu Deus tudo quanto tinha feito, e eis que era muito bom; e foi a tarde e a manhã, o dia sexto.' },
 
-  // Salmos 23
+  // Salmos 1 (Completo)
+  { book: 19, chapter: 1, verse: 1, text: 'Bem-aventurado o homem que não anda segundo o conselho dos ímpios, nem se detém no caminho dos pecadores, nem se assenta na roda dos escarnecedores.' },
+  { book: 19, chapter: 1, verse: 2, text: 'Antes tem o seu prazer na lei do Senhor, e na sua lei medita de dia e de noite.' },
+  { book: 19, chapter: 1, verse: 3, text: 'Pois será como a árvore plantada junto a ribeiros de águas, a qual dá o seu fruto no seu tempo; as suas folhas não cairão, e tudo quanto fizer prosperará.' },
+  { book: 19, chapter: 1, verse: 4, text: 'Não são assim os ímpios; mas são como a moinha que o vento espalha.' },
+  { book: 19, chapter: 1, verse: 5, text: 'Por isso os ímpios não subsistirão no juízo, nem os pecadores na congregação dos justos.' },
+  { book: 19, chapter: 1, verse: 6, text: 'Porque o Senhor conhece o caminho dos justos; porém o caminho dos ímpios perecerá.' },
+
+  // Salmos 23 (Completo)
   { book: 19, chapter: 23, verse: 1, text: 'O Senhor é o meu pastor, nada me faltará.' },
   { book: 19, chapter: 23, verse: 2, text: 'Deitar-me faz em verdes pastos, guia-me mansamente a águas tranqüilas.' },
   { book: 19, chapter: 23, verse: 3, text: 'Refrigera a minha alma; guia-me pelas veredas da justiça, por amor do seu nome.' },
@@ -26,10 +55,141 @@ export const INITIAL_SEED_VERSES: SeedVerse[] = [
   { book: 19, chapter: 23, verse: 5, text: 'Preparas uma mesa perante mim na presença dos meus inimigos, unges a minha cabeça com óleo, o meu cálice transborda.' },
   { book: 19, chapter: 23, verse: 6, text: 'Certamente que a bondade e a misericórdia me seguirão todos os dias da minha vida; e habitarei na casa do Senhor por longos dias.' },
 
-  // João 1 (1-5)
+  // Salmos 91 (1-16 Completo)
+  { book: 19, chapter: 91, verse: 1, text: 'Aquele que habita no esconderijo do Altíssimo, à sombra do Onipotente descansará.' },
+  { book: 19, chapter: 91, verse: 2, text: 'Direi do Senhor: Ele é o meu Deus, o meu refúgio, a minha fortaleza, e nele confiarei.' },
+  { book: 19, chapter: 91, verse: 3, text: 'Porque ele te livrará do laço do passarinheiro, e da peste perniciosa.' },
+  { book: 19, chapter: 91, verse: 4, text: 'Ele te cobrirá com as suas penas, e debaixo das suas asas te confiarás; a sua verdade será o teu escudo e broquel.' },
+  { book: 19, chapter: 91, verse: 5, text: 'Não terás medo do terror de noite nem da seta que voa de dia.' },
+  { book: 19, chapter: 91, verse: 6, text: 'Nem da peste que anda na escuridão, nem da mortandade que assola ao meio-dia.' },
+  { book: 19, chapter: 91, verse: 7, text: 'Mil cairão ao teu lado, e dez mil à tua direita, mas não chegará a ti.' },
+  { book: 19, chapter: 91, verse: 8, text: 'Somente com os teus olhos contemplarás, e verás a recompensa dos ímpios.' },
+  { book: 19, chapter: 91, verse: 9, text: 'Porque tu, ó Senhor, és o meu refúgio. No Altíssimo fizeste a tua habitação.' },
+  { book: 19, chapter: 91, verse: 10, text: 'Nenhum mal te sucederá, nem praga alguma chegará à tua tenda.' },
+  { book: 19, chapter: 91, verse: 11, text: 'Porque aos seus anjos dará ordem a teu respeito, para te guardarem em todos os teus caminhos.' },
+  { book: 19, chapter: 91, verse: 12, text: 'Eles te sustentarão nas suas mãos, para que não tropeces com o teu pé em pedra.' },
+  { book: 19, chapter: 91, verse: 13, text: 'Pisarás o leão e a cobra; calcarás aos pés o filho do leão e a serpente.' },
+  { book: 19, chapter: 91, verse: 14, text: 'Porquanto tão encarecidamente me amou, também eu o livrarei; pô-lo-ei num alto retiro, porque conheceu o meu nome.' },
+  { book: 19, chapter: 91, verse: 15, text: 'Ele me invocará, e eu lhe responderei; estarei com ele na angústia; dela o retirarei, e o glorificarei.' },
+  { book: 19, chapter: 91, verse: 16, text: 'Fartá-lo-ei com longura de dias, e lhe mostrarei a minha salvação.' },
+
+  // Salmos 121 (Completo)
+  { book: 19, chapter: 121, verse: 1, text: 'Levantarei os meus olhos para os montes, de onde vem o meu socorro.' },
+  { book: 19, chapter: 121, verse: 2, text: 'O meu socorro vem do Senhor que fez o céu e a terra.' },
+  { book: 19, chapter: 121, verse: 3, text: 'Não deixará vacilar o teu pé; aquele que te guarda não tosquenejará.' },
+  { book: 19, chapter: 121, verse: 4, text: 'Eis que não tosquenejará nem dormirá o guarda de Israel.' },
+  { book: 19, chapter: 121, verse: 5, text: 'O Senhor é quem te guarda; o Senhor é a tua sombra à tua direita.' },
+  { book: 19, chapter: 121, verse: 6, text: 'O sol não te molestará de dia nem a lua de noite.' },
+  { book: 19, chapter: 121, verse: 7, text: 'O Senhor te guardará de todo o mal; guardará a tua alma.' },
+  { book: 19, chapter: 121, verse: 8, text: 'O Senhor guardará a tua entrada e a tua saída, desde agora e para sempre.' },
+
+  // Provérbios 3 (1-10)
+  { book: 20, chapter: 3, verse: 1, text: 'Filho meu, não te esqueças da minha lei, e o teu coração guarde os meus mandamentos.' },
+  { book: 20, chapter: 3, verse: 2, text: 'Porque eles aumentarão os teus dias e te acrescentarão anos de vida e paz.' },
+  { book: 20, chapter: 3, verse: 3, text: 'Não te desamparem a benignidade e a fidelidade; ata-as ao teu pescoço; escreve-as na tábua do teu coração.' },
+  { book: 20, chapter: 3, verse: 4, text: 'E acharás graça e bom entendimento aos olhos de Deus e do homem.' },
+  { book: 20, chapter: 3, verse: 5, text: 'Confia no Senhor de todo o teu coração, e não te estribes no teu próprio entendimento.' },
+  { book: 20, chapter: 3, verse: 6, text: 'Reconhece-o em todos os teus caminhos, e ele endireitará as tuas veredas.' },
+  { book: 20, chapter: 3, verse: 7, text: 'Não sejas sábio a teus próprios olhos; teme ao Senhor e aparta-te do mal.' },
+  { book: 20, chapter: 3, verse: 8, text: 'Isto será saúde para o teu umbigo, e medula para os teus ossos.' },
+  { book: 20, chapter: 3, verse: 9, text: 'Honra ao Senhor com os teus bens, e com a primeira parte de todos os teus ganhos;' },
+  { book: 20, chapter: 3, verse: 10, text: 'E se encherão os teus celeiros, e transbordarão de vinho os teus lagares.' },
+
+  // Isaías 40 (28-31)
+  { book: 23, chapter: 40, verse: 28, text: 'Não sabes, não ouviste que o eterno Deus, o Senhor, o Criador dos fins da terra, nem se cansa nem se fatiga? É inescrutável o seu entendimento.' },
+  { book: 23, chapter: 40, verse: 29, text: 'Dá força ao cansado, e multiplica as forças ao que não tem nenhum vigor.' },
+  { book: 23, chapter: 40, verse: 30, text: 'Os jovens se cansarão e se fatigarão, e os moços certamente cairão;' },
+  { book: 23, chapter: 40, verse: 31, text: 'Mas os que esperam no Senhor renovarão as forças, subirão com asas como águias; correrão, e não se cansarão; caminharão, e não se fatigarão.' },
+
+  // Mateus 6 (25-34)
+  { book: 40, chapter: 6, verse: 25, text: 'Por isso vos digo: Não andeis cuidadosos quanto à vossa vida, pelo que haveis de comer ou pelo que haveis de beber; nem quanto ao vosso corpo, pelo que haveis de vestir. Não é a vida mais do que o mantimento, e o corpo mais do que o vestuário?' },
+  { book: 40, chapter: 6, verse: 26, text: 'Olhai para as aves do céu, que nem semeiam, nem segam, nem ajuntam em celeiros; e vosso Pai celestial as alimenta. Não tendes vós muito mais valor do que elas?' },
+  { book: 40, chapter: 6, verse: 27, text: 'E qual de vós poderá, com todos os seus cuidados, acrescentar um côvado à sua estatura?' },
+  { book: 40, chapter: 6, verse: 28, text: 'E, quanto ao vestuário, por que andais solícitos? Olhai para os lírios do campo, como eles crescem; não trabalham nem fiam;' },
+  { book: 40, chapter: 6, verse: 29, text: 'E eu vos digo que nem mesmo Salomão, em toda a sua glória, se vestiu como qualquer deles.' },
+  { book: 40, chapter: 6, verse: 30, text: 'Pois, se Deus assim veste a erva do campo, que hoje existe, e amanhã é lançada no forno, não vos vestirá muito mais a vós, homens de pouca fé?' },
+  { book: 40, chapter: 6, verse: 31, text: 'Não andeis, pois, inquietos, dizendo: Que comeremos, ou que beberemos, ou com que nos vestiremos?' },
+  { book: 40, chapter: 6, verse: 32, text: 'Porque todas estas coisas os gentios procuram. Decerto vosso Pai celestial bem sabe que necessitais de todas estas coisas;' },
+  { book: 40, chapter: 6, verse: 33, text: 'Mas, buscai primeiro o reino de Deus, e a sua justiça, e todas estas coisas vos serão acrescentadas.' },
+  { book: 40, chapter: 6, verse: 34, text: 'Não vos inquieteis, pois, pelo dia de amanhã, porque o dia de amanhã cuidará de si mesmo. Basta a cada dia o seu mal.' },
+
+  // João 1 (1-14)
   { book: 43, chapter: 1, verse: 1, text: 'No princípio era o Verbo, e o Verbo estava com Deus, e o Verbo era Deus.' },
   { book: 43, chapter: 1, verse: 2, text: 'Ele estava no princípio com Deus.' },
   { book: 43, chapter: 1, verse: 3, text: 'Todas as coisas foram feitas por ele, e sem ele nada do que foi feito se fez.' },
   { book: 43, chapter: 1, verse: 4, text: 'Nele estava a vida, e a vida era a luz dos homens.' },
   { book: 43, chapter: 1, verse: 5, text: 'E a luz resplandece nas trevas, e as trevas não a compreenderam.' },
+  { book: 43, chapter: 1, verse: 6, text: 'Houve um homem enviado de Deus, cujo nome era João.' },
+  { book: 43, chapter: 1, verse: 7, text: 'Este veio para testemunho, para que testificasse da luz, para que todos cressem por ele.' },
+  { book: 43, chapter: 1, verse: 8, text: 'Não era ele a luz, mas para que testificasse da luz.' },
+  { book: 43, chapter: 1, verse: 9, text: 'Ali estava a luz verdadeira, que ilumina a todo o homem que vem ao mundo.' },
+  { book: 43, chapter: 1, verse: 10, text: 'Estava no mundo, e o mundo foi feito por ele, e o mundo não o conheceu.' },
+  { book: 43, chapter: 1, verse: 11, text: 'Veio para o que era seu, e os seus não o receberam.' },
+  { book: 43, chapter: 1, verse: 12, text: 'Mas, a todos quantos o receberam, deu-lhes o poder de serem feitos filhos de Deus, aos que creem no seu nome;' },
+  { book: 43, chapter: 1, verse: 13, text: 'Os quais não nasceram do sangue, nem da vontade da carne, nem da vontade do homem, mas de Deus.' },
+  { book: 43, chapter: 1, verse: 14, text: 'E o Verbo se fez carne, e habitou entre nós, e vimos a sua glória, como a glória do unigênito do Pai, cheio de graça e de verdade.' },
+
+  // João 3 (14-21)
+  { book: 43, chapter: 3, verse: 14, text: 'E, como Moisés levantou a serpente no deserto, assim importa que o Filho do homem seja levantado;' },
+  { book: 43, chapter: 3, verse: 15, text: 'Para que todo aquele que nele crê não pereça, mas tenha a vida eterna.' },
+  { book: 43, chapter: 3, verse: 16, text: 'Porque Deus amou o mundo de tal maneira que deu o seu Filho unigênito, para que todo aquele que nele crê não pereça, mas tenha a vida eterna.' },
+  { book: 43, chapter: 3, verse: 17, text: 'Porque Deus enviou o seu Filho ao mundo, não para que condenasse o mundo, mas para que o mundo fosse salvo por ele.' },
+  { book: 43, chapter: 3, verse: 18, text: 'Quem crê nele não é condenado; mas quem não crê já está condenado, porquanto não crê no nome do unigênito Filho de Deus.' },
+  { book: 43, chapter: 3, verse: 19, text: 'E a condenação é esta: Que a luz veio ao mundo, e os homens amaram mais as trevas do que a luz, porque as suas obras eram más.' },
+  { book: 43, chapter: 3, verse: 20, text: 'Porque todo aquele que faz o mal odeia a luz, e não vem para a luz, para que as suas obras não sejam reprovadas.' },
+  { book: 43, chapter: 3, verse: 21, text: 'Mas quem pratica a verdade vem para a luz, a fim de que as suas obras sejam manifestas, porque são feitas em Deus.' },
+
+  // João 14 (1-6, 27)
+  { book: 43, chapter: 14, verse: 1, text: 'Não se turbe o vosso coração; credes em Deus, crede também em mim.' },
+  { book: 43, chapter: 14, verse: 2, text: 'Na casa de meu Pai há muitas moradas; se não fosse assim, eu vo-lo teria dito. Vou preparar-vos lugar.' },
+  { book: 43, chapter: 14, verse: 3, text: 'E quando eu for, e vos preparar lugar, virei outra vez, e vos levarei para mim mesmos, para que onde eu estiver estejais vós também.' },
+  { book: 43, chapter: 14, verse: 4, text: 'Mesmo vós sabeis para onde vou, e conheceis o caminho.' },
+  { book: 43, chapter: 14, verse: 5, text: 'Disse-lhe Tomé: Senhor, nós não sabemos para onde vais; e como podemos saber o caminho?' },
+  { book: 43, chapter: 14, verse: 6, text: 'Disse-lhe Jesus: Eu sou o caminho, e a verdade e a vida; ninguém vem ao Pai, senão por mim.' },
+  { book: 43, chapter: 14, verse: 27, text: 'Deixo-vos a paz, a minha paz vos dou; não vo-la dou como o mundo a dá. Não se turbe o vosso coração, nem se atemorize.' },
+
+  // Romanos 8 (31-39)
+  { book: 45, chapter: 8, verse: 31, text: 'Que diremos, pois, a estas coisas? Se Deus é por nós, quem será contra nós?' },
+  { book: 45, chapter: 8, verse: 32, text: 'Aquele que nem mesmo a seu próprio Filho poupou, antes o entregou por todos nós, como nos não dará também com ele todas as coisas?' },
+  { book: 45, chapter: 8, verse: 33, text: 'Quem intentará acusação contra os escolhidos de Deus? É Deus quem os justifica.' },
+  { book: 45, chapter: 8, verse: 34, text: 'Quem é que condena? Pois é Cristo quem morreu, ou antes quem ressuscitou dentre os mortos, o qual está à direita de Deus, e também intercede por nós.' },
+  { book: 45, chapter: 8, verse: 35, text: 'Quem nos separará do amor de Cristo? A tribulação, ou a angústia, ou a perseguição, ou a fome, ou a nudez, ou o perigo, ou a espada?' },
+  { book: 45, chapter: 8, verse: 36, text: 'Como está escrito: Por amor de ti somos entregues à morte todo o dia; Somos reputados como ovelhas para o matadouro.' },
+  { book: 45, chapter: 8, verse: 37, text: 'Mas em todas estas coisas somos mais do que vencedores, por aquele que nos amou.' },
+  { book: 45, chapter: 8, verse: 38, text: 'Porque estou certo de que, nem a morte, nem a vida, nem os anjos, nem os principados, nem as potestades, nem o presente, nem o porvir,' },
+  { book: 45, chapter: 8, verse: 39, text: 'Nem a altura, nem a profundidade, nem alguma outra criatura nos poderá separar do amor de Deus, que está em Cristo Jesus nosso Senhor.' },
+
+  // 1 Coríntios 13 (1-13 Completo)
+  { book: 46, chapter: 13, verse: 1, text: 'Ainda que eu falasse as línguas dos homens e dos anjos, e não tivesse amor, seria como o metal que soa ou como o sino que tine.' },
+  { book: 46, chapter: 13, verse: 2, text: 'E ainda que tivesse o dom de profecia, e conhecesse todos os mistérios e toda a ciência, e ainda que tivesse toda a fé, de maneira tal que transportasse os montes, e não tivesse amor, nada seria.' },
+  { book: 46, chapter: 13, verse: 3, text: 'E ainda que distribuísse toda a minha fortuna para sustento dos pobres, e ainda que entregasse o meu corpo para ser queimado, e não tivesse amor, nada disso me aproveitaria.' },
+  { book: 46, chapter: 13, verse: 4, text: 'O amor é sofredor, é benigno; o amor não é invejoso; o amor não trata com leviandade, não se ensoberbece.' },
+  { book: 46, chapter: 13, verse: 5, text: 'Não se porta com indecência, não busca os seus interesses, não se irrita, não suspeita mal;' },
+  { book: 46, chapter: 13, verse: 6, text: 'Não folga com a injustiça, mas folga com a verdade;' },
+  { book: 46, chapter: 13, verse: 7, text: 'Tudo sofre, tudo crê, tudo espera, tudo suporta.' },
+  { book: 46, chapter: 13, verse: 8, text: 'O amor nunca falha; mas havendo profecias, serão aniquiladas; havendo línguas, cessarão; havendo ciência, desaparecerá;' },
+  { book: 46, chapter: 13, verse: 9, text: 'Porque, em parte, conhecemos, e em parte profetizamos;' },
+  { book: 46, chapter: 13, verse: 10, text: 'Mas, quando vier o que é perfeito, então o que o é em parte será aniquilado.' },
+  { book: 46, chapter: 13, verse: 11, text: 'Quando eu era menino, falava como menino, sentia como menino, discorria como menino, mas, logo que cheguei a ser homem, acabei com as coisas de menino.' },
+  { book: 46, chapter: 13, verse: 12, text: 'Porque agora vemos por espelho em enigma, mas então veremos face a face; agora conheço em parte, mas então conhecerei como também sou conhecido.' },
+  { book: 46, chapter: 13, verse: 13, text: 'Agora, pois, permanecem a fé, a esperança e o amor, estes três, mas o maior destes é o amor.' },
+
+  // Filipenses 4 (4-9, 13, 19)
+  { book: 50, chapter: 4, verse: 4, text: 'Regozijai-vos sempre no Senhor; outra vez digo, regozijai-vos.' },
+  { book: 50, chapter: 4, verse: 5, text: 'Seja a vossa eqüidade notória a todos os homens. Perto está o Senhor.' },
+  { book: 50, chapter: 4, verse: 6, text: 'Não estejais inquietos por coisa alguma; antes as vossas petições sejam em tudo conhecidas diante de Deus pela oração e súplica, com ação de graças.' },
+  { book: 50, chapter: 4, verse: 7, text: 'E a paz de Deus, que excede todo o entendimento, guardará os vossos corações e os vossos sentimentos em Cristo Jesus.' },
+  { book: 50, chapter: 4, verse: 8, text: 'Quanto ao mais, irmãos, tudo o que é verdadeiro, tudo o que é honesto, tudo o que é justo, tudo o que é puro, tudo o que é amável, tudo o que é de boa fama, se há alguma virtude, e se há algum louvor, nisso pensai.' },
+  { book: 50, chapter: 4, verse: 9, text: 'O que também aprendestes, e recebestes, e ouvistes, e vistes em mim, isso fazei; e o Deus de paz será convosco.' },
+  { book: 50, chapter: 4, verse: 13, text: 'Posso todas as coisas em Cristo que me fortalece.' },
+  { book: 50, chapter: 4, verse: 19, text: 'O meu Deus, segundo as suas riquezas, suprirá todas as vossas necessidades em glória, por Cristo Jesus.' },
+
+  // Apocalipse 21 (1-7)
+  { book: 66, chapter: 21, verse: 1, text: 'E vi um novo céu, e uma nova terra. Porque já o primeiro céu e a primeira terra passaram, e o mar já não existe.' },
+  { book: 66, chapter: 21, verse: 2, text: 'E eu, João, vi a santa cidade, a nova Jerusalém, que de Deus descia do céu, adereçada como uma esposa ataviada para o seu marido.' },
+  { book: 66, chapter: 21, verse: 3, text: 'E ouvi uma grande voz do céu, que dizia: Eis aqui o tabernáculo de Deus com os homens, pois com eles habitará, e eles serão o seu povo, e o mesmo Deus estará com eles, e será o seu Deus.' },
+  { book: 66, chapter: 21, verse: 4, text: 'E Deus limpará de seus olhos toda a lágrima; e não haverá mais morte, nem pranto, nem clamor, nem dor; porque já as primeiras coisas são passadas.' },
+  { book: 66, chapter: 21, verse: 5, text: 'E o que estava assentado sobre o trono disse: Eis que faço novas todas as coisas. E disse-me: Escreve; porque estas palavras são verdadeiras e fiéis.' },
+  { book: 66, chapter: 21, verse: 6, text: 'E disse-me mais: Está cumprido. Eu sou o Alfa e o Ômega, o princípio e o fim. A quem quer que tiver sede, de graça lhe darei da fonte da água da vida.' },
+  { book: 66, chapter: 21, verse: 7, text: 'Quem vencer, herdará todas as coisas; e eu serei seu Deus, e ele será meu filho.' },
 ];
