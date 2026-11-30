@@ -23,6 +23,28 @@ describe('Theographic Biblical Graph Data', () => {
     }
   });
 
+  it('todos os personagens devem conter biografia completa, significado do nome, linhagem e lições espirituais', () => {
+    for (const char of THEOGRAPHIC_CHARACTERS) {
+      expect(char.nameMeaning).toBeDefined();
+      expect(char.nameMeaning!.length).toBeGreaterThan(10);
+
+      expect(char.fullHistory).toBeDefined();
+      expect(char.fullHistory!.length).toBeGreaterThan(150);
+
+      expect(char.lineageRole).toBeDefined();
+      expect(char.lineageRole!.length).toBeGreaterThan(20);
+
+      expect(char.keyMilestones).toBeDefined();
+      expect(char.keyMilestones!.length).toBeGreaterThanOrEqual(2);
+
+      expect(char.spiritualLessons).toBeDefined();
+      expect(char.spiritualLessons!.length).toBeGreaterThan(20);
+
+      expect(char.familyContext).toBeDefined();
+      expect(char.familyContext!.length).toBeGreaterThan(5);
+    }
+  });
+
   it('todas as arestas de genealogia devem apontar para nós existentes', () => {
     const characterIdSet = new Set(THEOGRAPHIC_CHARACTERS.map((c) => c.id));
 

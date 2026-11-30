@@ -15,12 +15,55 @@ import { router } from 'expo-router';
 import { useAppTheme } from '@/src/shared/hooks/useTheme';
 import { Card } from '@/src/shared/components/Card';
 import { useReaderStore } from '@/src/shared/stores/useReaderStore';
+import { copyOrShareText } from '@/src/shared/utils/clipboardHelper';
 import {
   THEOGRAPHIC_CHARACTERS,
   THEOGRAPHIC_EDGES,
   CharacterNode,
 } from '../data/theographicData';
 import { CharacterIllustration } from './CharacterIllustration';
+
+function formatCharacterShare(character: CharacterNode): string {
+  const lines: string[] = [
+    `📖 Bíblia Go — Linhagem Sagrada`,
+    `✦ ${character.name.toUpperCase()} ✦`,
+    `"${character.title}" (${character.testament === 'NT' ? 'Novo Testamento' : 'Antigo Testamento'}${character.era ? ` • ${character.era}` : ''})`,
+    ``,
+  ];
+
+  if (character.nameMeaning) {
+    lines.push(`🏷️ Significado do Nome:`, character.nameMeaning, ``);
+  }
+
+  lines.push(`📜 História Bíblica Completa:`, character.fullHistory || character.bio, ``);
+
+  if (character.lineageRole) {
+    lines.push(`👑 Papel na Linhagem Messiânica:`, character.lineageRole, ``);
+  }
+
+  if (character.keyMilestones && character.keyMilestones.length > 0) {
+    lines.push(`⭐ Principais Marcos & Feitos Bíblicos:`);
+    character.keyMilestones.forEach((m) => lines.push(`• ${m}`));
+    lines.push(``);
+  }
+
+  if (character.spiritualLessons) {
+    lines.push(`💡 Lições para a Vida Cristã:`, character.spiritualLessons, ``);
+  }
+
+  if (character.familyContext) {
+    lines.push(`👨‍👩‍👧 Contexto Familiar:`, character.familyContext, ``);
+  }
+
+  if (character.keyVerses && character.keyVerses.length > 0) {
+    lines.push(`📖 Versículo Chave:`);
+    const v = character.keyVerses[0];
+    lines.push(`"${v.text}" (${v.bookName} ${v.chapter}:${v.verse})`, ``);
+  }
+
+  lines.push(`#BibliaGo #LinhagemSagrada #PersonagensDaBiblia #GenealogiaBiblica`);
+  return lines.join('\n');
+}
 
 const NODES_MAP = new Map<string, CharacterNode>(
   THEOGRAPHIC_CHARACTERS.map((c) => [c.id, c])
@@ -35,6 +78,14 @@ export function CharacterGraphScreen() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedTestament, setSelectedTestament] = useState<'ALL' | 'OT' | 'NT'>('ALL');
   const [zoomLevel, setZoomLevel] = useState(1);
+  const [copiedBio, setCopiedBio] = useState(false);
+
+  const handleShareCharacter = async (char: CharacterNode) => {
+    const text = formatCharacterShare(char);
+    await copyOrShareText(text, `História de ${char.name} — Bíblia Go`);
+    setCopiedBio(true);
+    setTimeout(() => setCopiedBio(false), 2500);
+  };
 
   const otCount = useMemo(
     () => THEOGRAPHIC_CHARACTERS.filter((c) => c.testament === 'OT').length,
@@ -640,11 +691,121 @@ export function CharacterGraphScreen() {
                 <Text
                   style={[
                     styles.modalBio,
-                    { color: theme.colors.text, fontFamily: 'Nunito_400Regular' },
+                    { color: theme.colors.textSecondary, fontFamily: 'Nunito_400Regular' },
                   ]}
                 >
                   {selectedCharacter.bio}
                 </Text>
+
+                {/* Significado do Nome */}
+                {selectedCharacter.nameMeaning && (
+                  <View style={[styles.detailSectionCard, { backgroundColor: theme.colors.surfaceMuted, borderColor: theme.colors.border }]}>
+                    <View style={styles.detailSectionHeader}>
+                      <Ionicons name="sparkles" size={16} color={theme.colors.gold} />
+                      <Text style={[styles.detailSectionTitle, { color: theme.colors.gold, fontFamily: 'Nunito_700Bold' }]}>
+                        Significado do Nome
+                      </Text>
+                    </View>
+                    <Text style={[styles.detailSectionText, { color: theme.colors.text, fontFamily: 'Nunito_600SemiBold' }]}>
+                      {selectedCharacter.nameMeaning}
+                    </Text>
+                  </View>
+                )}
+
+                {/* História Bíblica Completa */}
+                {selectedCharacter.fullHistory && (
+                  <View style={[styles.detailSectionCard, { backgroundColor: theme.colors.surfaceMuted, borderColor: theme.colors.border }]}>
+                    <View style={styles.detailSectionHeader}>
+                      <Ionicons name="book-outline" size={16} color={theme.colors.gold} />
+                      <Text style={[styles.detailSectionTitle, { color: theme.colors.gold, fontFamily: 'Nunito_700Bold' }]}>
+                        História Bíblica Completa & Chamado
+                      </Text>
+                    </View>
+                    <Text style={[styles.detailSectionText, { color: theme.colors.text, fontFamily: 'Nunito_400Regular', lineHeight: 23 }]}>
+                      {selectedCharacter.fullHistory}
+                    </Text>
+                  </View>
+                )}
+
+                {/* Papel na Linhagem Messiânica */}
+                {selectedCharacter.lineageRole && (
+                  <View style={[styles.detailSectionCard, { backgroundColor: theme.colors.cardPastelYellow, borderColor: theme.colors.border }]}>
+                    <View style={styles.detailSectionHeader}>
+                      <Ionicons name="git-network-outline" size={16} color="#B45309" />
+                      <Text style={[styles.detailSectionTitle, { color: '#B45309', fontFamily: 'Nunito_700Bold' }]}>
+                        Papel na Linhagem Messiânica
+                      </Text>
+                    </View>
+                    <Text style={[styles.detailSectionText, { color: theme.colors.text, fontFamily: 'Nunito_600SemiBold' }]}>
+                      {selectedCharacter.lineageRole}
+                    </Text>
+                  </View>
+                )}
+
+                {/* Principais Marcos Bíblicos */}
+                {selectedCharacter.keyMilestones && selectedCharacter.keyMilestones.length > 0 && (
+                  <View style={[styles.detailSectionCard, { backgroundColor: theme.colors.surfaceMuted, borderColor: theme.colors.border }]}>
+                    <View style={styles.detailSectionHeader}>
+                      <Ionicons name="trophy-outline" size={16} color={theme.colors.gold} />
+                      <Text style={[styles.detailSectionTitle, { color: theme.colors.gold, fontFamily: 'Nunito_700Bold' }]}>
+                        Principais Marcos & Feitos Bíblicos
+                      </Text>
+                    </View>
+                    <View style={styles.milestonesList}>
+                      {selectedCharacter.keyMilestones.map((milestone, idx) => (
+                        <View key={idx} style={styles.milestoneRow}>
+                          <Text style={[styles.milestoneBullet, { color: theme.colors.gold }]}>✦</Text>
+                          <Text style={[styles.milestoneText, { color: theme.colors.text, fontFamily: 'Nunito_400Regular' }]}>
+                            {milestone}
+                          </Text>
+                        </View>
+                      ))}
+                    </View>
+                  </View>
+                )}
+
+                {/* Lições para a Vida Cristã */}
+                {selectedCharacter.spiritualLessons && (
+                  <View style={[styles.detailSectionCard, { backgroundColor: theme.colors.cardPastelGreen, borderColor: theme.colors.border }]}>
+                    <View style={styles.detailSectionHeader}>
+                      <Ionicons name="bulb-outline" size={16} color="#15803D" />
+                      <Text style={[styles.detailSectionTitle, { color: '#15803D', fontFamily: 'Nunito_700Bold' }]}>
+                        Lições para a Vida Cristã
+                      </Text>
+                    </View>
+                    <Text style={[styles.detailSectionText, { color: theme.colors.text, fontFamily: 'Nunito_400Regular', lineHeight: 22 }]}>
+                      {selectedCharacter.spiritualLessons}
+                    </Text>
+                  </View>
+                )}
+
+                {/* Família e Relações Diretas */}
+                {selectedCharacter.familyContext && (
+                  <View style={[styles.detailSectionCard, { backgroundColor: theme.colors.surfaceMuted, borderColor: theme.colors.border }]}>
+                    <View style={styles.detailSectionHeader}>
+                      <Ionicons name="people-outline" size={16} color={theme.colors.gold} />
+                      <Text style={[styles.detailSectionTitle, { color: theme.colors.gold, fontFamily: 'Nunito_700Bold' }]}>
+                        Contexto Familiar & Descendência
+                      </Text>
+                    </View>
+                    <Text style={[styles.detailSectionText, { color: theme.colors.text, fontFamily: 'Nunito_600SemiBold' }]}>
+                      {selectedCharacter.familyContext}
+                    </Text>
+                  </View>
+                )}
+
+                {/* Botão de Compartilhar / Copiar Biografia */}
+                <TouchableOpacity
+                  style={[styles.shareBiographyBtn, { backgroundColor: theme.colors.gold }]}
+                  onPress={() => handleShareCharacter(selectedCharacter)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Compartilhar história completa de ${selectedCharacter.name}`}
+                >
+                  <Ionicons name={copiedBio ? 'checkmark-circle' : 'share-social-outline'} size={18} color="#FFFFFF" />
+                  <Text style={[styles.shareBiographyBtnText, { color: '#FFFFFF', fontFamily: 'Nunito_700Bold' }]}>
+                    {copiedBio ? 'História Copiada com Sucesso!' : 'Compartilhar História Completa'}
+                  </Text>
+                </TouchableOpacity>
 
                 {/* Key Verses */}
                 <Text
@@ -653,7 +814,7 @@ export function CharacterGraphScreen() {
                     { color: theme.colors.text, fontFamily: 'Nunito_700Bold' },
                   ]}
                 >
-                  Versículos Chave:
+                  Versículos Chave na Escritura:
                 </Text>
 
                 <View style={styles.versesList}>
@@ -997,6 +1158,58 @@ const styles = StyleSheet.create({
     fontSize: 14,
     lineHeight: 21,
     textAlign: 'center',
+    marginBottom: 4,
+  },
+  detailSectionCard: {
+    padding: 14,
+    borderRadius: 14,
+    borderWidth: 1,
+    gap: 6,
+  },
+  detailSectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginBottom: 2,
+  },
+  detailSectionTitle: {
+    fontSize: 14,
+  },
+  detailSectionText: {
+    fontSize: 14,
+    lineHeight: 22,
+  },
+  milestonesList: {
+    gap: 8,
+    marginTop: 4,
+  },
+  milestoneRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
+  },
+  milestoneBullet: {
+    fontSize: 12,
+    marginTop: 3,
+  },
+  milestoneText: {
+    flex: 1,
+    fontSize: 13,
+    lineHeight: 19,
+  },
+  shareBiographyBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderRadius: 12,
+    marginVertical: 4,
+    minHeight: 48,
+  },
+  shareBiographyBtnText: {
+    fontSize: 14,
   },
   versesTitle: {
     fontSize: 15,
