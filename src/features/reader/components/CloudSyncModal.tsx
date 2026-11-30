@@ -24,6 +24,7 @@ import {
   validateBackupData,
   importLocalUserData,
 } from '@/src/shared/utils/backupManager';
+import { copyOrShareText } from '@/src/shared/utils/clipboardHelper';
 import { offlineQueue } from '@/src/shared/api/offlineQueue';
 
 interface CloudSyncModalProps {
@@ -147,11 +148,9 @@ export function CloudSyncModal({ visible, onClose }: CloudSyncModalProps) {
     try {
       const backup = await exportLocalUserData(db);
       const jsonString = JSON.stringify(backup, null, 2);
-      if (typeof navigator !== 'undefined' && navigator.clipboard) {
-        await navigator.clipboard.writeText(jsonString);
-      }
+      await copyOrShareText(jsonString, 'Backup Bíblia Go JSON');
       setSuccessMessage(
-        `Backup exportado com sucesso! (${backup.favorites.length} favoritos, ${backup.readingProgress.length} dias de plano, ${backup.quizScores.length} pontuações de quiz). O JSON foi copiado para a área de transferência.`
+        `Backup exportado com sucesso! (${backup.favorites.length} favoritos, ${backup.readingProgress.length} dias de plano, ${backup.quizScores.length} pontuações de quiz). Dados prontos para salvar ou compartilhar.`
       );
     } catch (err) {
       setErrorMessage(err instanceof Error ? err.message : 'Falha ao exportar backup local.');
@@ -674,6 +673,8 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 18,
+    flex: 1,
+    marginRight: 8,
   },
   closeBtn: {
     minWidth: 44,

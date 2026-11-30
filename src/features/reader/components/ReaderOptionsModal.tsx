@@ -6,6 +6,7 @@ import {
   TouchableOpacity,
   StyleSheet,
   Pressable,
+  ScrollView,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme, useThemeStore } from '@/src/shared/hooks/useTheme';
@@ -78,7 +79,8 @@ export function ReaderOptionsModal({
             </TouchableOpacity>
           </View>
 
-          {/* Font Size Selector */}
+          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.sheetScroll}>
+            {/* Font Size Selector */}
           <View style={[styles.optionRow, { borderBottomColor: theme.colors.border }]}>
             <View style={styles.rowLabelGroup}>
               <Ionicons name="text-outline" size={20} color={theme.colors.text} />
@@ -351,8 +353,9 @@ export function ReaderOptionsModal({
             </View>
             <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} />
           </TouchableOpacity>
-        </Pressable>
+        </ScrollView>
       </Pressable>
+    </Pressable>
     </Modal>
   );
 }
@@ -368,6 +371,7 @@ const styles = StyleSheet.create({
   sheet: {
     width: '100%',
     maxWidth: 420,
+    maxHeight: '85%',
     borderRadius: 20,
     borderWidth: 1,
     padding: 20,
@@ -376,6 +380,9 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.15,
     shadowRadius: 12,
     elevation: 8,
+  },
+  sheetScroll: {
+    paddingBottom: 8,
   },
   sheetHeader: {
     flexDirection: 'row',

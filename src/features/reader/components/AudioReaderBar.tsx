@@ -119,22 +119,24 @@ export function AudioReaderBar({
   };
 
   const handlePrev = () => {
+    if (!verses || verses.length === 0) return;
     const nextIdx = Math.max(0, currentIdx - 1);
     setCurrentIdx(nextIdx);
     if (isPlaying) {
       speakVerse(nextIdx);
     } else {
-      onActiveVerseChange?.(verses[nextIdx].verse);
+      onActiveVerseChange?.(verses[nextIdx]?.verse ?? null);
     }
   };
 
   const handleNext = () => {
+    if (!verses || verses.length === 0) return;
     const nextIdx = Math.min(verses.length - 1, currentIdx + 1);
     setCurrentIdx(nextIdx);
     if (isPlaying) {
       speakVerse(nextIdx);
     } else {
-      onActiveVerseChange?.(verses[nextIdx].verse);
+      onActiveVerseChange?.(verses[nextIdx]?.verse ?? null);
     }
   };
 
@@ -146,17 +148,18 @@ export function AudioReaderBar({
     }
   };
 
-  // Auto-start on mount
+  // Auto-start on mount or chapter change (does not restart on speed rate change)
   useEffect(() => {
     const timer = setTimeout(() => {
-      speakVerse(0);
+      setCurrentIdx(0);
+      speakVerseRef.current(0);
     }, 0);
 
     return () => {
       clearTimeout(timer);
       stopAudio();
     };
-  }, [speakVerse, stopAudio]);
+  }, [chapter, bookName, stopAudio]);
 
   return (
     <View
@@ -172,7 +175,11 @@ export function AudioReaderBar({
       <View style={styles.infoRow}>
         <View style={styles.titleGroup}>
           <Ionicons name="volume-high" size={16} color={theme.colors.gold} />
-          <Text style={[styles.titleText, { color: theme.colors.text, fontFamily: 'Nunito_700Bold' }]}>
+          <Text
+            style={[styles.titleText, { color: theme.colors.text, fontFamily: 'Nunito_700Bold' }]}
+            numberOfLines={1}
+            ellipsizeMode="tail"
+          >
             {bookName} {chapter}:{currentVerse?.verse ?? 1}
           </Text>
         </View>
@@ -193,7 +200,7 @@ export function AudioReaderBar({
             styles.progressFill,
             {
               backgroundColor: theme.colors.gold,
-              width: `${Math.round(((currentIdx + 1) / verses.length) * 100)}%`,
+              width: `${verses.length > 0 ? Math.round(((currentIdx + 1) / verses.length) * 100) : 0}%`,
             },
           ]}
         />
@@ -276,12 +283,15 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   titleGroup: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
+    marginRight: 8,
   },
   titleText: {
     fontSize: 14,
+    flexShrink: 1,
   },
   progressText: {
     fontSize: 12,

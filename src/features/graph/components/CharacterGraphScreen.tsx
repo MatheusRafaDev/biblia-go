@@ -36,6 +36,15 @@ export function CharacterGraphScreen() {
   const [selectedTestament, setSelectedTestament] = useState<'ALL' | 'OT' | 'NT'>('ALL');
   const [zoomLevel, setZoomLevel] = useState(1);
 
+  const otCount = useMemo(
+    () => THEOGRAPHIC_CHARACTERS.filter((c) => c.testament === 'OT').length,
+    []
+  );
+  const ntCount = useMemo(
+    () => THEOGRAPHIC_CHARACTERS.filter((c) => c.testament === 'NT').length,
+    []
+  );
+
   const filteredCharacters = useMemo(() => {
     return THEOGRAPHIC_CHARACTERS.filter((c) => {
       const matchesSearch =
@@ -211,7 +220,7 @@ export function CharacterGraphScreen() {
               { color: selectedTestament === 'OT' ? '#FFFFFF' : theme.colors.text, fontFamily: 'Nunito_700Bold' },
             ]}
           >
-            Antigo Testamento (10)
+            Antigo Testamento ({otCount})
           </Text>
         </TouchableOpacity>
 
@@ -230,7 +239,7 @@ export function CharacterGraphScreen() {
               { color: selectedTestament === 'NT' ? '#FFFFFF' : theme.colors.text, fontFamily: 'Nunito_700Bold' },
             ]}
           >
-            Novo Testamento (1)
+            Novo Testamento ({ntCount})
           </Text>
         </TouchableOpacity>
       </View>
@@ -480,6 +489,8 @@ export function CharacterGraphScreen() {
                       styles.galleryActionBtnText,
                       { color: theme.colors.gold, fontFamily: 'Nunito_700Bold' },
                     ]}
+                    numberOfLines={1}
+                    ellipsizeMode="tail"
                   >
                     Ver Detalhes & Genealogia
                   </Text>
@@ -507,6 +518,8 @@ export function CharacterGraphScreen() {
                         styles.galleryReadBtnText,
                         { color: '#FFFFFF', fontFamily: 'Nunito_700Bold' },
                       ]}
+                      numberOfLines={1}
+                      ellipsizeMode="tail"
                     >
                       Ler Versículo
                     </Text>
@@ -538,51 +551,87 @@ export function CharacterGraphScreen() {
                 <Ionicons name="close" size={24} color={theme.colors.text} />
               </TouchableOpacity>
 
-              {/* Hero Illustrated Banner */}
-              <View style={styles.modalHeroBanner}>
-                <View
-                  style={[
-                    styles.modalIllustrationFrame,
-                    {
-                      borderColor: selectedCharacter.color,
-                      backgroundColor: theme.colors.surfaceMuted,
-                    },
-                  ]}
-                >
-                  <CharacterIllustration id={selectedCharacter.id} size={106} />
-                </View>
-
-                <View style={styles.modalBadges}>
+              <ScrollView
+                showsVerticalScrollIndicator={false}
+                contentContainerStyle={styles.modalScrollContent}
+              >
+                {/* Hero Illustrated Banner */}
+                <View style={styles.modalHeroBanner}>
                   <View
                     style={[
-                      styles.pillBadge,
+                      styles.modalIllustrationFrame,
                       {
-                        backgroundColor:
-                          selectedCharacter.testament === 'NT'
-                            ? theme.colors.cardPastelBlue
-                            : theme.colors.cardPastelYellow,
+                        borderColor: selectedCharacter.color,
+                        backgroundColor: theme.colors.surfaceMuted,
                       },
                     ]}
                   >
-                    <Text
+                    <CharacterIllustration id={selectedCharacter.id} size={106} />
+                  </View>
+
+                  <View style={styles.modalBadges}>
+                    <View
                       style={[
-                        styles.pillBadgeText,
+                        styles.pillBadge,
                         {
-                          color:
+                          backgroundColor:
                             selectedCharacter.testament === 'NT'
-                              ? theme.colors.primary
-                              : '#B45309',
-                          fontFamily: 'Nunito_700Bold',
+                              ? theme.colors.cardPastelBlue
+                              : theme.colors.cardPastelYellow,
                         },
                       ]}
                     >
-                      {selectedCharacter.testament === 'NT' ? 'Novo Testamento' : 'Antigo Testamento'}
-                    </Text>
+                      <Text
+                        style={[
+                          styles.pillBadgeText,
+                          {
+                            color:
+                              selectedCharacter.testament === 'NT'
+                                ? theme.colors.primary
+                                : '#B45309',
+                            fontFamily: 'Nunito_700Bold',
+                          },
+                        ]}
+                      >
+                        {selectedCharacter.testament === 'NT' ? 'Novo Testamento' : 'Antigo Testamento'}
+                      </Text>
+                    </View>
+                    {selectedCharacter.era && (
+                      <View style={[styles.pillBadge, { backgroundColor: theme.colors.surfaceMuted }]}>
+                        <Text style={[styles.pillBadgeText, { color: theme.colors.textSecondary, fontFamily: 'Nunito_600SemiBold' }]}>
+                          {selectedCharacter.era}
+                        </Text>
+                      </View>
+                    )}
                   </View>
-                  {selectedCharacter.era && (
-                    <View style={[styles.pillBadge, { backgroundColor: theme.colors.surfaceMuted }]}>
-                      <Text style={[styles.pillBadgeText, { color: theme.colors.textSecondary, fontFamily: 'Nunito_600SemiBold' }]}>
-                        {selectedCharacter.era}
+
+                  <Text
+                    style={[
+                      styles.modalTitle,
+                      { color: theme.colors.text, fontFamily: 'Nunito_800ExtraBold' },
+                    ]}
+                  >
+                    {selectedCharacter.name}
+                  </Text>
+                  <Text
+                    style={[
+                      styles.modalSub,
+                      { color: theme.colors.gold, fontFamily: 'Nunito_700Bold' },
+                    ]}
+                  >
+                    {selectedCharacter.title}
+                  </Text>
+
+                  {selectedCharacter.symbolLabel && (
+                    <View style={styles.symbolLabelRow}>
+                      <Ionicons name="sparkles" size={15} color={theme.colors.gold} />
+                      <Text
+                        style={[
+                          styles.modalSymbolText,
+                          { color: theme.colors.textMuted, fontFamily: 'Nunito_600SemiBold' },
+                        ]}
+                      >
+                        {selectedCharacter.symbolLabel}
                       </Text>
                     </View>
                   )}
@@ -590,91 +639,60 @@ export function CharacterGraphScreen() {
 
                 <Text
                   style={[
-                    styles.modalTitle,
-                    { color: theme.colors.text, fontFamily: 'Nunito_800ExtraBold' },
+                    styles.modalBio,
+                    { color: theme.colors.text, fontFamily: 'Nunito_400Regular' },
                   ]}
                 >
-                  {selectedCharacter.name}
+                  {selectedCharacter.bio}
                 </Text>
+
+                {/* Key Verses */}
                 <Text
                   style={[
-                    styles.modalSub,
-                    { color: theme.colors.gold, fontFamily: 'Nunito_700Bold' },
+                    styles.versesTitle,
+                    { color: theme.colors.text, fontFamily: 'Nunito_700Bold' },
                   ]}
                 >
-                  {selectedCharacter.title}
+                  Versículos Chave:
                 </Text>
 
-                {selectedCharacter.symbolLabel && (
-                  <View style={styles.symbolLabelRow}>
-                    <Ionicons name="sparkles" size={15} color={theme.colors.gold} />
-                    <Text
+                <View style={styles.versesList}>
+                  {selectedCharacter.keyVerses.map((v) => (
+                    <TouchableOpacity
+                      key={`${v.bookId}-${v.chapter}-${v.verse}`}
                       style={[
-                        styles.modalSymbolText,
-                        { color: theme.colors.textMuted, fontFamily: 'Nunito_600SemiBold' },
+                        styles.verseItem,
+                        {
+                          backgroundColor: theme.colors.surfaceMuted,
+                          borderColor: theme.colors.border,
+                        },
                       ]}
+                      onPress={() => handleOpenVerseInReader(v.bookId, v.chapter, v.verse)}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Abrir ${v.bookName} ${v.chapter}:${v.verse} no leitor`}
                     >
-                      {selectedCharacter.symbolLabel}
-                    </Text>
-                  </View>
-                )}
-              </View>
-
-              <Text
-                style={[
-                  styles.modalBio,
-                  { color: theme.colors.text, fontFamily: 'Nunito_400Regular' },
-                ]}
-              >
-                {selectedCharacter.bio}
-              </Text>
-
-              {/* Key Verses */}
-              <Text
-                style={[
-                  styles.versesTitle,
-                  { color: theme.colors.text, fontFamily: 'Nunito_700Bold' },
-                ]}
-              >
-                Versículos Chave:
-              </Text>
-
-              <ScrollView style={styles.versesScroll}>
-                {selectedCharacter.keyVerses.map((v) => (
-                  <TouchableOpacity
-                    key={`${v.bookId}-${v.chapter}-${v.verse}`}
-                    style={[
-                      styles.verseItem,
-                      {
-                        backgroundColor: theme.colors.surfaceMuted,
-                        borderColor: theme.colors.border,
-                      },
-                    ]}
-                    onPress={() => handleOpenVerseInReader(v.bookId, v.chapter, v.verse)}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Abrir ${v.bookName} ${v.chapter}:${v.verse} no leitor`}
-                  >
-                    <View style={styles.verseRefRow}>
+                      <View style={styles.verseRefRow}>
+                        <Text
+                          style={[
+                            styles.verseRef,
+                            { color: theme.colors.gold, fontFamily: 'Nunito_700Bold' },
+                          ]}
+                        >
+                          {v.bookName} {v.chapter}:{v.verse}
+                        </Text>
+                        <Ionicons name="open-outline" size={16} color={theme.colors.gold} />
+                      </View>
                       <Text
                         style={[
-                          styles.verseRef,
-                          { color: theme.colors.gold, fontFamily: 'Nunito_700Bold' },
+                          styles.verseQuote,
+                          { color: theme.colors.text, fontFamily: 'Nunito_400Regular' },
                         ]}
                       >
-                        {v.bookName} {v.chapter}:{v.verse}
+                        &ldquo;{v.text}&rdquo;
                       </Text>
-                      <Ionicons name="open-outline" size={16} color={theme.colors.gold} />
-                    </View>
-                    <Text
-                      style={[
-                        styles.verseQuote,
-                        { color: theme.colors.text, fontFamily: 'Nunito_400Regular' },
-                      ]}
-                    >
-                      &ldquo;{v.text}&rdquo;
-                    </Text>
-                  </TouchableOpacity>
-                ))}
+                    </TouchableOpacity>
+                  ))}
+                </View>
               </ScrollView>
             </Card>
           </View>
@@ -890,13 +908,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: 8,
     alignItems: 'center',
+    flexWrap: 'wrap',
   },
   galleryActionBtn: {
     flex: 1,
+    minWidth: 150,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 8,
+    paddingHorizontal: 8,
     borderRadius: 10,
     borderWidth: 1,
     gap: 6,
@@ -912,6 +933,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     borderRadius: 10,
     gap: 4,
+    minWidth: 120,
   },
   galleryReadBtnText: {
     fontSize: 12,
@@ -921,15 +943,18 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(0, 0, 0, 0.65)',
     justifyContent: 'center',
     alignItems: 'center',
-    padding: 20,
+    padding: 16,
   },
   modalCard: {
     width: '100%',
     maxHeight: '85%',
-    padding: 20,
+    padding: 16,
     borderRadius: 20,
     position: 'relative',
+  },
+  modalScrollContent: {
     gap: 12,
+    paddingBottom: 12,
   },
   modalCloseBtn: {
     position: 'absolute',
@@ -977,8 +1002,8 @@ const styles = StyleSheet.create({
     fontSize: 15,
     marginTop: 4,
   },
-  versesScroll: {
-    maxHeight: 180,
+  versesList: {
+    gap: 8,
   },
   verseItem: {
     padding: 12,

@@ -160,6 +160,8 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 18,
+    flex: 1,
+    marginRight: 8,
   },
   closeButton: {
     minWidth: 44,

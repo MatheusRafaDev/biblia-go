@@ -31,7 +31,7 @@ const queryClient = new QueryClient({
 
 function AppContent() {
   const theme = useAppTheme();
-  const { isReady, error, bibleRepository } = useDatabase();
+  const { isReady, error, bibleRepository, retry } = useDatabase();
 
   useEffect(() => {
     if (isReady && bibleRepository) {
@@ -51,6 +51,8 @@ function AppContent() {
         onRetry={() => {
           if (typeof window !== 'undefined' && window.location) {
             window.location.reload();
+          } else {
+            retry();
           }
         }}
       />

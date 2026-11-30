@@ -15,6 +15,7 @@ import { BOOKS_BY_ID } from '@/src/shared/constants/books';
 import { useReaderStore } from '@/src/shared/stores/useReaderStore';
 import { useAllFavorites, useUpdateFavoriteNote } from '../hooks/useBibleReader';
 import { DbFavorite } from '@/src/shared/db/types';
+import { copyOrShareText } from '@/src/shared/utils/clipboardHelper';
 
 interface FavoritesModalProps {
   visible: boolean;
@@ -57,9 +58,7 @@ export function FavoritesModal({ visible, onClose }: FavoritesModalProps) {
       lines.push('');
     }
     const output = lines.join('\n');
-    if (typeof navigator !== 'undefined' && navigator.clipboard) {
-      await navigator.clipboard.writeText(output);
-    }
+    await copyOrShareText(output, 'Minhas Anotações de Estudo - Bíblia Go');
     setCopied(true);
     setTimeout(() => setCopied(false), 2500);
   };
@@ -89,7 +88,11 @@ export function FavoritesModal({ visible, onClose }: FavoritesModalProps) {
       <SafeAreaView style={[styles.container, { backgroundColor: theme.colors.background }]}>
         {/* Header */}
         <View style={[styles.header, { borderBottomColor: theme.colors.border }]}>
-          <Text style={[styles.title, { color: theme.colors.text, fontFamily: 'Nunito_800ExtraBold' }]}>
+          <Text
+            style={[styles.title, { color: theme.colors.text, fontFamily: 'Nunito_800ExtraBold' }]}
+            numberOfLines={1}
+            ellipsizeMode="tail"
+          >
             Versículos Destacados ({filtered?.length ?? 0})
           </Text>
           <View style={styles.headerActions}>
@@ -296,6 +299,8 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 20,
+    flex: 1,
+    marginRight: 8,
   },
   headerActions: {
     flexDirection: 'row',
@@ -351,6 +356,7 @@ const styles = StyleSheet.create({
   filterRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    flexWrap: 'wrap',
     paddingHorizontal: 16,
     paddingVertical: 10,
     gap: 12,

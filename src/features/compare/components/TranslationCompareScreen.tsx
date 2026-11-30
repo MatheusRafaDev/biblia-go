@@ -20,6 +20,7 @@ import { ComparePassageSelectorModal } from './ComparePassageSelectorModal';
 import { Card } from '@/src/shared/components/Card';
 import { formatComparisonClipboard } from '../utils/formatCompareSummary';
 import { computeThreeWayDiff } from '../utils/threeWayDiff';
+import { copyOrShareText } from '@/src/shared/utils/clipboardHelper';
 
 export function TranslationCompareScreen() {
   const theme = useAppTheme();
@@ -71,9 +72,7 @@ export function TranslationCompareScreen() {
     if (!versesData || versesData.length === 0) return;
     const refStr = `${currentBook.name} ${chapter}:${verse}`;
     const text = formatComparisonClipboard(refStr, versesData);
-    if (typeof navigator !== 'undefined' && navigator.clipboard) {
-      await navigator.clipboard.writeText(text);
-    }
+    await copyOrShareText(text, `Comparação ${refStr}`);
     setCopied(true);
     setTimeout(() => setCopied(false), 2500);
   };
@@ -145,7 +144,11 @@ export function TranslationCompareScreen() {
           accessibilityRole="button"
           accessibilityLabel={`Passagem atual: ${currentBook.name} ${chapter}:${verse}. Toque para alterar`}
         >
-          <Text style={[styles.passageText, { color: theme.colors.text, fontFamily: 'Nunito_700Bold' }]}>
+          <Text
+            style={[styles.passageText, { color: theme.colors.text, fontFamily: 'Nunito_700Bold' }]}
+            numberOfLines={1}
+            ellipsizeMode="tail"
+          >
             {currentBook.name} {chapter}:{verse}
           </Text>
           <Ionicons name="chevron-down" size={16} color={theme.colors.gold} />
@@ -425,6 +428,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
   },
   passagePill: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
@@ -432,9 +436,11 @@ const styles = StyleSheet.create({
     minHeight: 44,
     borderRadius: 22,
     borderWidth: 1,
+    marginRight: 8,
   },
   passageText: {
     fontSize: 16,
+    flexShrink: 1,
   },
   stepperGroup: {
     flexDirection: 'row',
@@ -560,9 +566,11 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   analysisTitleRow: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+    marginRight: 8,
   },
   analysisTitle: {
     fontSize: 14,

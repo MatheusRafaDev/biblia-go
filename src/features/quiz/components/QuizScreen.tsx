@@ -422,7 +422,7 @@ export function QuizScreen() {
                     key={h.id}
                     style={[styles.historyRow, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}
                   >
-                    <View>
+                    <View style={styles.historyInfo}>
                       <Text style={[styles.historyCategory, { color: theme.colors.text, fontFamily: 'Nunito_700Bold' }]}>
                         {h.category.replace('_', ' ').toUpperCase()}
                       </Text>
@@ -794,6 +794,10 @@ const styles = StyleSheet.create({
     padding: 14,
     borderRadius: 12,
     borderWidth: 1,
+  },
+  historyInfo: {
+    flex: 1,
+    marginRight: 8,
   },
   historyCategory: {
     fontSize: 14,

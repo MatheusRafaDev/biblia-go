@@ -96,7 +96,11 @@ export function ComparePassageSelectorModal({
               accessibilityLabel="Voltar etapa"
             >
               <Ionicons name="arrow-back" size={24} color={theme.colors.text} />
-              <Text style={[styles.backText, { color: theme.colors.text, fontFamily: 'Nunito_600SemiBold' }]}>
+              <Text
+                style={[styles.backText, { color: theme.colors.text, fontFamily: 'Nunito_600SemiBold' }]}
+                numberOfLines={1}
+                ellipsizeMode="tail"
+              >
                 {step === 'verse' ? `${selectedBook.name} ${selectedChapter}` : 'Livros'}
               </Text>
             </TouchableOpacity>
@@ -320,15 +324,20 @@ const styles = StyleSheet.create({
   },
   headerTitle: {
     fontSize: 18,
+    flex: 1,
+    marginRight: 8,
   },
   backButton: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
     minHeight: 44,
+    marginRight: 8,
   },
   backText: {
     fontSize: 16,
+    flexShrink: 1,
   },
   closeButton: {
     minWidth: 44,

@@ -12,6 +12,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '@/src/shared/hooks/useTheme';
 import { useReaderStore } from '@/src/shared/stores/useReaderStore';
 import { getDailyVerse, formatDailyVerseShare } from '../utils/getDailyVerse';
+import { copyOrShareText } from '@/src/shared/utils/clipboardHelper';
 
 interface DailyVerseModalProps {
   visible: boolean;
@@ -32,9 +33,7 @@ export function DailyVerseModal({ visible, onClose }: DailyVerseModalProps) {
 
   const handleCopy = async () => {
     const formatted = formatDailyVerseShare(dailyVerse);
-    if (typeof navigator !== 'undefined' && navigator.clipboard) {
-      await navigator.clipboard.writeText(formatted);
-    }
+    await copyOrShareText(formatted, `Versículo do Dia: ${dailyVerse.bookName} ${dailyVerse.chapter}:${dailyVerse.verse}`);
     setCopied(true);
     setTimeout(() => setCopied(false), 2500);
   };

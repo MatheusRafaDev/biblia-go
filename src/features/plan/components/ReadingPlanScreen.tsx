@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   View,
   Text,
@@ -26,14 +26,30 @@ import { getEarnedMilestones, getNextMilestone } from '../utils/streakMilestones
 import { CreateCustomPlanModal } from './CreateCustomPlanModal';
 import { DailyVerseModal } from '@/src/features/daily/components/DailyVerseModal';
 import { getDailyVerse } from '@/src/features/daily/utils/getDailyVerse';
+import { useDatabase } from '@/src/shared/db/client';
 
 export function ReadingPlanScreen() {
   const theme = useAppTheme();
+  const { settingsRepository } = useDatabase();
   const [activePlanId, setActivePlanId] = useState<string>('nt_90_days');
   const [reminderEnabled, setReminderEnabled] = useState(false);
   const [createPlanModalVisible, setCreatePlanModalVisible] = useState(false);
   const [dailyModalVisible, setDailyModalVisible] = useState(false);
   const goToPassage = useReaderStore((s) => s.goToPassage);
+
+  useEffect(() => {
+    if (!settingsRepository) return;
+    settingsRepository.get('active_plan_id').then((saved) => {
+      if (saved) {
+        setActivePlanId(saved);
+      }
+    }).catch(() => {});
+  }, [settingsRepository]);
+
+  const handleSelectPlan = (id: string) => {
+    setActivePlanId(id);
+    settingsRepository?.set('active_plan_id', id).catch(() => {});
+  };
 
   const todayVerse = useMemo(() => getDailyVerse(), []);
 
@@ -109,7 +125,7 @@ export function ReadingPlanScreen() {
                   styles.planTabBtn,
                   isActive && [styles.planTabBtnActive, { backgroundColor: theme.colors.surface }],
                 ]}
-                onPress={() => setActivePlanId(plan.id)}
+                onPress={() => handleSelectPlan(plan.id)}
                 accessibilityRole="tab"
                 accessibilityLabel={plan.title}
               >
@@ -132,7 +148,7 @@ export function ReadingPlanScreen() {
         {/* Hero Progress & Streak Card */}
         <Card variant="pastelGreen" style={styles.heroCard}>
           <View style={styles.heroTop}>
-            <View>
+            <View style={styles.heroTextGroup}>
               <Text style={[styles.heroPlanTitle, { color: theme.colors.text, fontFamily: 'Nunito_800ExtraBold' }]}>
                 {plans?.find((p) => p.id === activePlanId)?.title ?? 'Plano de Leitura'}
               </Text>
@@ -425,6 +441,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  heroTextGroup: {
+    flex: 1,
+    minWidth: 160,
   },
   heroPlanTitle: {
     fontSize: 18,
@@ -530,9 +552,11 @@ const styles = StyleSheet.create({
     padding: 16,
   },
   reminderInfo: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
+    marginRight: 8,
   },
   reminderTextGroup: {
     gap: 2,

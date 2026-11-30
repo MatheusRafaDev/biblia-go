@@ -220,6 +220,7 @@ const styles = StyleSheet.create({
   },
   headerTitle: {
     fontSize: 18,
+    flexShrink: 1,
   },
   headerSub: {
     fontSize: 12,

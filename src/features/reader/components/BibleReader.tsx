@@ -30,6 +30,7 @@ import { DailyVerseModal } from '@/src/features/daily/components/DailyVerseModal
 import { LoadingState, EmptyState } from '@/src/shared/components/FeedbackStates';
 import { formatChapterForShare } from '../utils/copyChapter';
 import { estimateReadingTimeMinutes, formatReadingTime } from '../utils/readingTime';
+import { copyOrShareText } from '@/src/shared/utils/clipboardHelper';
 
 export function BibleReader() {
   const theme = useAppTheme();
@@ -117,9 +118,7 @@ export function BibleReader() {
       translationId: currentTranslation,
       verses,
     });
-    if (typeof navigator !== 'undefined' && navigator.clipboard) {
-      await navigator.clipboard.writeText(formatted);
-    }
+    await copyOrShareText(formatted, `${currentBook.name} ${currentChapter}`);
     setCopyFeedback(true);
     setTimeout(() => setCopyFeedback(false), 2500);
   };
@@ -154,7 +153,11 @@ export function BibleReader() {
               accessibilityRole="button"
               accessibilityLabel={`Selecionar livro e capítulo. Atual: ${currentBook.name} capítulo ${currentChapter}`}
             >
-              <Text style={[styles.selectorTitle, { color: theme.colors.text, fontFamily: 'Nunito_800ExtraBold' }]}>
+              <Text
+                style={[styles.selectorTitle, { color: theme.colors.text, fontFamily: 'Nunito_800ExtraBold' }]}
+                numberOfLines={1}
+                ellipsizeMode="tail"
+              >
                 {currentBook.name} {currentChapter}
               </Text>
               <Ionicons name="chevron-down" size={13} color={theme.colors.gold} />
@@ -409,7 +412,11 @@ export function BibleReader() {
               accessibilityLabel="Selecionar outro livro e capítulo"
             >
               <Ionicons name="book-outline" size={13} color={theme.colors.gold} />
-              <Text style={[styles.bottomNavCenterText, { color: theme.colors.text, fontFamily: 'Nunito_700Bold' }]}>
+              <Text
+                style={[styles.bottomNavCenterText, { color: theme.colors.text, fontFamily: 'Nunito_700Bold' }]}
+                numberOfLines={1}
+                ellipsizeMode="tail"
+              >
                 {currentBook.name} {currentChapter} de {currentBook.chaptersCount}
               </Text>
             </TouchableOpacity>
@@ -552,6 +559,7 @@ const styles = StyleSheet.create({
     minHeight: 38,
     borderRadius: 19,
     borderWidth: 1,
+    flexShrink: 1,
   },
   selectorTitle: {
     fontSize: 15,
@@ -728,6 +736,7 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
     borderRadius: 14,
     borderWidth: 1,
+    flexShrink: 1,
   },
   bottomNavCenterText: {
     fontSize: 12,
