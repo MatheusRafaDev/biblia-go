@@ -20,6 +20,7 @@ interface ReaderOptionsModalProps {
   onCopyChapter: () => void;
   onStartAudio?: () => void;
   onOpenDailyVerse?: () => void;
+  onOpenDailyQuote?: () => void;
   onOpenFavorites?: () => void;
   onToggleDistractionFree?: () => void;
 }
@@ -32,6 +33,7 @@ export function ReaderOptionsModal({
   onCopyChapter,
   onStartAudio,
   onOpenDailyVerse,
+  onOpenDailyQuote,
   onOpenFavorites,
   onToggleDistractionFree,
 }: ReaderOptionsModalProps) {
@@ -307,6 +309,31 @@ export function ReaderOptionsModal({
               <View style={[styles.badge, { backgroundColor: theme.colors.cardPastelYellow }]}>
                 <Text style={[styles.badgeText, { color: '#B45309', fontFamily: 'Nunito_700Bold' }]}>
                   Hoje
+                </Text>
+              </View>
+            </TouchableOpacity>
+          )}
+
+          {/* Daily Quote / Sabedoria Cristã */}
+          {onOpenDailyQuote && (
+            <TouchableOpacity
+              style={[styles.optionRow, { borderBottomColor: theme.colors.border }]}
+              onPress={() => {
+                onClose();
+                onOpenDailyQuote();
+              }}
+              accessibilityRole="button"
+              accessibilityLabel="Abrir Frase do Dia e Sabedoria Cristã"
+            >
+              <View style={styles.rowLabelGroup}>
+                <Ionicons name="chatbubble-ellipses-outline" size={20} color={theme.colors.gold} />
+                <Text style={[styles.rowLabel, { color: theme.colors.text, fontFamily: 'Nunito_700Bold' }]}>
+                  Frase do Dia (Sabedoria Cristã)
+                </Text>
+              </View>
+              <View style={[styles.badge, { backgroundColor: theme.colors.cardPastelYellow }]}>
+                <Text style={[styles.badgeText, { color: theme.colors.gold, fontFamily: 'Nunito_700Bold' }]}>
+                  Sabedoria
                 </Text>
               </View>
             </TouchableOpacity>

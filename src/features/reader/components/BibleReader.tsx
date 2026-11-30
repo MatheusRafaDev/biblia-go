@@ -50,6 +50,7 @@ export function BibleReader() {
   const [aiModalVisible, setAiModalVisible] = useState(false);
   const [optionsModalVisible, setOptionsModalVisible] = useState(false);
   const [dailyVerseModalVisible, setDailyVerseModalVisible] = useState(false);
+  const [dailyModalTab, setDailyModalTab] = useState<'verse' | 'quote'>('verse');
   const [copyFeedback, setCopyFeedback] = useState(false);
   const [audioPlaying, setAudioPlaying] = useState(false);
   const [activeAudioVerse, setActiveAudioVerse] = useState<number | null>(null);
@@ -520,13 +521,21 @@ export function BibleReader() {
         onOpenCloud={() => setCloudSyncModalVisible(true)}
         onCopyChapter={handleCopyChapter}
         onStartAudio={() => setAudioPlaying(true)}
-        onOpenDailyVerse={() => setDailyVerseModalVisible(true)}
+        onOpenDailyVerse={() => {
+          setDailyModalTab('verse');
+          setDailyVerseModalVisible(true);
+        }}
+        onOpenDailyQuote={() => {
+          setDailyModalTab('quote');
+          setDailyVerseModalVisible(true);
+        }}
         onOpenFavorites={() => setFavoritesModalVisible(true)}
         onToggleDistractionFree={() => setDistractionFreeMode(true)}
       />
 
       <DailyVerseModal
         visible={dailyVerseModalVisible}
+        initialTab={dailyModalTab}
         onClose={() => setDailyVerseModalVisible(false)}
       />
     </SafeAreaView>

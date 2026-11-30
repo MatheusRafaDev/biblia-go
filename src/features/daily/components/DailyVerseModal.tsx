@@ -13,16 +13,29 @@ import { useAppTheme } from '@/src/shared/hooks/useTheme';
 import { useReaderStore } from '@/src/shared/stores/useReaderStore';
 import { getDailyVerse, formatDailyVerseShare } from '../utils/getDailyVerse';
 import { copyOrShareText } from '@/src/shared/utils/clipboardHelper';
+import { DailyQuoteView } from './DailyQuoteView';
+
+export type DailyTab = 'verse' | 'quote';
 
 interface DailyVerseModalProps {
   visible: boolean;
   onClose: () => void;
+  initialTab?: DailyTab;
 }
 
-export function DailyVerseModal({ visible, onClose }: DailyVerseModalProps) {
+export function DailyVerseModal({ visible, onClose, initialTab = 'verse' }: DailyVerseModalProps) {
   const theme = useAppTheme();
   const goToPassage = useReaderStore((s) => s.goToPassage);
+  const [tabOverride, setTabOverride] = useState<DailyTab | null>(null);
+  const [lastVisible, setLastVisible] = useState(visible);
   const [copied, setCopied] = useState(false);
+
+  if (visible !== lastVisible) {
+    setLastVisible(visible);
+    setTabOverride(null);
+  }
+
+  const activeTab = tabOverride ?? initialTab;
 
   const dailyVerse = getDailyVerse();
 
@@ -54,7 +67,7 @@ export function DailyVerseModal({ visible, onClose }: DailyVerseModalProps) {
               {todayFormatted.charAt(0).toUpperCase() + todayFormatted.slice(1)}
             </Text>
             <Text style={[styles.headerTitle, { color: theme.colors.text, fontFamily: 'Nunito_800ExtraBold' }]}>
-              Versículo do Dia
+              {activeTab === 'verse' ? 'Versículo do Dia' : 'Frase do Dia'}
             </Text>
           </View>
 
@@ -62,99 +75,164 @@ export function DailyVerseModal({ visible, onClose }: DailyVerseModalProps) {
             style={styles.closeButton}
             onPress={onClose}
             accessibilityRole="button"
-            accessibilityLabel="Fechar versículo do dia"
+            accessibilityLabel="Fechar devocional diário"
           >
             <Ionicons name="close" size={26} color={theme.colors.text} />
           </TouchableOpacity>
         </View>
 
+        {/* Tab Switcher */}
+        <View style={[styles.tabsRow, { backgroundColor: theme.colors.surfaceMuted, borderColor: theme.colors.border }]}>
+          <TouchableOpacity
+            style={[
+              styles.tabBtn,
+              activeTab === 'verse' && [styles.tabBtnActive, { backgroundColor: theme.colors.surface }],
+            ]}
+            onPress={() => setTabOverride('verse')}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: activeTab === 'verse' }}
+            accessibilityLabel="Ver versículo do dia"
+          >
+            <Ionicons
+              name="book-outline"
+              size={15}
+              color={activeTab === 'verse' ? theme.colors.gold : theme.colors.textMuted}
+            />
+            <Text
+              style={[
+                styles.tabBtnText,
+                {
+                  color: activeTab === 'verse' ? theme.colors.gold : theme.colors.textMuted,
+                  fontFamily: activeTab === 'verse' ? 'Nunito_700Bold' : 'Nunito_600SemiBold',
+                },
+              ]}
+            >
+              Versículo do Dia
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[
+              styles.tabBtn,
+              activeTab === 'quote' && [styles.tabBtnActive, { backgroundColor: theme.colors.surface }],
+            ]}
+            onPress={() => setTabOverride('quote')}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: activeTab === 'quote' }}
+            accessibilityLabel="Ver frase do dia"
+          >
+            <Ionicons
+              name="chatbubble-ellipses-outline"
+              size={15}
+              color={activeTab === 'quote' ? theme.colors.gold : theme.colors.textMuted}
+            />
+            <Text
+              style={[
+                styles.tabBtnText,
+                {
+                  color: activeTab === 'quote' ? theme.colors.gold : theme.colors.textMuted,
+                  fontFamily: activeTab === 'quote' ? 'Nunito_700Bold' : 'Nunito_600SemiBold',
+                },
+              ]}
+            >
+              Frase do Dia
+            </Text>
+          </TouchableOpacity>
+        </View>
+
         <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-          {/* Theme Pill Badge */}
-          <View style={[styles.themeBadge, { backgroundColor: theme.colors.cardPastelYellow, borderColor: theme.colors.border, borderWidth: 1 }]}>
-            <Ionicons name="sparkles" size={14} color={theme.colors.gold} />
-            <Text style={[styles.themeBadgeText, { color: theme.colors.gold, fontFamily: 'Nunito_700Bold' }]}>
-              {dailyVerse.theme}
-            </Text>
-          </View>
+          {activeTab === 'quote' ? (
+            <DailyQuoteView onClose={onClose} />
+          ) : (
+            <>
+              {/* Theme Pill Badge */}
+              <View style={[styles.themeBadge, { backgroundColor: theme.colors.cardPastelYellow, borderColor: theme.colors.border, borderWidth: 1 }]}>
+                <Ionicons name="sparkles" size={14} color={theme.colors.gold} />
+                <Text style={[styles.themeBadgeText, { color: theme.colors.gold, fontFamily: 'Nunito_700Bold' }]}>
+                  {dailyVerse.theme}
+                </Text>
+              </View>
 
-          {/* Main Scripture Card */}
-          <View
-            style={[
-              styles.scriptureCard,
-              { backgroundColor: theme.colors.surface, borderColor: theme.colors.border },
-            ]}
-          >
-            <Ionicons name="chatbubble-ellipses-outline" size={28} color={theme.colors.gold} style={styles.quoteIcon} />
-            <Text style={[styles.scriptureText, { color: theme.colors.text, fontFamily: 'Nunito_600SemiBold' }]}>
-              &ldquo;{dailyVerse.text}&rdquo;
-            </Text>
-            <Text style={[styles.referenceText, { color: theme.colors.gold, fontFamily: 'Nunito_800ExtraBold' }]}>
-              — {dailyVerse.bookName} {dailyVerse.chapter}:{dailyVerse.verse}
-            </Text>
-          </View>
+              {/* Main Scripture Card */}
+              <View
+                style={[
+                  styles.scriptureCard,
+                  { backgroundColor: theme.colors.surface, borderColor: theme.colors.border },
+                ]}
+              >
+                <Ionicons name="chatbubble-ellipses-outline" size={28} color={theme.colors.gold} style={styles.quoteIcon} />
+                <Text style={[styles.scriptureText, { color: theme.colors.text, fontFamily: 'Nunito_600SemiBold' }]}>
+                  &ldquo;{dailyVerse.text}&rdquo;
+                </Text>
+                <Text style={[styles.referenceText, { color: theme.colors.gold, fontFamily: 'Nunito_800ExtraBold' }]}>
+                  — {dailyVerse.bookName} {dailyVerse.chapter}:{dailyVerse.verse}
+                </Text>
+              </View>
 
-          {/* Devotional Reflection Card */}
-          <View
-            style={[
-              styles.sectionCard,
-              { backgroundColor: theme.colors.surfaceMuted, borderColor: theme.colors.border },
-            ]}
-          >
-            <View style={styles.sectionHeader}>
-              <Ionicons name="bulb-outline" size={20} color={theme.colors.gold} />
-              <Text style={[styles.sectionTitle, { color: theme.colors.text, fontFamily: 'Nunito_700Bold' }]}>
-                Reflexão Devocional
-              </Text>
-            </View>
-            <Text style={[styles.sectionBody, { color: theme.colors.text, fontFamily: 'Nunito_400Regular' }]}>
-              {dailyVerse.reflection}
-            </Text>
-          </View>
+              {/* Devotional Reflection Card */}
+              <View
+                style={[
+                  styles.sectionCard,
+                  { backgroundColor: theme.colors.surfaceMuted, borderColor: theme.colors.border },
+                ]}
+              >
+                <View style={styles.sectionHeader}>
+                  <Ionicons name="bulb-outline" size={20} color={theme.colors.gold} />
+                  <Text style={[styles.sectionTitle, { color: theme.colors.text, fontFamily: 'Nunito_700Bold' }]}>
+                    Reflexão Devocional
+                  </Text>
+                </View>
+                <Text style={[styles.sectionBody, { color: theme.colors.text, fontFamily: 'Nunito_400Regular' }]}>
+                  {dailyVerse.reflection}
+                </Text>
+              </View>
 
-          {/* Daily Prayer Card */}
-          <View
-            style={[
-              styles.sectionCard,
-              { backgroundColor: theme.colors.surfaceMuted, borderColor: theme.colors.border },
-            ]}
-          >
-            <View style={styles.sectionHeader}>
-              <Ionicons name="heart-outline" size={20} color={theme.colors.gold} />
-              <Text style={[styles.sectionTitle, { color: theme.colors.text, fontFamily: 'Nunito_700Bold' }]}>
-                Oração do Dia
-              </Text>
-            </View>
-            <Text style={[styles.prayerBody, { color: theme.colors.text, fontFamily: 'Nunito_600SemiBold' }]}>
-              &ldquo;{dailyVerse.prayer}&rdquo;
-            </Text>
-          </View>
+              {/* Daily Prayer Card */}
+              <View
+                style={[
+                  styles.sectionCard,
+                  { backgroundColor: theme.colors.surfaceMuted, borderColor: theme.colors.border },
+                ]}
+              >
+                <View style={styles.sectionHeader}>
+                  <Ionicons name="heart-outline" size={20} color={theme.colors.gold} />
+                  <Text style={[styles.sectionTitle, { color: theme.colors.text, fontFamily: 'Nunito_700Bold' }]}>
+                    Oração do Dia
+                  </Text>
+                </View>
+                <Text style={[styles.prayerBody, { color: theme.colors.text, fontFamily: 'Nunito_600SemiBold' }]}>
+                  &ldquo;{dailyVerse.prayer}&rdquo;
+                </Text>
+              </View>
 
-          {/* Actions */}
-          <View style={styles.actionsContainer}>
-            <TouchableOpacity
-              style={[styles.primaryAction, { backgroundColor: theme.colors.gold }]}
-              onPress={handleOpenInChapter}
-              accessibilityRole="button"
-              accessibilityLabel={`Ler ${dailyVerse.bookName} capítulo ${dailyVerse.chapter} no leitor`}
-            >
-              <Ionicons name="book-outline" size={20} color="#FFFFFF" />
-              <Text style={[styles.primaryActionText, { color: '#FFFFFF', fontFamily: 'Nunito_700Bold' }]}>
-                Ler no Contexto ({dailyVerse.bookName} {dailyVerse.chapter})
-              </Text>
-            </TouchableOpacity>
+              {/* Actions */}
+              <View style={styles.actionsContainer}>
+                <TouchableOpacity
+                  style={[styles.primaryAction, { backgroundColor: theme.colors.gold }]}
+                  onPress={handleOpenInChapter}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Ler ${dailyVerse.bookName} capítulo ${dailyVerse.chapter} no leitor`}
+                >
+                  <Ionicons name="book-outline" size={20} color="#FFFFFF" />
+                  <Text style={[styles.primaryActionText, { color: '#FFFFFF', fontFamily: 'Nunito_700Bold' }]}>
+                    Ler no Contexto ({dailyVerse.bookName} {dailyVerse.chapter})
+                  </Text>
+                </TouchableOpacity>
 
-            <TouchableOpacity
-              style={[styles.secondaryAction, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}
-              onPress={handleCopy}
-              accessibilityRole="button"
-              accessibilityLabel="Copiar versículo e devocional para compartilhar"
-            >
-              <Ionicons name={copied ? 'checkmark-circle' : 'copy-outline'} size={18} color={copied ? '#2E7D32' : theme.colors.text} />
-              <Text style={[styles.secondaryActionText, { color: copied ? '#2E7D32' : theme.colors.text, fontFamily: 'Nunito_600SemiBold' }]}>
-                {copied ? 'Copiado para a área de transferência!' : 'Compartilhar / Copiar'}
-              </Text>
-            </TouchableOpacity>
-          </View>
+                <TouchableOpacity
+                  style={[styles.secondaryAction, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}
+                  onPress={handleCopy}
+                  accessibilityRole="button"
+                  accessibilityLabel="Copiar versículo e devocional para compartilhar"
+                >
+                  <Ionicons name={copied ? 'checkmark-circle' : 'copy-outline'} size={18} color={copied ? '#2E7D32' : theme.colors.text} />
+                  <Text style={[styles.secondaryActionText, { color: copied ? '#2E7D32' : theme.colors.text, fontFamily: 'Nunito_600SemiBold' }]}>
+                    {copied ? 'Copiado para a área de transferência!' : 'Compartilhar / Copiar'}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            </>
+          )}
         </ScrollView>
       </SafeAreaView>
     </Modal>
@@ -190,6 +268,34 @@ const styles = StyleSheet.create({
     minHeight: 44,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  tabsRow: {
+    flexDirection: 'row',
+    marginHorizontal: 16,
+    marginTop: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    padding: 3,
+    gap: 4,
+  },
+  tabBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 8,
+    borderRadius: 9,
+    gap: 6,
+  },
+  tabBtnActive: {
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.08,
+    shadowRadius: 2,
+    elevation: 2,
+  },
+  tabBtnText: {
+    fontSize: 13,
   },
   content: {
     padding: 16,

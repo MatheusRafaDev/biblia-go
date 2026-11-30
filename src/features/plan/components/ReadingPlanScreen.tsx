@@ -26,6 +26,7 @@ import { getEarnedMilestones, getNextMilestone } from '../utils/streakMilestones
 import { CreateCustomPlanModal } from './CreateCustomPlanModal';
 import { DailyVerseModal } from '@/src/features/daily/components/DailyVerseModal';
 import { getDailyVerse } from '@/src/features/daily/utils/getDailyVerse';
+import { getDailyQuote } from '@/src/features/daily/utils/getDailyQuote';
 import { useDatabase } from '@/src/shared/db/client';
 
 export function ReadingPlanScreen() {
@@ -35,6 +36,7 @@ export function ReadingPlanScreen() {
   const [reminderEnabled, setReminderEnabled] = useState(false);
   const [createPlanModalVisible, setCreatePlanModalVisible] = useState(false);
   const [dailyModalVisible, setDailyModalVisible] = useState(false);
+  const [dailyCardTab, setDailyCardTab] = useState<'verse' | 'quote'>('verse');
   const goToPassage = useReaderStore((s) => s.goToPassage);
 
   useEffect(() => {
@@ -52,6 +54,7 @@ export function ReadingPlanScreen() {
   };
 
   const todayVerse = useMemo(() => getDailyVerse(), []);
+  const todayQuote = useMemo(() => getDailyQuote(), []);
 
   const { data: plans } = useReadingPlans();
   const { data: progress } = useReadingPlanProgress(activePlanId);
@@ -260,7 +263,7 @@ export function ReadingPlanScreen() {
           />
         </Card>
 
-        {/* Daily Devotional & Verse of the Day Card */}
+        {/* Daily Devotional & Verse/Quote of the Day Card */}
         <TouchableOpacity
           style={[
             styles.dailyVerseCard,
@@ -268,26 +271,71 @@ export function ReadingPlanScreen() {
           ]}
           onPress={() => setDailyModalVisible(true)}
           accessibilityRole="button"
-          accessibilityLabel="Abrir devocional e versículo do dia"
+          accessibilityLabel={`Abrir ${dailyCardTab === 'verse' ? 'versículo do dia' : 'frase do dia'}`}
         >
           <View style={styles.dailyVerseTop}>
-            <View style={styles.dailyVerseBadge}>
-              <Ionicons name="sunny" size={15} color="#B45309" />
-              <Text style={[styles.dailyVerseBadgeText, { color: '#B45309', fontFamily: 'Nunito_700Bold' }]}>
-                Versículo do Dia & Devocional
-              </Text>
+            <View style={styles.dailyTabsInline}>
+              <TouchableOpacity
+                style={[
+                  styles.dailyTabInlineBtn,
+                  dailyCardTab === 'verse' && styles.dailyTabInlineBtnActive,
+                ]}
+                onPress={() => setDailyCardTab('verse')}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: dailyCardTab === 'verse' }}
+                accessibilityLabel="Exibir versículo do dia"
+              >
+                <Ionicons name="sunny" size={13} color="#B45309" />
+                <Text style={[styles.dailyTabInlineText, { color: '#B45309', fontFamily: 'Nunito_700Bold' }]}>
+                  Versículo
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[
+                  styles.dailyTabInlineBtn,
+                  dailyCardTab === 'quote' && styles.dailyTabInlineBtnActive,
+                ]}
+                onPress={() => setDailyCardTab('quote')}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: dailyCardTab === 'quote' }}
+                accessibilityLabel="Exibir frase do dia"
+              >
+                <Ionicons name="chatbubble-ellipses-outline" size={13} color="#B45309" />
+                <Text style={[styles.dailyTabInlineText, { color: '#B45309', fontFamily: 'Nunito_700Bold' }]}>
+                  Frase do Dia
+                </Text>
+              </TouchableOpacity>
             </View>
+
             <Ionicons name="chevron-forward" size={18} color="#B45309" />
           </View>
-          <Text
-            style={[styles.dailyVerseText, { color: theme.colors.text, fontFamily: 'Nunito_600SemiBold' }]}
-            numberOfLines={2}
-          >
-            &ldquo;{todayVerse.text}&rdquo;
-          </Text>
-          <Text style={[styles.dailyVerseRef, { color: theme.colors.gold, fontFamily: 'Nunito_700Bold' }]}>
-            {todayVerse.bookName} {todayVerse.chapter}:{todayVerse.verse} • Toque para ver reflexão e oração ✨
-          </Text>
+
+          {dailyCardTab === 'verse' ? (
+            <>
+              <Text
+                style={[styles.dailyVerseText, { color: theme.colors.text, fontFamily: 'Nunito_600SemiBold' }]}
+                numberOfLines={2}
+              >
+                &ldquo;{todayVerse.text}&rdquo;
+              </Text>
+              <Text style={[styles.dailyVerseRef, { color: theme.colors.gold, fontFamily: 'Nunito_700Bold' }]}>
+                {todayVerse.bookName} {todayVerse.chapter}:{todayVerse.verse} • Toque para ver reflexão e oração ✨
+              </Text>
+            </>
+          ) : (
+            <>
+              <Text
+                style={[styles.dailyVerseText, { color: theme.colors.text, fontFamily: 'Nunito_600SemiBold' }]}
+                numberOfLines={2}
+              >
+                &ldquo;{todayQuote.quote}&rdquo;
+              </Text>
+              <Text style={[styles.dailyVerseRef, { color: theme.colors.gold, fontFamily: 'Nunito_700Bold' }]}>
+                — {todayQuote.author}{todayQuote.source ? ` (${todayQuote.source})` : ''} • Toque para ver reflexão ✨
+              </Text>
+            </>
+          )}
         </TouchableOpacity>
 
         {/* Days Checklist */}
@@ -377,6 +425,7 @@ export function ReadingPlanScreen() {
 
       <DailyVerseModal
         visible={dailyModalVisible}
+        initialTab={dailyCardTab}
         onClose={() => setDailyModalVisible(false)}
       />
     </SafeAreaView>
@@ -578,6 +627,25 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+  },
+  dailyTabsInline: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  dailyTabInlineBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 8,
+  },
+  dailyTabInlineBtnActive: {
+    backgroundColor: 'rgba(180, 83, 9, 0.12)',
+  },
+  dailyTabInlineText: {
+    fontSize: 12,
   },
   dailyVerseBadge: {
     flexDirection: 'row',
