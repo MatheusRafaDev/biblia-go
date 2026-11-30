@@ -1,10 +1,13 @@
 import React, { useState } from 'react';
-import { View, Text, TouchableOpacity, TextInput, StyleSheet, Share, Platform } from 'react-native';
+import { View, Text, TouchableOpacity, TextInput, StyleSheet, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useAppTheme } from '@/src/shared/hooks/useTheme';
 import { useReaderStore } from '@/src/shared/stores/useReaderStore';
+import { copyToClipboard } from '@/src/shared/utils/clipboardHelper';
 import { useCurrentBook, useToggleFavorite, useUpdateFavoriteNote } from '../hooks/useBibleReader';
+import { getCrossReferences } from '../data/crossReferences';
+import { VerseShareCardModal } from './VerseShareCardModal';
 
 interface VerseItemProps {
   verseNumber: number;
@@ -35,6 +38,7 @@ function VerseItemComponent({
   const fontFamilyPreference = useReaderStore((s) => s.fontFamilyPreference);
   const currentChapter = useReaderStore((s) => s.currentChapter);
   const currentTranslation = useReaderStore((s) => s.currentTranslation);
+  const goToPassage = useReaderStore((s) => s.goToPassage);
   const currentBook = useCurrentBook();
 
   const toggleFavoriteMutation = useToggleFavorite();
@@ -42,7 +46,11 @@ function VerseItemComponent({
   const [showActions, setShowActions] = useState(false);
   const [showNoteInput, setShowNoteInput] = useState(false);
   const [noteDraft, setNoteDraft] = useState(note || '');
+  const [showCardModal, setShowCardModal] = useState(false);
+  const [showCrossRefs, setShowCrossRefs] = useState(false);
+  const [copied, setCopied] = useState(false);
 
+  const crossRefs = getCrossReferences(currentBook.id, currentChapter, verseNumber);
   const activeColor = highlightColor || (isFavorited ? '#FEF08A' : undefined);
 
   const handleColorSelect = (color: string) => {
@@ -53,6 +61,7 @@ function VerseItemComponent({
   const handleToggle = () => {
     setShowActions((prev) => !prev);
     setShowNoteInput(false);
+    setShowCrossRefs(false);
   };
 
   const handleSaveNote = () => {
@@ -72,15 +81,19 @@ function VerseItemComponent({
     setShowActions(false);
   };
 
-  const handleShare = async () => {
-    try {
-      await Share.share({
-        message: `"${text}" — ${currentBook.name} ${currentChapter}:${verseNumber} (${currentTranslation})`,
-      });
-    } catch {
-      // Ignore
+  const handleCopy = async () => {
+    const success = await copyToClipboard(
+      `"${text}" — ${currentBook.name} ${currentChapter}:${verseNumber} (${currentTranslation})`
+    );
+    if (success) {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
     }
+  };
+
+  const handleOpenShareCard = () => {
     setShowActions(false);
+    setShowCardModal(true);
   };
 
   const handleCompare = () => {
@@ -232,11 +245,24 @@ function VerseItemComponent({
 
               <TouchableOpacity
                 style={styles.actionIconBtn}
-                onPress={handleShare}
+                onPress={handleCopy}
                 accessibilityRole="button"
-                accessibilityLabel="Copiar versículo"
+                accessibilityLabel="Copiar versículo para a área de transferência"
               >
-                <Ionicons name="copy-outline" size={18} color={theme.colors.text} />
+                <Ionicons
+                  name={copied ? 'checkmark-circle' : 'copy-outline'}
+                  size={18}
+                  color={copied ? '#15803D' : theme.colors.text}
+                />
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.actionIconBtn}
+                onPress={handleOpenShareCard}
+                accessibilityRole="button"
+                accessibilityLabel="Compartilhar ou criar cartão visual"
+              >
+                <Ionicons name="share-social-outline" size={18} color={theme.colors.text} />
               </TouchableOpacity>
 
               <TouchableOpacity
@@ -258,6 +284,97 @@ function VerseItemComponent({
               </TouchableOpacity>
             </View>
           </View>
+
+          {/* Quick Copy Feedback Toast */}
+          {copied && (
+            <View style={[styles.copyToast, { backgroundColor: theme.colors.cardPastelGreen }]}>
+              <Ionicons name="checkmark-circle" size={14} color="#15803D" />
+              <Text style={[styles.copyToastText, { color: '#15803D', fontFamily: 'Nunito_700Bold' }]}>
+                Versículo copiado para a área de transferência!
+              </Text>
+            </View>
+          )}
+
+          {/* Cross References Accordion */}
+          {crossRefs.length > 0 && (
+            <View style={styles.crossRefSection}>
+              <TouchableOpacity
+                style={[
+                  styles.crossRefToggleBtn,
+                  { backgroundColor: theme.colors.surfaceMuted, borderColor: theme.colors.border },
+                ]}
+                onPress={() => setShowCrossRefs(!showCrossRefs)}
+                accessibilityRole="button"
+                accessibilityLabel="Alternar referências cruzadas"
+              >
+                <View style={styles.crossRefToggleLeft}>
+                  <Ionicons name="link-outline" size={14} color={theme.colors.gold} />
+                  <Text style={[styles.crossRefToggleText, { color: theme.colors.gold, fontFamily: 'Nunito_700Bold' }]}>
+                    Referências Cruzadas ({crossRefs.length})
+                  </Text>
+                </View>
+                <Ionicons
+                  name={showCrossRefs ? 'chevron-up' : 'chevron-down'}
+                  size={14}
+                  color={theme.colors.gold}
+                />
+              </TouchableOpacity>
+
+              {showCrossRefs && (
+                <View style={styles.crossRefList}>
+                  {crossRefs.map((ref, idx) => (
+                    <TouchableOpacity
+                      key={idx}
+                      style={[
+                        styles.crossRefItem,
+                        { backgroundColor: theme.colors.surfaceMuted, borderColor: theme.colors.border },
+                      ]}
+                      onPress={() => {
+                        setShowActions(false);
+                        goToPassage(ref.targetBookId, ref.targetChapter, ref.targetVerse);
+                      }}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Ir para ${ref.targetBookName} ${ref.targetChapter}:${ref.targetVerse}`}
+                    >
+                      <View style={styles.crossRefItemHeader}>
+                        <Text
+                          style={[
+                            styles.crossRefCitation,
+                            { color: theme.colors.gold, fontFamily: 'Nunito_700Bold' },
+                          ]}
+                        >
+                          {ref.targetBookName} {ref.targetChapter}:{ref.targetVerse}
+                        </Text>
+                        {ref.theme && (
+                          <View style={[styles.crossRefThemeBadge, { backgroundColor: theme.colors.cardPastelYellow }]}>
+                            <Text
+                              style={[
+                                styles.crossRefThemeText,
+                                { color: theme.colors.gold, fontFamily: 'Nunito_600SemiBold' },
+                              ]}
+                            >
+                              {ref.theme}
+                            </Text>
+                          </View>
+                        )}
+                      </View>
+                      {ref.previewText && (
+                        <Text
+                          style={[
+                            styles.crossRefPreview,
+                            { color: theme.colors.textSecondary, fontFamily: 'Nunito_400Regular' },
+                          ]}
+                          numberOfLines={2}
+                        >
+                          &ldquo;{ref.previewText}&rdquo;
+                        </Text>
+                      )}
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              )}
+            </View>
+          )}
 
           {/* Inline Note Editor */}
           {showNoteInput && (
@@ -302,6 +419,19 @@ function VerseItemComponent({
             </View>
           )}
         </View>
+      )}
+
+      {/* Visual Verse Share Card Modal */}
+      {showCardModal && (
+        <VerseShareCardModal
+          visible={showCardModal}
+          bookName={currentBook.name}
+          chapter={currentChapter}
+          verse={verseNumber}
+          text={text}
+          translation={currentTranslation}
+          onClose={() => setShowCardModal(false)}
+        />
       )}
     </View>
   );
@@ -374,6 +504,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: 8,
   },
   colorsRow: {
     flexDirection: 'row',
@@ -440,5 +572,71 @@ const styles = StyleSheet.create({
   },
   cancelNoteText: {
     fontSize: 12,
+  },
+  copyToast: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 8,
+    alignSelf: 'flex-start',
+    marginTop: 2,
+  },
+  copyToastText: {
+    fontSize: 12,
+  },
+  crossRefSection: {
+    marginTop: 4,
+    gap: 6,
+  },
+  crossRefToggleBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    borderRadius: 8,
+    borderWidth: 1,
+  },
+  crossRefToggleLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  crossRefToggleText: {
+    fontSize: 12,
+  },
+  crossRefList: {
+    gap: 6,
+    marginTop: 2,
+  },
+  crossRefItem: {
+    padding: 10,
+    borderRadius: 8,
+    borderWidth: 1,
+    gap: 4,
+  },
+  crossRefItemHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  crossRefCitation: {
+    fontSize: 13,
+  },
+  crossRefThemeBadge: {
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 6,
+  },
+  crossRefThemeText: {
+    fontSize: 11,
+  },
+  crossRefPreview: {
+    fontSize: 12,
+    lineHeight: 17,
   },
 });
