@@ -17,7 +17,8 @@ export interface IBibleRepository {
   searchThemes(query: string, limit?: number): Promise<SearchVerseResult[]>;
   bulkInsertVerses(
     translationId: string,
-    verses: { book: number; chapter: number; verse: number; text: string }[]
+    verses: { book: number; chapter: number; verse: number; text: string }[],
+    markAsFullDownload?: boolean
   ): Promise<number>;
   getVerseCount(translationId: string): Promise<number>;
 }
@@ -192,7 +193,8 @@ export class BibleRepository implements IBibleRepository {
 
   async bulkInsertVerses(
     translationId: string,
-    verses: { book: number; chapter: number; verse: number; text: string }[]
+    verses: { book: number; chapter: number; verse: number; text: string }[],
+    markAsFullDownload = false
   ): Promise<number> {
     if (verses.length === 0) return 0;
 
@@ -219,7 +221,10 @@ export class BibleRepository implements IBibleRepository {
         insertedCount += chunk.length;
       }
 
-      await this.markTranslationDownloaded(translationId);
+      // Only mark entire translation as downloaded when it is a full download (>= 30,000 verses) or explicitly requested
+      if (markAsFullDownload || insertedCount >= 30000) {
+        await this.markTranslationDownloaded(translationId);
+      }
     });
 
     return insertedCount;

@@ -54,7 +54,7 @@ export class BibleSyncService {
       }));
 
       notify('saving', 75, `Gravando ${cleanedVerses.length.toLocaleString('pt-BR')} versículos no SQLite...`);
-      const inserted = await this.repo.bulkInsertVerses(translationId, cleanedVerses);
+      const inserted = await this.repo.bulkInsertVerses(translationId, cleanedVerses, true);
 
       notify('completed', 100, 'Tradução pronta para leitura offline!');
       return inserted;
@@ -62,7 +62,7 @@ export class BibleSyncService {
       // If error occurs and DB is completely empty, insert offline fallback seed
       const currentCount = await this.repo.getVerseCount(translationId);
       if (currentCount === 0) {
-        await this.repo.bulkInsertVerses(translationId, INITIAL_SEED_VERSES);
+        await this.repo.bulkInsertVerses(translationId, INITIAL_SEED_VERSES, false);
       }
 
       notify(
@@ -77,9 +77,9 @@ export class BibleSyncService {
   async ensureStarterContent(translationId = 'ACF11'): Promise<void> {
     const isDownloaded = await this.repo.isTranslationDownloaded(translationId);
     if (!isDownloaded) {
-      const count = await this.repo.getVerseCount(translationId);
-      if (count === 0) {
-        await this.repo.bulkInsertVerses(translationId, INITIAL_SEED_VERSES);
+      const gen2 = await this.repo.getSingleVerse(translationId, 1, 2, 1);
+      if (!gen2) {
+        await this.repo.bulkInsertVerses(translationId, INITIAL_SEED_VERSES, false);
       }
     }
   }

@@ -58,7 +58,7 @@ export function BibleReader() {
 
   const currentTranslation = useReaderStore((s) => s.currentTranslation);
 
-  const { data: verses, isLoading } = useChapterVerses();
+  const { data: verses, isLoading, refetch } = useChapterVerses();
   const { data: favorites } = useChapterFavorites();
 
   const scrollViewRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
@@ -367,10 +367,40 @@ export function BibleReader() {
           </View>
         </ScrollView>
       ) : (
-        <EmptyState
-          title={`Capítulo ${currentChapter} indisponível`}
-          message="Toque na tradução acima para selecionar ou carregar o texto bíblico."
-        />
+        <View style={styles.emptyContainer}>
+          <EmptyState
+            title={`${currentBook.name} ${currentChapter} indisponível`}
+            message="Conecte-se à internet para carregar este capítulo automaticamente ou baixe a tradução completa para leitura offline."
+          />
+          <View style={styles.emptyActionsRow}>
+            <TouchableOpacity
+              style={[styles.retryBtn, { backgroundColor: theme.colors.gold }]}
+              onPress={() => refetch()}
+              accessibilityRole="button"
+              accessibilityLabel="Tentar carregar este capítulo novamente"
+            >
+              <Ionicons name="refresh" size={16} color="#FFFFFF" />
+              <Text style={[styles.retryBtnText, { color: '#FFFFFF', fontFamily: 'Nunito_700Bold' }]}>
+                Carregar Capítulo
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[
+                styles.downloadAllBtn,
+                { borderColor: theme.colors.gold, backgroundColor: theme.colors.surfaceMuted },
+              ]}
+              onPress={() => setTranslationModalVisible(true)}
+              accessibilityRole="button"
+              accessibilityLabel="Baixar tradução completa para leitura offline"
+            >
+              <Ionicons name="cloud-download-outline" size={16} color={theme.colors.gold} />
+              <Text style={[styles.downloadAllBtnText, { color: theme.colors.gold, fontFamily: 'Nunito_700Bold' }]}>
+                Baixar Tradução Completa
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </View>
       )}
 
       {/* Floating Bottom Chapter Navigator Bar */}
@@ -782,5 +812,43 @@ const styles = StyleSheet.create({
   },
   floatingZenText: {
     fontSize: 13,
+  },
+  emptyContainer: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 20,
+    gap: 16,
+  },
+  emptyActionsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 12,
+    flexWrap: 'wrap',
+    marginTop: -8,
+  },
+  retryBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 12,
+  },
+  retryBtnText: {
+    fontSize: 14,
+  },
+  downloadAllBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
+  downloadAllBtnText: {
+    fontSize: 14,
   },
 });

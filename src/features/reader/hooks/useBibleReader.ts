@@ -26,8 +26,76 @@ export function useChapterVerses() {
 
   return useQuery({
     queryKey: ['chapter-verses', currentTranslation, currentBookId, currentChapter],
-    queryFn: () => repo.getChapterVerses(currentTranslation, currentBookId, currentChapter),
+    queryFn: async () => {
+      // 1. Check local SQLite database first (instant offline read)
+      const localVerses = await repo.getChapterVerses(currentTranslation, currentBookId, currentChapter);
+      if (localVerses && localVerses.length > 0) {
+        // Prefetch next chapter in background if available
+        prefetchNextChapter(repo, currentTranslation, currentBookId, currentChapter);
+        return localVerses;
+      }
+
+      // 2. If chapter is not yet cached locally, auto-fetch from bolls.life API & save to SQLite
+      try {
+        const response = await fetch(
+          `https://bolls.life/get-chapter/${currentTranslation}/${currentBookId}/${currentChapter}/`
+        );
+        if (response.ok) {
+          const rawData = await response.json();
+          if (Array.isArray(rawData) && rawData.length > 0) {
+            const cleaned = rawData.map((v: { verse: number; text: string }) => ({
+              book: currentBookId,
+              chapter: currentChapter,
+              verse: Number(v.verse),
+              text: String(v.text).replace(/<[^>]*>/g, '').trim(),
+            }));
+            await repo.bulkInsertVerses(currentTranslation, cleaned, false);
+            const saved = await repo.getChapterVerses(currentTranslation, currentBookId, currentChapter);
+
+            // Prefetch next chapter in background
+            prefetchNextChapter(repo, currentTranslation, currentBookId, currentChapter);
+            return saved;
+          }
+        }
+      } catch (err) {
+        console.warn('Auto-fetch chapter failed (device may be offline):', err);
+      }
+
+      return localVerses;
+    },
   });
+}
+
+// Background helper to prefetch the subsequent chapter for smooth seamless reading
+function prefetchNextChapter(
+  repo: ReturnType<typeof useBibleRepository>,
+  translationId: string,
+  bookId: number,
+  chapter: number
+) {
+  setTimeout(async () => {
+    try {
+      const nextChapter = chapter + 1;
+      const existing = await repo.getChapterVerses(translationId, bookId, nextChapter);
+      if (existing.length === 0) {
+        const res = await fetch(`https://bolls.life/get-chapter/${translationId}/${bookId}/${nextChapter}/`);
+        if (res.ok) {
+          const raw = await res.json();
+          if (Array.isArray(raw) && raw.length > 0) {
+            const cleaned = raw.map((v: { verse: number; text: string }) => ({
+              book: bookId,
+              chapter: nextChapter,
+              verse: Number(v.verse),
+              text: String(v.text).replace(/<[^>]*>/g, '').trim(),
+            }));
+            await repo.bulkInsertVerses(translationId, cleaned, false);
+          }
+        }
+      }
+    } catch {
+      // Background prefetch ignored on failure
+    }
+  }, 1200);
 }
 
 export function useChapterFavorites() {
