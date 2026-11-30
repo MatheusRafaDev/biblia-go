@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
 import * as SQLite from 'expo-sqlite';
 import { ISqliteDb } from './types';
 import { runMigrations } from './migrations';
@@ -6,6 +6,8 @@ import { BibleRepository, IBibleRepository } from './repositories/bibleRepositor
 import { FavoritesRepository, IFavoritesRepository } from './repositories/favoritesRepository';
 import { ReadingPlanRepository, IReadingPlanRepository } from './repositories/readingPlanRepository';
 import { QuizRepository, IQuizRepository } from './repositories/quizRepository';
+import { SettingsRepository, ISettingsRepository } from './repositories/settingsRepository';
+import { initReaderStorePersistence } from '../stores/useReaderStore';
 
 interface DatabaseContextValue {
   db: ISqliteDb | null;
@@ -13,8 +15,10 @@ interface DatabaseContextValue {
   favoritesRepository: IFavoritesRepository | null;
   readingPlanRepository: IReadingPlanRepository | null;
   quizRepository: IQuizRepository | null;
+  settingsRepository: ISettingsRepository | null;
   isReady: boolean;
   error: Error | null;
+  retry: () => void;
 }
 
 const DatabaseContext = createContext<DatabaseContextValue>({
@@ -23,8 +27,10 @@ const DatabaseContext = createContext<DatabaseContextValue>({
   favoritesRepository: null,
   readingPlanRepository: null,
   quizRepository: null,
+  settingsRepository: null,
   isReady: false,
   error: null,
+  retry: () => {},
 });
 
 export const DB_NAME = 'biblia_go.db';
@@ -35,11 +41,20 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
   const [favoritesRepository, setFavoritesRepository] = useState<IFavoritesRepository | null>(null);
   const [readingPlanRepository, setReadingPlanRepository] = useState<IReadingPlanRepository | null>(null);
   const [quizRepository, setQuizRepository] = useState<IQuizRepository | null>(null);
+  const [settingsRepository, setSettingsRepository] = useState<ISettingsRepository | null>(null);
   const [isReady, setIsReady] = useState(false);
   const [error, setError] = useState<Error | null>(null);
+  const [retryTrigger, setRetryTrigger] = useState(0);
+
+  const retry = useCallback(() => {
+    setError(null);
+    setIsReady(false);
+    setRetryTrigger((prev) => prev + 1);
+  }, []);
 
   useEffect(() => {
     let isMounted = true;
+    let cleanupPersistence: (() => void) | null = null;
 
     async function init() {
       try {
@@ -58,13 +73,16 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
           const fRepo = new FavoritesRepository(sqliteDb);
           const pRepo = new ReadingPlanRepository(sqliteDb);
           const qRepo = new QuizRepository(sqliteDb);
+          const sRepo = new SettingsRepository(sqliteDb);
           await pRepo.ensurePlansSeeded();
+          cleanupPersistence = await initReaderStorePersistence(sRepo);
 
           setDb(sqliteDb);
           setBibleRepository(bRepo);
           setFavoritesRepository(fRepo);
           setReadingPlanRepository(pRepo);
           setQuizRepository(qRepo);
+          setSettingsRepository(sRepo);
           setIsReady(true);
         }
       } catch (err) {
@@ -79,8 +97,9 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
 
     return () => {
       isMounted = false;
+      cleanupPersistence?.();
     };
-  }, []);
+  }, [retryTrigger]);
 
   return (
     <DatabaseContext.Provider
@@ -90,8 +109,10 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
         favoritesRepository,
         readingPlanRepository,
         quizRepository,
+        settingsRepository,
         isReady,
         error,
+        retry,
       }}
     >
       {children}
@@ -137,4 +158,12 @@ export function useQuizRepository(): IQuizRepository {
     throw new Error('QuizRepository not ready. Database is still initializing.');
   }
   return quizRepository;
+}
+
+export function useSettingsRepository(): ISettingsRepository {
+  const { settingsRepository, isReady } = useDatabase();
+  if (!isReady || !settingsRepository) {
+    throw new Error('SettingsRepository not ready. Database is still initializing.');
+  }
+  return settingsRepository;
 }

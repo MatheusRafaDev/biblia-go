@@ -176,6 +176,19 @@ export const migrations: Migration[] = [
       }
     },
   },
+  {
+    version: 2,
+    name: 'app_settings_table',
+    up: async (db: ISqliteDb) => {
+      await db.execAsync(`
+        CREATE TABLE IF NOT EXISTS app_settings (
+          key TEXT PRIMARY KEY,
+          value TEXT NOT NULL,
+          updated_at TEXT DEFAULT (datetime('now'))
+        );
+      `);
+    },
+  },
 ];
 
 export async function runMigrations(db: ISqliteDb): Promise<void> {
