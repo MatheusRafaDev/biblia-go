@@ -11,6 +11,8 @@ class MockBackupDb implements ISqliteDb {
   public favorites: Record<string, unknown>[] = [];
   public progress: Record<string, unknown>[] = [];
   public quizScores: Record<string, unknown>[] = [];
+  private nextFavId = 1;
+  private nextQuizId = 1;
 
   async getAllAsync<T>(sql: string): Promise<T[]> {
     if (sql.includes('FROM favorites')) {
@@ -25,13 +27,44 @@ class MockBackupDb implements ISqliteDb {
     return [];
   }
 
-  async getFirstAsync<T>(): Promise<T | null> {
+  async getFirstAsync<T>(sql: string, ...params: unknown[]): Promise<T | null> {
+    if (sql.includes('FROM quiz_progress')) {
+      const [category, score, total_questions, played_at] = params;
+      const found = this.quizScores.find(
+        (q) =>
+          q.category === category &&
+          q.score === score &&
+          q.total_questions === total_questions &&
+          q.played_at === played_at
+      );
+      return (found ? { id: found.id } : null) as unknown as T;
+    }
+    if (sql.includes('FROM reading_progress')) {
+      const [plan_id, day_number] = params;
+      const found = this.progress.find((p) => p.plan_id === plan_id && p.day_number === day_number);
+      return (found ? { id: found.id ?? 1 } : null) as unknown as T;
+    }
     return null;
   }
 
   async runAsync(sql: string, ...params: unknown[]): Promise<{ changes: number; lastInsertRowId: number }> {
     if (sql.includes('INTO favorites')) {
+      const existing = this.favorites.find(
+        (f) =>
+          f.translation_id === params[0] &&
+          f.book_id === params[1] &&
+          f.chapter === params[2] &&
+          f.verse === params[3]
+      );
+      if (existing) {
+        existing.highlight_color = params[4];
+        existing.note = params[5];
+        existing.updated_at = params[7] ?? params[6];
+        return { changes: 1, lastInsertRowId: Number(existing.id) };
+      }
+      const id = this.nextFavId++;
       this.favorites.push({
+        id,
         translation_id: params[0],
         book_id: params[1],
         chapter: params[2],
@@ -39,16 +72,24 @@ class MockBackupDb implements ISqliteDb {
         highlight_color: params[4],
         note: params[5],
         created_at: params[6],
+        updated_at: params[7] ?? params[6],
       });
-    } else if (sql.includes('INTO reading_progress') || sql.includes('UPDATE reading_progress')) {
+      return { changes: 1, lastInsertRowId: id };
+    } else if (sql.includes('INTO reading_progress')) {
       this.progress.push({
+        id: this.progress.length + 1,
         plan_id: params[0],
         day_number: params[1],
         passage_reference: params[2],
         completed_at: params[3],
       });
+    } else if (sql.includes('UPDATE reading_progress')) {
+      const [completed_at, id] = params;
+      const found = this.progress.find((p) => p.id === id);
+      if (found) found.completed_at = completed_at;
     } else if (sql.includes('INTO quiz_progress')) {
       this.quizScores.push({
+        id: this.nextQuizId++,
         category: params[0],
         score: params[1],
         total_questions: params[2],
@@ -152,5 +193,44 @@ describe('backupManager', () => {
     expect(db.progress[0].day_number).toBe(14);
     expect(db.quizScores).toHaveLength(1);
     expect(db.quizScores[0].score).toBe(80);
+  });
+
+  it('é idempotente ao importar o mesmo backup duas vezes (não duplica quiz e preserva id de favorito)', async () => {
+    const db = new MockBackupDb();
+    const backupData: UserBackupData = {
+      version: 1,
+      exportedAt: '2026-06-01T10:00:00.000Z',
+      favorites: [
+        {
+          translation_id: 'ACF11',
+          book_id: 1,
+          chapter: 1,
+          verse: 1,
+          highlight_color: '#FFE699',
+          note: 'Nota original',
+          created_at: '2026-06-01T09:00:00.000Z',
+        },
+      ],
+      readingProgress: [{ plan_id: 'nt_90_days', day_number: 1, day: 1 }],
+      quizScores: [
+        {
+          category: 'Gênesis',
+          score: 100,
+          total_questions: 5,
+          played_at: '2026-06-01T09:30:00.000Z',
+        },
+      ],
+    };
+
+    const firstSummary = await importLocalUserData(db, backupData);
+    expect(firstSummary.quizScoresImported).toBe(1);
+    const initialFavId = db.favorites[0].id;
+
+    // Importa o mesmo backup novamente
+    const secondSummary = await importLocalUserData(db, backupData);
+    expect(secondSummary.quizScoresImported).toBe(0);
+    expect(db.quizScores).toHaveLength(1);
+    expect(db.favorites).toHaveLength(1);
+    expect(db.favorites[0].id).toBe(initialFavId);
   });
 });

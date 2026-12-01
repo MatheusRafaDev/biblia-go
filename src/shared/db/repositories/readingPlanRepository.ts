@@ -37,45 +37,85 @@ export interface IReadingPlanRepository {
   ensurePlansSeeded(): Promise<void>;
   getPlans(): Promise<DbReadingPlan[]>;
   getDayReadings(planId: string): Promise<DbReadingDay[]>;
+  getAllProgress(): Promise<DbReadingDay[]>;
   getPlanProgress(planId: string): Promise<PlanProgressSummary>;
   toggleDayCompleted(planId: string, dayNumber: number): Promise<boolean>;
+  applyCloudProgress(
+    planId: string,
+    dayNumber: number,
+    isCompleted: boolean,
+    updatedAt?: string
+  ): Promise<void>;
   createCustomPlan(plan: CreateCustomPlanInput): Promise<void>;
 }
 
+/**
+ * Computes the current consecutive streak of completed days from the highest completed day_number downward.
+ */
+export function calculateConsecutiveStreak(completedDayNumbers: number[]): number {
+  if (completedDayNumbers.length === 0) return 0;
+
+  const uniqueDescending = Array.from(new Set(completedDayNumbers)).sort((a, b) => b - a);
+  let streak = 1;
+
+  for (let i = 1; i < uniqueDescending.length; i++) {
+    if (uniqueDescending[i] === uniqueDescending[i - 1] - 1) {
+      streak++;
+    } else {
+      break;
+    }
+  }
+
+  return streak;
+}
+
 export class ReadingPlanRepository implements IReadingPlanRepository {
+  private seeded = false;
+  private seedingPromise: Promise<void> | null = null;
+
   constructor(private db: ISqliteDb) {}
 
   async ensurePlansSeeded(): Promise<void> {
-    for (const plan of DEFAULT_PLANS) {
-      // 1. Insert plan
-      await this.db.runAsync(
-        `INSERT OR IGNORE INTO reading_plans (id, title, description, total_days) VALUES (?, ?, ?, ?);`,
-        plan.id,
-        plan.title,
-        plan.description,
-        plan.totalDays
-      );
+    if (this.seeded) return;
+    if (this.seedingPromise) return this.seedingPromise;
 
-      // Check if days already exist
-      const existing = await this.db.getFirstAsync<{ count: number }>(
-        `SELECT COUNT(*) as count FROM reading_progress WHERE plan_id = ?;`,
-        plan.id
-      );
+    this.seedingPromise = (async () => {
+      for (const plan of DEFAULT_PLANS) {
+        // 1. Insert plan
+        await this.db.runAsync(
+          `INSERT OR IGNORE INTO reading_plans (id, title, description, total_days) VALUES (?, ?, ?, ?);`,
+          plan.id,
+          plan.title,
+          plan.description,
+          plan.totalDays
+        );
 
-      if (!existing || existing.count === 0) {
-        await this.db.withTransactionAsync(async () => {
-          for (const r of plan.readings) {
-            await this.db.runAsync(
-              `INSERT INTO reading_progress (plan_id, day_number, passage_reference, is_completed)
-               VALUES (?, ?, ?, 0);`,
-              plan.id,
-              r.day,
-              r.passage
-            );
-          }
-        });
+        // Check if days already exist
+        const existing = await this.db.getFirstAsync<{ count: number }>(
+          `SELECT COUNT(*) as count FROM reading_progress WHERE plan_id = ?;`,
+          plan.id
+        );
+
+        if (!existing || existing.count === 0) {
+          await this.db.withTransactionAsync(async () => {
+            for (const r of plan.readings) {
+              await this.db.runAsync(
+                `INSERT INTO reading_progress (plan_id, day_number, passage_reference, is_completed)
+                 VALUES (?, ?, ?, 0);`,
+                plan.id,
+                r.day,
+                r.passage
+              );
+            }
+          });
+        }
       }
-    }
+      this.seeded = true;
+    })().finally(() => {
+      this.seedingPromise = null;
+    });
+
+    return this.seedingPromise;
   }
 
   async getPlans(): Promise<DbReadingPlan[]> {
@@ -96,6 +136,15 @@ export class ReadingPlanRepository implements IReadingPlanRepository {
     );
   }
 
+  async getAllProgress(): Promise<DbReadingDay[]> {
+    await this.ensurePlansSeeded();
+    return this.db.getAllAsync<DbReadingDay>(
+      `SELECT id, plan_id, day_number, passage_reference, completed_at, is_completed 
+       FROM reading_progress 
+       ORDER BY plan_id ASC, day_number ASC;`
+    );
+  }
+
   async getPlanProgress(planId: string): Promise<PlanProgressSummary> {
     await this.ensurePlansSeeded();
     const plan = await this.db.getFirstAsync<DbReadingPlan>(
@@ -112,7 +161,7 @@ export class ReadingPlanRepository implements IReadingPlanRepository {
     const completedDays = completedRow?.count ?? 0;
     const percent = Math.round((completedDays / totalDays) * 100);
 
-    // Calculate streak from completed days
+    // Calculate consecutive streak from completed days
     const completedDaysList = await this.db.getAllAsync<{ day_number: number; completed_at: string }>(
       `SELECT day_number, completed_at FROM reading_progress 
        WHERE plan_id = ? AND is_completed = 1 
@@ -120,10 +169,7 @@ export class ReadingPlanRepository implements IReadingPlanRepository {
       planId
     );
 
-    let streak = 0;
-    if (completedDaysList.length > 0) {
-      streak = completedDaysList.length;
-    }
+    const streak = calculateConsecutiveStreak(completedDaysList.map((d) => d.day_number));
 
     return {
       planId,
@@ -135,6 +181,7 @@ export class ReadingPlanRepository implements IReadingPlanRepository {
   }
 
   async toggleDayCompleted(planId: string, dayNumber: number): Promise<boolean> {
+    await this.ensurePlansSeeded();
     const row = await this.db.getFirstAsync<{ is_completed: number }>(
       `SELECT is_completed FROM reading_progress WHERE plan_id = ? AND day_number = ?;`,
       planId,
@@ -155,6 +202,25 @@ export class ReadingPlanRepository implements IReadingPlanRepository {
     );
 
     return nextState === 1;
+  }
+
+  async applyCloudProgress(
+    planId: string,
+    dayNumber: number,
+    isCompleted: boolean,
+    updatedAt?: string
+  ): Promise<void> {
+    await this.ensurePlansSeeded();
+    const completedAt = isCompleted ? (updatedAt ?? new Date().toISOString()) : null;
+    await this.db.runAsync(
+      `UPDATE reading_progress
+       SET is_completed = ?, completed_at = ?
+       WHERE plan_id = ? AND day_number = ?;`,
+      isCompleted ? 1 : 0,
+      completedAt,
+      planId,
+      dayNumber
+    );
   }
 
   async createCustomPlan(plan: CreateCustomPlanInput): Promise<void> {
@@ -181,4 +247,3 @@ export class ReadingPlanRepository implements IReadingPlanRepository {
     });
   }
 }
-

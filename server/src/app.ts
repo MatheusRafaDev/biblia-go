@@ -21,13 +21,17 @@ export interface AppOptions {
   enableRateLimit?: boolean;
   rateLimitOptions?: RateLimitOptions;
   logger?: boolean;
+  trustProxy?: boolean;
+  corsOrigins?: string[];
 }
 
 export function buildApp(options: AppOptions = {}): FastifyInstance {
   const isTest = env.NODE_ENV === 'test';
+  const allowedOrigins = new Set(options.corsOrigins ?? env.CORS_ORIGINS);
 
   const app = Fastify({
     logger: options.logger ?? (isTest ? false : true),
+    trustProxy: options.trustProxy ?? env.TRUST_PROXY,
   });
 
   // 1. Audit logger & Request ID tracking
@@ -38,22 +42,42 @@ export function buildApp(options: AppOptions = {}): FastifyInstance {
     enableHsts: env.NODE_ENV === 'production',
   });
 
-  // 3. CORS
+  // 3. CORS with explicit allowlist (no wildcard reflection with credentials)
   app.register(cors, {
-    origin: true,
+    origin: (origin, callback) => {
+      // Allow requests without Origin header (native mobile apps, server-to-server, tests)
+      if (!origin) {
+        callback(null, true);
+        return;
+      }
+      if (allowedOrigins.has(origin)) {
+        callback(null, true);
+        return;
+      }
+      callback(null, false);
+    },
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization', 'X-Request-Id'],
     exposedHeaders: ['X-Request-Id', 'X-RateLimit-Limit', 'X-RateLimit-Remaining', 'X-RateLimit-Reset'],
   });
 
-  // 4. Rate Limiting
+  // 4. Rate Limiting (with stricter per-route limits for authentication endpoints)
   const shouldEnableRateLimit = options.enableRateLimit ?? true;
   if (shouldEnableRateLimit) {
+    const defaultRouteLimits = isTest
+      ? options.rateLimitOptions?.routeLimits
+      : {
+          '/api/auth/login': { maxRequests: 10, windowMs: 60_000 },
+          '/api/auth/register': { maxRequests: 10, windowMs: 60_000 },
+          ...(options.rateLimitOptions?.routeLimits ?? {}),
+        };
+
     app.register(rateLimitPlugin, {
       maxRequests: isTest ? 1000 : (options.rateLimitOptions?.maxRequests ?? 100),
       windowMs: options.rateLimitOptions?.windowMs ?? 60_000,
       whitelist: options.rateLimitOptions?.whitelist ?? ['/api/health', '/health'],
+      routeLimits: defaultRouteLimits,
     });
   }
 
@@ -67,7 +91,7 @@ export function buildApp(options: AppOptions = {}): FastifyInstance {
     try {
       await request.jwtVerify();
     } catch {
-      reply.status(401).send({ error: 'Token de autenticação inválido ou expirado' });
+      return reply.status(401).send({ error: 'Token de autenticação inválido ou expirado' });
     }
   });
 

@@ -347,6 +347,41 @@ export const migrations: Migration[] = [
       }
     },
   },
+  {
+    version: 4,
+    name: 'sync_tombstones_and_offline_queue',
+    up: async (db: ISqliteDb) => {
+      try {
+        await db.execAsync(`ALTER TABLE favorites ADD COLUMN updated_at TEXT;`);
+      } catch {
+        // Column may already exist on freshly created or previously migrated databases
+      }
+
+      await db.execAsync(`
+        UPDATE favorites
+        SET updated_at = COALESCE(created_at, datetime('now'))
+        WHERE updated_at IS NULL;
+
+        CREATE TABLE IF NOT EXISTS sync_deleted_favorites (
+          translation_id TEXT NOT NULL,
+          book_id INTEGER NOT NULL,
+          chapter INTEGER NOT NULL,
+          verse INTEGER NOT NULL,
+          deleted_at TEXT NOT NULL,
+          PRIMARY KEY (translation_id, book_id, chapter, verse)
+        );
+
+        CREATE TABLE IF NOT EXISTS offline_queue (
+          id TEXT PRIMARY KEY,
+          type TEXT NOT NULL,
+          payload TEXT NOT NULL,
+          enqueued_at INTEGER NOT NULL,
+          retry_count INTEGER NOT NULL DEFAULT 0,
+          max_retries INTEGER NOT NULL DEFAULT 3
+        );
+      `);
+    },
+  },
 ];
 
 export async function runMigrations(db: ISqliteDb): Promise<void> {

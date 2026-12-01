@@ -1,4 +1,5 @@
 import React, { useEffect } from 'react';
+import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import {
@@ -16,6 +17,7 @@ import { useAppTheme } from '@/src/shared/hooks/useTheme';
 import { LoadingState, ErrorState } from '@/src/shared/components/FeedbackStates';
 import { ErrorBoundary } from '@/src/shared/components/ErrorBoundary';
 import { BibleSyncService } from '@/src/features/reader/services/bibleSyncService';
+import { useAuthStore } from '@/src/shared/stores/useAuthStore';
 
 // Prevent splash screen from auto-hiding
 SplashScreen.preventAutoHideAsync();
@@ -31,11 +33,16 @@ const queryClient = new QueryClient({
 
 function AppContent() {
   const theme = useAppTheme();
-  const { isReady, error, bibleRepository, retry } = useDatabase();
+  const { isReady, isMemoryFallback, error, bibleRepository, retry } = useDatabase();
+  const hydrateAuth = useAuthStore((s) => s.hydrateAuth);
+
+  useEffect(() => {
+    void hydrateAuth();
+  }, [hydrateAuth]);
 
   useEffect(() => {
     if (isReady && bibleRepository) {
-      // Ensure initial offline starter content is seeded
+      // Ensure initial offline starter content is seeded (without marking full translation downloaded)
       const syncService = new BibleSyncService(bibleRepository);
       syncService.ensureStarterContent('ACF11').catch(() => {
         // Ignored; reader handles offline graceful fallback
@@ -66,6 +73,21 @@ function AppContent() {
   return (
     <>
       <StatusBar style={theme.isDark ? 'light' : 'dark'} />
+      {isMemoryFallback && (
+        <View style={styles.memoryWarningBanner} accessibilityRole="alert">
+          <Text style={styles.memoryWarningText}>
+            Aviso: armazenamento local em modo temporário (memória). Seus dados não serão salvos ao fechar o app.
+          </Text>
+          <TouchableOpacity
+            onPress={retry}
+            style={styles.memoryRetryBtn}
+            accessibilityRole="button"
+            accessibilityLabel="Tentar abrir banco persistente novamente"
+          >
+            <Text style={styles.memoryRetryText}>Tentar novamente</Text>
+          </TouchableOpacity>
+        </View>
+      )}
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="+not-found" options={{ title: 'Oops!' }} />
@@ -73,6 +95,35 @@ function AppContent() {
     </>
   );
 }
+
+const styles = StyleSheet.create({
+  memoryWarningBanner: {
+    backgroundColor: '#991B1B',
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  memoryWarningText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    flex: 1,
+    fontFamily: 'Nunito_600SemiBold',
+  },
+  memoryRetryBtn: {
+    backgroundColor: '#FFFFFF',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 6,
+  },
+  memoryRetryText: {
+    color: '#991B1B',
+    fontSize: 12,
+    fontFamily: 'Nunito_700Bold',
+  },
+});
 
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({

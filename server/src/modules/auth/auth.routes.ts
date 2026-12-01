@@ -39,12 +39,20 @@ export async function authRoutes(app: FastifyInstance) {
     const passwordHash = await bcrypt.hash(password, 10);
     const userId = crypto.randomUUID();
 
-    db.prepare('INSERT INTO users (id, name, email, password_hash) VALUES (?, ?, ?, ?)').run(
-      userId,
-      name,
-      email,
-      passwordHash
-    );
+    try {
+      db.prepare('INSERT INTO users (id, name, email, password_hash) VALUES (?, ?, ?, ?)').run(
+        userId,
+        name,
+        email,
+        passwordHash
+      );
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      if (message.includes('UNIQUE') || message.includes('SQLITE_CONSTRAINT')) {
+        return reply.status(409).send({ error: 'Email já cadastrado' });
+      }
+      throw err;
+    }
 
     const token = app.jwt.sign({ sub: userId, name, email }, { expiresIn: '7d' });
 

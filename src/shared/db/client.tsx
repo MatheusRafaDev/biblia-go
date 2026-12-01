@@ -8,6 +8,7 @@ import { ReadingPlanRepository, IReadingPlanRepository } from './repositories/re
 import { QuizRepository, IQuizRepository } from './repositories/quizRepository';
 import { SettingsRepository, ISettingsRepository } from './repositories/settingsRepository';
 import { initReaderStorePersistence } from '../stores/useReaderStore';
+import { offlineQueue, SqliteOfflineQueueStorage } from '../api/offlineQueue';
 
 interface DatabaseContextValue {
   db: ISqliteDb | null;
@@ -17,6 +18,7 @@ interface DatabaseContextValue {
   quizRepository: IQuizRepository | null;
   settingsRepository: ISettingsRepository | null;
   isReady: boolean;
+  isMemoryFallback: boolean;
   error: Error | null;
   retry: () => void;
 }
@@ -29,6 +31,7 @@ const DatabaseContext = createContext<DatabaseContextValue>({
   quizRepository: null,
   settingsRepository: null,
   isReady: false,
+  isMemoryFallback: false,
   error: null,
   retry: () => {},
 });
@@ -43,12 +46,14 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
   const [quizRepository, setQuizRepository] = useState<IQuizRepository | null>(null);
   const [settingsRepository, setSettingsRepository] = useState<ISettingsRepository | null>(null);
   const [isReady, setIsReady] = useState(false);
+  const [isMemoryFallback, setIsMemoryFallback] = useState(false);
   const [error, setError] = useState<Error | null>(null);
   const [retryTrigger, setRetryTrigger] = useState(0);
 
   const retry = useCallback(() => {
     setError(null);
     setIsReady(false);
+    setIsMemoryFallback(false);
     setRetryTrigger((prev) => prev + 1);
   }, []);
 
@@ -59,11 +64,13 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
     async function init() {
       try {
         let sqliteDb: ISqliteDb;
+        let usedMemoryFallback = false;
         try {
           sqliteDb = await SQLite.openDatabaseAsync(DB_NAME);
         } catch (openErr) {
           console.warn('[DatabaseProvider] Persistent SQLite open failed, falling back to in-memory:', openErr);
           sqliteDb = await SQLite.openDatabaseAsync(':memory:');
+          usedMemoryFallback = true;
         }
 
         await runMigrations(sqliteDb);
@@ -77,12 +84,16 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
           await pRepo.ensurePlansSeeded();
           cleanupPersistence = await initReaderStorePersistence(sRepo);
 
+          offlineQueue.attachStorage(new SqliteOfflineQueueStorage(sqliteDb));
+          await offlineQueue.hydrate();
+
           setDb(sqliteDb);
           setBibleRepository(bRepo);
           setFavoritesRepository(fRepo);
           setReadingPlanRepository(pRepo);
           setQuizRepository(qRepo);
           setSettingsRepository(sRepo);
+          setIsMemoryFallback(usedMemoryFallback);
           setIsReady(true);
         }
       } catch (err) {
@@ -111,6 +122,7 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
         quizRepository,
         settingsRepository,
         isReady,
+        isMemoryFallback,
         error,
         retry,
       }}

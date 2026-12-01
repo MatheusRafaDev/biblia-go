@@ -1,16 +1,20 @@
 import { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
 import { z } from 'zod';
 import { getDatabase } from '../../db/client.js';
+import { matchSemanticThemes, SemanticThemeRow } from '../../utils/biblicalMatcher.js';
 
 const chatRequestSchema = z.object({
   question: z.string().trim().min(2, 'Pergunta muito curta').max(500, 'Pergunta muito longa'),
   contextPassage: z.string().trim().max(1000).optional(),
 });
 
+const AVAILABLE_THEMES_HINT =
+  'ansiedade, paz, esperança, fé, perdão, amor, provisão, propósito, sabedoria, gratidão ou consolo';
+
 export async function aiRoutes(app: FastifyInstance) {
   const db = getDatabase();
 
-  // POST /api/ai/chat (RAG Biblical Assistant)
+  // POST /api/ai/chat (Thematic Biblical Lookup)
   app.post('/chat', async (request: FastifyRequest, reply: FastifyReply) => {
     const parsed = chatRequestSchema.safeParse(request.body);
     if (!parsed.success) {
@@ -21,67 +25,51 @@ export async function aiRoutes(app: FastifyInstance) {
     }
 
     const { question, contextPassage } = parsed.data;
-
-    interface ThemeRow {
-      id: string;
-      theme: string;
-      keywords: string;
-      book_id: number;
-      book_name: string;
-      chapter: number;
-      verse: number;
-      text: string;
-    }
-
     const allThemes = db
       .prepare('SELECT id, theme, keywords, book_id, book_name, chapter, verse, text FROM semantic_themes')
-      .all() as unknown as ThemeRow[];
+      .all() as unknown as SemanticThemeRow[];
 
-    // Normalize query
-    const normalizedQuery = `${question} ${contextPassage || ''}`
-      .toLowerCase()
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '');
+    const combinedQuery = contextPassage ? `${question} ${contextPassage}` : question;
+    const matches = matchSemanticThemes(combinedQuery, allThemes, 0.5);
 
-    const queryWords = normalizedQuery
-      .split(/\s+/)
-      .map((w) => w.trim())
-      .filter((w) => w.length > 2);
+    if (matches.length === 0) {
+      return reply.send({
+        answer:
+          `Não encontrei passagens diretamente relacionadas a "${question}" na base temática atual. ` +
+          `Este assistente realiza busca por temas bíblicos curados (${AVAILABLE_THEMES_HINT}). ` +
+          `Tente reformular sua dúvida com um desses temas ou use a aba de busca textual para pesquisar palavras específicas nas Escrituras.`,
+        citations: [],
+        confidence: 0,
+      });
+    }
 
-    // Match question keywords against knowledge base
-    const matches = allThemes.filter((t) => {
-      const tokens = `${t.theme} ${t.keywords} ${t.text}`
-        .toLowerCase()
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '');
-      return queryWords.some((qWord) => tokens.includes(qWord));
-    });
+    const topMatches = matches.slice(0, 2);
+    const primary = topMatches[0];
+    const themeLabels = Array.from(new Set(topMatches.map((m) => m.row.theme))).join(', ');
 
-    const isDirectMatch = matches.length > 0;
-    const relevantVerses = isDirectMatch ? matches.slice(0, 2) : allThemes.slice(0, 1);
-    const primaryVerse = relevantVerses[0];
+    const secondaryClause =
+      topMatches.length > 1
+        ? ` Veja também ${topMatches[1].row.book_name} ${topMatches[1].row.chapter}:${topMatches[1].row.verse}: "${topMatches[1].row.text}".`
+        : '';
 
-    const answer = isDirectMatch
-      ? `À luz das Escrituras Sagradas, a resposta para sua dúvida encontra fundamento em ${primaryVerse.book_name} ${primaryVerse.chapter}:${primaryVerse.verse}. ` +
-        `O texto bíblico declara: "${primaryVerse.text}". ` +
-        `Este princípio nos ensina sobre a providência, fidelidade e o amor soberano de Deus diante dos desafios da vida cristã. ` +
-        `Lembre-se de meditar continuamente nessa promessa em oração.`
-      : `Embora sua consulta abranja um tema amplo, as Escrituras nos orientam a manter os olhos firmes nas promessas divinas. ` +
-        `Em ${primaryVerse.book_name} ${primaryVerse.chapter}:${primaryVerse.verse}, a Palavra nos instrui: "${primaryVerse.text}". ` +
-        `Busque a orientação do Senhor em oração e continue examinando os textos bíblicos.`;
+    const answer =
+      `Encontrei passagens relacionadas ao tema "${themeLabels}" para sua consulta ("${question}"). ` +
+      `Em ${primary.row.book_name} ${primary.row.chapter}:${primary.row.verse}, lemos: "${primary.row.text}".` +
+      `${secondaryClause} ` +
+      `Toque em qualquer citação abaixo para ler o capítulo no seu contexto completo.`;
 
-    const citations = relevantVerses.map((v) => ({
-      bookId: v.book_id,
-      bookName: v.book_name,
-      chapter: v.chapter,
-      verse: v.verse,
-      text: v.text,
+    const citations = topMatches.map((m) => ({
+      bookId: m.row.book_id,
+      bookName: m.row.book_name,
+      chapter: m.row.chapter,
+      verse: m.row.verse,
+      text: m.row.text,
     }));
 
     return reply.send({
       answer,
       citations,
-      confidence: isDirectMatch ? 0.95 : 0.72,
+      confidence: primary.score,
     });
   });
 }

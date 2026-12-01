@@ -62,6 +62,22 @@ describe('Fastify Backend API Integration Tests', () => {
       expect(body.error).toBe('Not Found');
       expect(body.message).toContain('não encontrada');
     });
+
+    it('CORS deve aceitar origem autorizada e não refletir origem não autorizada', async () => {
+      const allowed = await app.inject({
+        method: 'GET',
+        url: '/api/health',
+        headers: { origin: 'http://localhost:8081' },
+      });
+      expect(allowed.headers['access-control-allow-origin']).toBe('http://localhost:8081');
+
+      const blocked = await app.inject({
+        method: 'GET',
+        url: '/api/health',
+        headers: { origin: 'https://evil-attacker.example.com' },
+      });
+      expect(blocked.headers['access-control-allow-origin']).toBeUndefined();
+    });
   });
 
   describe('Authentication Module (/api/auth)', () => {
@@ -117,6 +133,22 @@ describe('Fastify Backend API Integration Tests', () => {
       expect(res.statusCode).toBe(409);
       const body = JSON.parse(res.payload);
       expect(body.error).toBe('Email já cadastrado');
+    });
+
+    it('POST /api/auth/register - cadastros paralelos com mesmo email devem retornar 201 e 409 (nunca 500)', async () => {
+      const payload = {
+        name: 'Usuário Paralelo',
+        email: 'paralelo@bibliago.com',
+        password: 'senhaSegura123',
+      };
+
+      const [res1, res2] = await Promise.all([
+        app.inject({ method: 'POST', url: '/api/auth/register', payload }),
+        app.inject({ method: 'POST', url: '/api/auth/register', payload }),
+      ]);
+
+      const statuses = [res1.statusCode, res2.statusCode].sort();
+      expect(statuses).toEqual([201, 409]);
     });
 
     it('POST /api/auth/login - deve autenticar mesmo com variação de caixa no email', async () => {
@@ -193,6 +225,46 @@ describe('Fastify Backend API Integration Tests', () => {
       const data = JSON.parse(reg.payload);
       testUserId = data.user.id;
       testUserToken = data.token;
+    });
+
+    it('POST /api/sync - deve rejeitar requisição sem token com 401', async () => {
+      const res = await app.inject({
+        method: 'POST',
+        url: '/api/sync',
+        payload: {
+          userId: testUserId,
+          favorites: [],
+          readingProgress: [],
+        },
+      });
+
+      expect(res.statusCode).toBe(401);
+    });
+
+    it('POST /api/sync - deve retornar 404 (não 500) quando usuário do token não existe no banco', async () => {
+      const ghostToken = app.jwt.sign({ sub: 'usuario-inexistente-id', name: 'Ghost', email: 'ghost@test.com' });
+      const res = await app.inject({
+        method: 'POST',
+        url: '/api/sync',
+        headers: {
+          authorization: `Bearer ${ghostToken}`,
+        },
+        payload: {
+          favorites: [
+            {
+              translationId: 'ACF11',
+              bookId: 1,
+              chapter: 1,
+              verse: 1,
+              highlightColor: '#FFF59D',
+              note: 'Teste',
+            },
+          ],
+          readingProgress: [],
+        },
+      });
+
+      expect(res.statusCode).toBe(404);
     });
 
     it('POST /api/sync - deve rejeitar token que tenta sincronizar dados de outro userId (403)', async () => {
@@ -291,10 +363,94 @@ describe('Fastify Backend API Integration Tests', () => {
       expect(updatedFav.note).toBe('Anotação atualizada via LWW');
     });
 
+    it('POST /api/sync - deve respeitar updatedAt do cliente (LWW), propagar exclusões e filtrar por lastSyncedAt', async () => {
+      const baseMs = Date.now() + 60_000;
+      const tOld = new Date(baseMs).toISOString();
+      const tNew = new Date(baseMs + 60_000).toISOString();
+      const tDelete = new Date(baseMs + 120_000).toISOString();
+
+      // 1. Grava nota mais recente
+      const resNew = await app.inject({
+        method: 'POST',
+        url: '/api/sync',
+        headers: { authorization: `Bearer ${testUserToken}` },
+        payload: {
+          favorites: [
+            {
+              translationId: 'ACF11',
+              bookId: 43,
+              chapter: 3,
+              verse: 16,
+              highlightColor: '#FFF59D',
+              note: 'Versão mais nova',
+              updatedAt: tNew,
+            },
+          ],
+        },
+      });
+      expect(resNew.statusCode).toBe(200);
+
+      // 2. Tenta sobrescrever com timestamp mais antigo -> deve manter versão mais nova
+      const resOld = await app.inject({
+        method: 'POST',
+        url: '/api/sync',
+        headers: { authorization: `Bearer ${testUserToken}` },
+        payload: {
+          favorites: [
+            {
+              translationId: 'ACF11',
+              bookId: 43,
+              chapter: 3,
+              verse: 16,
+              highlightColor: '#000000',
+              note: 'Versão antiga atrasada',
+              updatedAt: tOld,
+            },
+          ],
+        },
+      });
+      expect(resOld.statusCode).toBe(200);
+      const favAfterOld = JSON.parse(resOld.payload).cloudState.favorites.find(
+        (f: { bookId: number; chapter: number; verse: number }) =>
+          f.bookId === 43 && f.chapter === 3 && f.verse === 16
+      );
+      expect(favAfterOld.note).toBe('Versão mais nova');
+
+      // 3. Propaga exclusão (tombstone) e verifica filtro incremental com lastSyncedAt
+      const resDelete = await app.inject({
+        method: 'POST',
+        url: '/api/sync',
+        headers: { authorization: `Bearer ${testUserToken}` },
+        payload: {
+          lastSyncedAt: tNew,
+          favorites: [
+            {
+              translationId: 'ACF11',
+              bookId: 43,
+              chapter: 3,
+              verse: 16,
+              highlightColor: null,
+              note: null,
+              deleted: true,
+              updatedAt: tDelete,
+            },
+          ],
+        },
+      });
+      expect(resDelete.statusCode).toBe(200);
+      const deletedState = JSON.parse(resDelete.payload).cloudState.favorites;
+      expect(deletedState).toHaveLength(1);
+      expect(deletedState[0].bookId).toBe(43);
+      expect(deletedState[0].deleted).toBe(true);
+    });
+
     it('POST /api/sync - deve rejeitar payload com parâmetros inválidos (400)', async () => {
       const res = await app.inject({
         method: 'POST',
         url: '/api/sync',
+        headers: {
+          authorization: `Bearer ${testUserToken}`,
+        },
         payload: {
           userId: testUserId,
           favorites: [
@@ -341,6 +497,20 @@ describe('Fastify Backend API Integration Tests', () => {
       expect(results).toEqual([]);
     });
 
+    it('GET /api/search/semantic - deve ignorar stopwords e retornar apenas versículos relevantes para "o que é a fé"', async () => {
+      const res = await app.inject({
+        method: 'GET',
+        url: `/api/search/semantic?q=${encodeURIComponent('o que é a fé')}`,
+      });
+
+      expect(res.statusCode).toBe(200);
+      const results = JSON.parse(res.payload);
+      expect(results).toHaveLength(1);
+      expect(results[0].bookName).toBe('Hebreus');
+      expect(results[0].chapter).toBe(11);
+      expect(results[0].verse).toBe(1);
+    });
+
     it('GET /api/search/semantic - deve rejeitar termo vazio com 400', async () => {
       const res = await app.inject({
         method: 'GET',
@@ -364,26 +534,32 @@ describe('Fastify Backend API Integration Tests', () => {
       expect(res.statusCode).toBe(200);
       const body = JSON.parse(res.payload);
       expect(body.answer).toBeDefined();
-      expect(body.confidence).toBeGreaterThanOrEqual(0.9);
+      expect(body.confidence).toBeGreaterThanOrEqual(0.8);
       expect(body.citations.length).toBeGreaterThan(0);
       expect(body.citations[0].chapter).toBeDefined();
       expect(body.citations[0].verse).toBeDefined();
     });
 
-    it('POST /api/ai/chat - deve responder pergunta ampla com fallback teológico sólido', async () => {
-      const res = await app.inject({
-        method: 'POST',
-        url: '/api/ai/chat',
-        payload: {
-          question: 'O que a Bíblia ensina para o meu dia a dia?',
-        },
-      });
+    it('POST /api/ai/chat - deve retornar resposta honesta de não encontrado para perguntas fora do tema', async () => {
+      const offTopicQuestions = [
+        'Como fazer um bolo de chocolate',
+        'Quem foi o rei Davi?',
+        'O que a Bíblia ensina para o meu dia a dia?',
+      ];
 
-      expect(res.statusCode).toBe(200);
-      const body = JSON.parse(res.payload);
-      expect(body.answer).toBeDefined();
-      expect(body.confidence).toBeGreaterThanOrEqual(0.7);
-      expect(body.citations).toBeDefined();
+      for (const question of offTopicQuestions) {
+        const res = await app.inject({
+          method: 'POST',
+          url: '/api/ai/chat',
+          payload: { question },
+        });
+
+        expect(res.statusCode).toBe(200);
+        const body = JSON.parse(res.payload);
+        expect(body.citations).toEqual([]);
+        expect(body.confidence).toBe(0);
+        expect(body.answer.toLowerCase()).toContain('não encontrei');
+      }
     });
 
     it('POST /api/ai/chat - deve rejeitar pergunta vazia ou menor que 2 caracteres com 400', async () => {

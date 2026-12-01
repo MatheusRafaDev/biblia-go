@@ -1,5 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useReadingPlanRepository } from '@/src/shared/db/client';
+import { useAuthStore } from '@/src/shared/stores/useAuthStore';
+import { offlineQueue } from '@/src/shared/api/offlineQueue';
 import type { CreateCustomPlanInput } from '@/src/shared/db/repositories/readingPlanRepository';
 
 export function useReadingPlans() {
@@ -32,7 +34,20 @@ export function useToggleDayCompleted(planId: string) {
 
   return useMutation({
     mutationFn: async (dayNumber: number) => {
-      return repo.toggleDayCompleted(planId, dayNumber);
+      const isCompleted = await repo.toggleDayCompleted(planId, dayNumber);
+      if (useAuthStore.getState().isAuthenticated) {
+        offlineQueue.enqueue('SYNC_PUSH', {
+          readingProgress: [
+            {
+              planId,
+              dayNumber,
+              isCompleted,
+              updatedAt: new Date().toISOString(),
+            },
+          ],
+        });
+      }
+      return isCompleted;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['plan-day-readings', planId] });

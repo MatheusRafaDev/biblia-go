@@ -43,4 +43,25 @@ describe('rateLimitPlugin', () => {
     expect(res2.statusCode).toBe(200);
     expect(res3.statusCode).toBe(200);
   });
+
+  it('enforces stricter per-route limits for sensitive endpoints like /api/auth/login', async () => {
+    const app = Fastify();
+    await app.register(rateLimitPlugin, {
+      maxRequests: 100,
+      windowMs: 60_000,
+      routeLimits: {
+        '/api/auth/login': { maxRequests: 2, windowMs: 60_000 },
+      },
+    });
+
+    app.post('/api/auth/login', async () => ({ ok: true }));
+    app.get('/api/other', async () => ({ ok: true }));
+
+    expect((await app.inject({ method: 'POST', url: '/api/auth/login' })).statusCode).toBe(200);
+    expect((await app.inject({ method: 'POST', url: '/api/auth/login' })).statusCode).toBe(200);
+    expect((await app.inject({ method: 'POST', url: '/api/auth/login' })).statusCode).toBe(429);
+
+    // Global bucket for other endpoints remains unaffected
+    expect((await app.inject({ method: 'GET', url: '/api/other' })).statusCode).toBe(200);
+  });
 });

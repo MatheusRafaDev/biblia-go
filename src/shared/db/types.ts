@@ -41,6 +41,15 @@ export interface DbFavorite {
   highlight_color: string | null;
   note: string | null;
   created_at: string;
+  updated_at?: string | null;
+}
+
+export interface DbDeletedFavorite {
+  translation_id: string;
+  book_id: number;
+  chapter: number;
+  verse: number;
+  deleted_at: string;
 }
 
 export interface SearchVerseResult {

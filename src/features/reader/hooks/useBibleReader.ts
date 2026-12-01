@@ -1,6 +1,8 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useBibleRepository, useFavoritesRepository } from '@/src/shared/db/client';
 import { useReaderStore } from '@/src/shared/stores/useReaderStore';
+import { useAuthStore } from '@/src/shared/stores/useAuthStore';
+import { offlineQueue } from '@/src/shared/api/offlineQueue';
 import { BOOKS_BY_ID } from '@/src/shared/constants/books';
 import { BibleSyncService, SyncProgress } from '../services/bibleSyncService';
 import { useState } from 'react';
@@ -51,7 +53,25 @@ export function useToggleFavorite() {
 
   return useMutation({
     mutationFn: async ({ verse, color }: { verse: number; color?: string }) => {
-      return favRepo.toggleFavorite(currentTranslation, currentBookId, currentChapter, verse, color);
+      const added = await favRepo.toggleFavorite(
+        currentTranslation,
+        currentBookId,
+        currentChapter,
+        verse,
+        color
+      );
+      if (useAuthStore.getState().isAuthenticated) {
+        offlineQueue.enqueue('FAVORITE_SYNC', {
+          translationId: currentTranslation,
+          bookId: currentBookId,
+          chapter: currentChapter,
+          verse,
+          highlightColor: added ? (color ?? '#FFF59D') : null,
+          deleted: !added,
+          updatedAt: new Date().toISOString(),
+        });
+      }
+      return added;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({
@@ -91,7 +111,17 @@ export function useUpdateFavoriteNote() {
       verse: number;
       note: string;
     }) => {
-      return favRepo.updateFavoriteNote(currentTranslation, bookId, chapter, verse, note);
+      await favRepo.updateFavoriteNote(currentTranslation, bookId, chapter, verse, note);
+      if (useAuthStore.getState().isAuthenticated) {
+        offlineQueue.enqueue('NOTE_SYNC', {
+          translationId: currentTranslation,
+          bookId,
+          chapter,
+          verse,
+          note,
+          updatedAt: new Date().toISOString(),
+        });
+      }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['all-favorites'] });

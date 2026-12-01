@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { OfflineRequestQueue } from '../../src/shared/api/offlineQueue';
+import { OfflineRequestQueue, SqliteOfflineQueueStorage } from '../../src/shared/api/offlineQueue';
+import { MockSqliteDb } from '../helpers/mockSqliteDb';
 
 describe('OfflineRequestQueue', () => {
   let queue: OfflineRequestQueue;
@@ -59,5 +60,32 @@ describe('OfflineRequestQueue', () => {
 
     queue.clear();
     expect(queue.length).toBe(0);
+  });
+
+  it('persists queued items in SQLite storage and hydrates them across restarts', async () => {
+    const db = new MockSqliteDb();
+    const storage = new SqliteOfflineQueueStorage(db);
+
+    const queueA = new OfflineRequestQueue();
+    queueA.attachStorage(storage);
+    queueA.enqueue('FAVORITE_SYNC', { bookId: 19, chapter: 23, verse: 1 });
+    queueA.enqueue('NOTE_SYNC', { bookId: 43, chapter: 3, verse: 16, note: 'Graça' });
+    await queueA.flushPersistence();
+
+    // Simulate app restart with a fresh queue instance
+    const queueB = new OfflineRequestQueue();
+    queueB.attachStorage(storage);
+    await queueB.hydrate();
+
+    expect(queueB.length).toBe(2);
+    expect(queueB.getQueue()[0].type).toBe('FAVORITE_SYNC');
+    expect(queueB.getQueue()[1].type).toBe('NOTE_SYNC');
+
+    await queueB.drain(async () => true);
+
+    const queueC = new OfflineRequestQueue();
+    queueC.attachStorage(storage);
+    await queueC.hydrate();
+    expect(queueC.length).toBe(0);
   });
 });

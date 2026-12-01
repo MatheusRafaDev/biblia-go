@@ -28,27 +28,55 @@ export const SemanticSearchResultSchema = z.object({
 
 export type SemanticSearchResult = z.infer<typeof SemanticSearchResultSchema>;
 
+export const SyncFavoriteSchema = z.object({
+  translationId: z.string(),
+  bookId: z.number(),
+  chapter: z.number(),
+  verse: z.number(),
+  highlightColor: z.string().nullable(),
+  note: z.string().nullable(),
+  deleted: z.boolean().optional(),
+  updatedAt: z.string().optional(),
+});
+
+export const SyncReadingProgressSchema = z.object({
+  planId: z.string(),
+  dayNumber: z.number(),
+  isCompleted: z.boolean(),
+  updatedAt: z.string().optional(),
+});
+
 export const SyncPayloadSchema = z.object({
-  userId: z.string(),
+  userId: z.string().optional(),
   lastSyncedAt: z.string().optional(),
-  favorites: z.array(
-    z.object({
-      translationId: z.string(),
-      bookId: z.number(),
-      chapter: z.number(),
-      verse: z.number(),
-      highlightColor: z.string().nullable(),
-      note: z.string().nullable(),
-    })
-  ),
-  readingProgress: z.array(
-    z.object({
-      planId: z.string(),
-      dayNumber: z.number(),
-      isCompleted: z.boolean(),
-    })
-  ),
+  favorites: z.array(SyncFavoriteSchema),
+  readingProgress: z.array(SyncReadingProgressSchema),
 });
 
 export type SyncPayload = z.infer<typeof SyncPayloadSchema>;
 
+export const SyncResponseSchema = z.object({
+  success: z.boolean(),
+  syncedAt: z.string(),
+  cloudState: z
+    .object({
+      favorites: z.array(SyncFavoriteSchema),
+      readingProgress: z.array(SyncReadingProgressSchema),
+    })
+    .optional(),
+});
+
+export type SyncResponse = z.infer<typeof SyncResponseSchema>;
+
+export const AuthUserSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  email: z.string(),
+});
+
+export const AuthResponseSchema = z.object({
+  user: AuthUserSchema,
+  token: z.string(),
+});
+
+export type AuthResponse = z.infer<typeof AuthResponseSchema>;

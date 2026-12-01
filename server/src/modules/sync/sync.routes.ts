@@ -3,6 +3,10 @@ import { z } from 'zod';
 import crypto from 'node:crypto';
 import { getDatabase } from '../../db/client.js';
 
+const isoDateString = z
+  .string()
+  .refine((val) => !Number.isNaN(Date.parse(val)), 'Data ISO inválida');
+
 const syncFavoriteItemSchema = z.object({
   translationId: z.string().min(1),
   bookId: z.number().int().positive(),
@@ -10,42 +14,38 @@ const syncFavoriteItemSchema = z.object({
   verse: z.number().int().positive(),
   highlightColor: z.string().nullable().optional(),
   note: z.string().nullable().optional(),
+  deleted: z.boolean().optional(),
+  updatedAt: isoDateString.optional(),
 });
 
 const syncProgressItemSchema = z.object({
   planId: z.string().min(1),
   dayNumber: z.number().int().positive(),
   isCompleted: z.boolean(),
+  updatedAt: isoDateString.optional(),
 });
 
 const syncPayloadSchema = z.object({
-  userId: z.string().min(1, 'userId é obrigatório'),
-  lastSyncedAt: z.string().optional(),
+  userId: z.string().min(1).optional(),
+  lastSyncedAt: isoDateString.optional(),
   favorites: z.array(syncFavoriteItemSchema).default([]),
   readingProgress: z.array(syncProgressItemSchema).default([]),
 });
 
+function toIsoTimestamp(value?: string): string {
+  if (!value) return new Date().toISOString();
+  const parsed = Date.parse(value);
+  return Number.isNaN(parsed) ? new Date().toISOString() : new Date(parsed).toISOString();
+}
+
 export async function syncRoutes(app: FastifyInstance) {
   const db = getDatabase();
 
-  // POST /api/sync
-  app.post('/', async (request: FastifyRequest, reply: FastifyReply) => {
-    // If Authorization header is provided, verify JWT and assert userId ownership
-    const authHeader = request.headers.authorization;
-    if (authHeader) {
-      try {
-        await request.jwtVerify();
-        const authUser = request.user as { sub: string };
-        const body = request.body as { userId?: string };
-        if (body && body.userId && authUser.sub !== body.userId) {
-          return reply.status(403).send({
-            error: 'Não autorizado',
-            message: 'O token de autenticação não corresponde ao userId da requisição.',
-          });
-        }
-      } catch {
-        return reply.status(401).send({ error: 'Token de autenticação inválido ou expirado' });
-      }
+  // POST /api/sync (requires valid JWT authentication)
+  app.post('/', { onRequest: [app.authenticate] }, async (request: FastifyRequest, reply: FastifyReply) => {
+    const authUser = request.user as { sub?: string } | undefined;
+    if (!authUser?.sub) {
+      return reply.status(401).send({ error: 'Token de autenticação inválido ou expirado' });
     }
 
     const parsed = syncPayloadSchema.safeParse(request.body);
@@ -56,23 +56,45 @@ export async function syncRoutes(app: FastifyInstance) {
       });
     }
 
-    const { userId, favorites, readingProgress } = parsed.data;
+    if (parsed.data.userId && parsed.data.userId !== authUser.sub) {
+      return reply.status(403).send({
+        error: 'Não autorizado',
+        message: 'O token de autenticação não corresponde ao userId da requisição.',
+      });
+    }
 
-    // Execute atomic transaction for bulk sync
+    const userId = authUser.sub;
+
+    // Verify user still exists in database before attempting foreign-key writes
+    const existingUser = db.prepare('SELECT id FROM users WHERE id = ?').get(userId);
+    if (!existingUser) {
+      return reply.status(404).send({
+        error: 'Usuário não encontrado',
+        message: 'A conta associada a este token não existe mais.',
+      });
+    }
+
+    const { lastSyncedAt, favorites, readingProgress } = parsed.data;
+    const syncTimestamp = new Date().toISOString();
+
+    // Execute atomic transaction for bulk sync using client-timestamp Last-Write-Wins
     db.exec('BEGIN TRANSACTION;');
     try {
-      // 1. Upsert incoming favorites into cloud database
+      // 1. Upsert incoming favorites (including tombstones for deletions)
       const upsertFavStmt = db.prepare(`
-        INSERT INTO user_favorites (id, user_id, translation_id, book_id, chapter, verse, highlight_color, note, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
+        INSERT INTO user_favorites (id, user_id, translation_id, book_id, chapter, verse, highlight_color, note, deleted, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(user_id, translation_id, book_id, chapter, verse) DO UPDATE SET
           highlight_color = excluded.highlight_color,
           note = excluded.note,
-          updated_at = datetime('now')
+          deleted = excluded.deleted,
+          updated_at = excluded.updated_at
+        WHERE excluded.updated_at >= user_favorites.updated_at
       `);
 
       for (const f of favorites) {
         const favId = crypto.randomUUID();
+        const itemUpdatedAt = toIsoTimestamp(f.updatedAt);
         upsertFavStmt.run(
           favId,
           userId,
@@ -81,34 +103,44 @@ export async function syncRoutes(app: FastifyInstance) {
           f.chapter,
           f.verse,
           f.highlightColor ?? null,
-          f.note ?? null
+          f.note ?? null,
+          f.deleted ? 1 : 0,
+          itemUpdatedAt
         );
       }
 
-      // 2. Upsert incoming reading progress into cloud database
+      // 2. Upsert incoming reading progress
       const upsertProgressStmt = db.prepare(`
         INSERT INTO user_reading_progress (id, user_id, plan_id, day_number, is_completed, updated_at)
-        VALUES (?, ?, ?, ?, ?, datetime('now'))
+        VALUES (?, ?, ?, ?, ?, ?)
         ON CONFLICT(user_id, plan_id, day_number) DO UPDATE SET
           is_completed = excluded.is_completed,
-          updated_at = datetime('now')
+          updated_at = excluded.updated_at
+        WHERE excluded.updated_at >= user_reading_progress.updated_at
       `);
 
       for (const p of readingProgress) {
         const progressId = crypto.randomUUID();
-        upsertProgressStmt.run(progressId, userId, p.planId, p.dayNumber, p.isCompleted ? 1 : 0);
+        const itemUpdatedAt = toIsoTimestamp(p.updatedAt);
+        upsertProgressStmt.run(progressId, userId, p.planId, p.dayNumber, p.isCompleted ? 1 : 0, itemUpdatedAt);
       }
 
       db.exec('COMMIT;');
     } catch (err) {
       db.exec('ROLLBACK;');
+      const message = err instanceof Error ? err.message : String(err);
+      if (message.includes('FOREIGN KEY')) {
+        return reply.status(404).send({
+          error: 'Usuário não encontrado',
+        });
+      }
       request.log.error(err, 'Erro durante transação de sincronização');
       return reply.status(500).send({
         error: 'Erro interno ao processar sincronização',
       });
     }
 
-    // 3. Query all cloud records for user to return consolidated state
+    // 3. Query consolidated cloud state (incremental when lastSyncedAt is provided)
     interface CloudFavRow {
       translation_id: string;
       book_id: number;
@@ -116,14 +148,25 @@ export async function syncRoutes(app: FastifyInstance) {
       verse: number;
       highlight_color: string | null;
       note: string | null;
+      deleted: number;
       updated_at: string;
     }
 
-    const cloudFavs = db
-      .prepare(
-        'SELECT translation_id, book_id, chapter, verse, highlight_color, note, updated_at FROM user_favorites WHERE user_id = ?'
-      )
-      .all(userId) as unknown as CloudFavRow[];
+    const normalizedSince = lastSyncedAt ? toIsoTimestamp(lastSyncedAt) : null;
+
+    const cloudFavs = (
+      normalizedSince
+        ? db
+            .prepare(
+              'SELECT translation_id, book_id, chapter, verse, highlight_color, note, deleted, updated_at FROM user_favorites WHERE user_id = ? AND updated_at > ?'
+            )
+            .all(userId, normalizedSince)
+        : db
+            .prepare(
+              'SELECT translation_id, book_id, chapter, verse, highlight_color, note, deleted, updated_at FROM user_favorites WHERE user_id = ?'
+            )
+            .all(userId)
+    ) as unknown as CloudFavRow[];
 
     interface CloudProgressRow {
       plan_id: string;
@@ -132,15 +175,23 @@ export async function syncRoutes(app: FastifyInstance) {
       updated_at: string;
     }
 
-    const cloudProgress = db
-      .prepare(
-        'SELECT plan_id, day_number, is_completed, updated_at FROM user_reading_progress WHERE user_id = ?'
-      )
-      .all(userId) as unknown as CloudProgressRow[];
+    const cloudProgress = (
+      normalizedSince
+        ? db
+            .prepare(
+              'SELECT plan_id, day_number, is_completed, updated_at FROM user_reading_progress WHERE user_id = ? AND updated_at > ?'
+            )
+            .all(userId, normalizedSince)
+        : db
+            .prepare(
+              'SELECT plan_id, day_number, is_completed, updated_at FROM user_reading_progress WHERE user_id = ?'
+            )
+            .all(userId)
+    ) as unknown as CloudProgressRow[];
 
     return reply.send({
       success: true,
-      syncedAt: new Date().toISOString(),
+      syncedAt: syncTimestamp,
       cloudState: {
         favorites: cloudFavs.map((f) => ({
           translationId: f.translation_id,
@@ -149,11 +200,14 @@ export async function syncRoutes(app: FastifyInstance) {
           verse: f.verse,
           highlightColor: f.highlight_color,
           note: f.note,
+          deleted: f.deleted === 1,
+          updatedAt: f.updated_at,
         })),
         readingProgress: cloudProgress.map((p) => ({
           planId: p.plan_id,
           dayNumber: p.day_number,
           isCompleted: p.is_completed === 1,
+          updatedAt: p.updated_at,
         })),
       },
     });

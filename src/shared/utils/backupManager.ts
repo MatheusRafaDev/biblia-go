@@ -56,6 +56,7 @@ export async function exportLocalUserData(db: ISqliteDb): Promise<UserBackupData
     highlight_color: string | null;
     note: string | null;
     created_at: string | null;
+    updated_at?: string | null;
   }>(
     'SELECT translation_id, book_id, chapter, verse, highlight_color, note, created_at FROM favorites ORDER BY id ASC;'
   );
@@ -91,6 +92,7 @@ export async function exportLocalUserData(db: ISqliteDb): Promise<UserBackupData
       color: f.highlight_color,
       note: f.note,
       created_at: f.created_at,
+      updated_at: f.updated_at ?? f.created_at,
     })),
     readingProgress: readingRows.map((r) => ({
       plan_id: r.plan_id,
@@ -125,16 +127,25 @@ export async function importLocalUserData(
   await db.withTransactionAsync(async () => {
     for (const fav of backup.favorites) {
       const activeColor = fav.highlight_color ?? fav.color ?? '#FFE699';
+      const createdAt = fav.created_at ?? new Date().toISOString();
+      const updatedAt = fav.updated_at ?? createdAt;
+
+      // Use ON CONFLICT DO UPDATE (instead of INSERT OR REPLACE) so existing row IDs are preserved
       await db.runAsync(
-        `INSERT OR REPLACE INTO favorites (translation_id, book_id, chapter, verse, highlight_color, note, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO favorites (translation_id, book_id, chapter, verse, highlight_color, note, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(translation_id, book_id, chapter, verse) DO UPDATE SET
+           highlight_color = excluded.highlight_color,
+           note = excluded.note,
+           updated_at = excluded.updated_at`,
         fav.translation_id,
         fav.book_id,
         fav.chapter,
         fav.verse,
         activeColor,
         fav.note ?? null,
-        fav.created_at ?? new Date().toISOString()
+        createdAt,
+        updatedAt
       );
       favCount++;
     }
@@ -170,15 +181,29 @@ export async function importLocalUserData(
     }
 
     for (const q of backup.quizScores) {
-      await db.runAsync(
-        `INSERT INTO quiz_progress (category, score, total_questions, played_at)
-         VALUES (?, ?, ?, ?)`,
+      const playedAt = q.played_at ?? q.completed_at ?? backup.exportedAt;
+
+      // Deduplicate identical quiz records so importing the same backup twice is idempotent
+      const existingQuiz = await db.getFirstAsync<{ id: number }>(
+        `SELECT id FROM quiz_progress
+         WHERE category = ? AND score = ? AND total_questions = ? AND played_at = ?`,
         q.category,
         q.score,
         q.total_questions,
-        q.played_at ?? q.completed_at ?? new Date().toISOString()
+        playedAt
       );
-      quizCount++;
+
+      if (!existingQuiz) {
+        await db.runAsync(
+          `INSERT INTO quiz_progress (category, score, total_questions, played_at)
+           VALUES (?, ?, ?, ?)`,
+          q.category,
+          q.score,
+          q.total_questions,
+          playedAt
+        );
+        quizCount++;
+      }
     }
   });
 

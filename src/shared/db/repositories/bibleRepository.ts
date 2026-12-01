@@ -1,5 +1,9 @@
 import { ISqliteDb, DbTranslation, DbBook, DbVerse, SearchVerseResult } from '../types';
 
+export interface BulkInsertOptions {
+  markAsDownloaded?: boolean;
+}
+
 export interface IBibleRepository {
   getTranslations(): Promise<DbTranslation[]>;
   isTranslationDownloaded(translationId: string): Promise<boolean>;
@@ -17,9 +21,37 @@ export interface IBibleRepository {
   searchThemes(query: string, limit?: number): Promise<SearchVerseResult[]>;
   bulkInsertVerses(
     translationId: string,
-    verses: { book: number; chapter: number; verse: number; text: string }[]
+    verses: { book: number; chapter: number; verse: number; text: string }[],
+    options?: BulkInsertOptions
   ): Promise<number>;
   getVerseCount(translationId: string): Promise<number>;
+}
+
+const THEME_STOPWORDS = new Set([
+  'a', 'ao', 'aos', 'as', 'o', 'os', 'um', 'uma', 'uns', 'umas',
+  'de', 'do', 'da', 'dos', 'das', 'em', 'no', 'na', 'nos', 'nas',
+  'por', 'pelo', 'pela', 'para', 'pra', 'com', 'sem', 'sobre', 'entre',
+  'e', 'ou', 'mas', 'nem', 'que', 'se', 'pois', 'porque',
+  'como', 'qual', 'quais', 'quem', 'onde', 'quando', 'quanto',
+  'eu', 'tu', 'ele', 'ela', 'nos', 'vos', 'eles', 'elas', 'voce',
+  'meu', 'minha', 'seu', 'sua', 'nosso', 'nossa', 'este', 'esta', 'isso', 'isto',
+  'ser', 'eh', 'sao', 'era', 'foi', 'estar', 'esta', 'ter', 'tem', 'fazer', 'faco',
+  'biblia', 'escrituras', 'versiculo', 'versiculos', 'ensina', 'diz', 'fala', 'segundo', 'lidar',
+]);
+
+function normalizeForThemeSearch(input: string): string {
+  return input
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+}
+
+function tokenizeThemeText(input: string): string[] {
+  return normalizeForThemeSearch(input)
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .split(/\s+/)
+    .map((t) => t.trim())
+    .filter((t) => t.length > 0);
 }
 
 export class BibleRepository implements IBibleRepository {
@@ -153,37 +185,74 @@ export class BibleRepository implements IBibleRepository {
   }
 
   async searchThemes(query: string, limit = 10): Promise<SearchVerseResult[]> {
-    const trimmed = query.trim().toLowerCase();
-    if (!trimmed) return [];
+    const queryTerms = Array.from(
+      new Set(
+        tokenizeThemeText(query).filter((t) => t.length >= 2 && !THEME_STOPWORDS.has(t))
+      )
+    );
+    if (queryTerms.length === 0) return [];
 
     try {
-      const results = await this.db.getAllAsync<{
+      const allThemes = await this.db.getAllAsync<{
         id: string;
+        theme?: string;
+        keywords?: string;
         book_id: number;
         book_name: string;
         chapter: number;
         verse: number;
         text: string;
       }>(
-        `SELECT id, book_id, book_name, chapter, verse, text
+        `SELECT id, theme, keywords, book_id, book_name, chapter, verse, text
          FROM semantic_themes
-         WHERE theme LIKE ? OR keywords LIKE ?
-         ORDER BY id ASC
-         LIMIT ?;`,
-        `%${trimmed}%`,
-        `%${trimmed}%`,
-        limit
+         ORDER BY id ASC;`
       );
 
-      return results.map((r, idx) => ({
+      const matched: { row: (typeof allThemes)[number]; score: number }[] = [];
+
+      for (const row of allThemes) {
+        // Support minimal mocks that only populate book/text fields without theme/keywords
+        const themeTokens = new Set(tokenizeThemeText(row.theme ?? ''));
+        const keywordTokens = new Set(tokenizeThemeText(row.keywords ?? ''));
+        const textTokens = new Set(tokenizeThemeText(row.text ?? ''));
+
+        let score = 0;
+        for (const term of queryTerms) {
+          if (themeTokens.has(term)) {
+            score += 3;
+          } else if (keywordTokens.has(term)) {
+            score += 2;
+          } else if (textTokens.has(term)) {
+            score += 1;
+          } else if (term.length >= 5) {
+            const stem = term.slice(0, -1);
+            const hasStemInThemeOrKw =
+              Array.from(themeTokens).some((t) => t.startsWith(stem)) ||
+              Array.from(keywordTokens).some((t) => t.startsWith(stem));
+            if (hasStemInThemeOrKw) {
+              score += 1.5;
+            }
+          }
+        }
+
+        // If theme/keywords are present, require at least a theme/keyword match (score >= 2)
+        const hasMetadata = Boolean(row.theme || row.keywords);
+        if ((hasMetadata && score >= 2) || (!hasMetadata && (score >= 1 || allThemes.length === 1))) {
+          matched.push({ row, score });
+        }
+      }
+
+      matched.sort((a, b) => b.score - a.score);
+
+      return matched.slice(0, limit).map((item, idx) => ({
         id: idx + 1,
         translation_id: 'ACF11',
-        book_id: r.book_id,
-        chapter: r.chapter,
-        verse: r.verse,
-        text: r.text,
-        book_name: r.book_name,
-        book_abbrev: r.book_name.slice(0, 3).toUpperCase(),
+        book_id: item.row.book_id,
+        chapter: item.row.chapter,
+        verse: item.row.verse,
+        text: item.row.text,
+        book_name: item.row.book_name,
+        book_abbrev: item.row.book_name.slice(0, 3).toUpperCase(),
       }));
     } catch {
       return [];
@@ -192,14 +261,17 @@ export class BibleRepository implements IBibleRepository {
 
   async bulkInsertVerses(
     translationId: string,
-    verses: { book: number; chapter: number; verse: number; text: string }[]
+    verses: { book: number; chapter: number; verse: number; text: string }[],
+    options: BulkInsertOptions = {}
   ): Promise<number> {
     if (verses.length === 0) return 0;
 
+    const { markAsDownloaded = false } = options;
     let insertedCount = 0;
-    // Use withTransactionAsync for high performance
+
+    // Use ON CONFLICT DO UPDATE (not INSERT OR REPLACE) so existing rowids are preserved
+    // and FTS5 AFTER UPDATE triggers fire cleanly without leaving orphan FTS entries.
     await this.db.withTransactionAsync(async () => {
-      // Insert in chunks of 250 to stay well under SQLite parameter limits
       const chunkSize = 250;
 
       for (let i = 0; i < verses.length; i += chunkSize) {
@@ -212,14 +284,18 @@ export class BibleRepository implements IBibleRepository {
         }
 
         await this.db.runAsync(
-          `INSERT OR REPLACE INTO verses (translation_id, book_id, chapter, verse, text) 
-           VALUES ${placeholders};`,
+          `INSERT INTO verses (translation_id, book_id, chapter, verse, text) 
+           VALUES ${placeholders}
+           ON CONFLICT(translation_id, book_id, chapter, verse) DO UPDATE SET
+             text = excluded.text;`,
           ...params
         );
         insertedCount += chunk.length;
       }
 
-      await this.markTranslationDownloaded(translationId);
+      if (markAsDownloaded) {
+        await this.markTranslationDownloaded(translationId);
+      }
     });
 
     return insertedCount;

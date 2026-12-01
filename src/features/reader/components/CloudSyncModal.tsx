@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useSyncExternalStore } from 'react';
 import {
   Modal,
   View,
@@ -19,13 +19,14 @@ import {
   useReadingPlanRepository,
 } from '@/src/shared/db/client';
 import { api } from '@/src/shared/api/client';
+import { SyncPayload } from '@/src/shared/api/types';
 import {
   exportLocalUserData,
   validateBackupData,
   importLocalUserData,
 } from '@/src/shared/utils/backupManager';
 import { copyOrShareText } from '@/src/shared/utils/clipboardHelper';
-import { offlineQueue } from '@/src/shared/api/offlineQueue';
+import { offlineQueue, QueuedRequest } from '@/src/shared/api/offlineQueue';
 
 interface CloudSyncModalProps {
   visible: boolean;
@@ -57,34 +58,24 @@ export function CloudSyncModal({ visible, onClose }: CloudSyncModalProps) {
   const [isImporting, setIsImporting] = useState(false);
   const [showImportBox, setShowImportBox] = useState(false);
   const [backupJsonInput, setBackupJsonInput] = useState('');
-  const [queueCount, setQueueCount] = useState(offlineQueue.length);
+  const queueCount = useSyncExternalStore(
+    (onStoreChange) => offlineQueue.subscribe(() => onStoreChange()),
+    () => offlineQueue.length,
+    () => offlineQueue.length
+  );
 
   const handleAuth = async () => {
     setIsLoading(true);
     setErrorMessage(null);
     setSuccessMessage(null);
 
-    const baseUrl = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:3333/api';
-
     try {
       if (authMode === 'register') {
-        const res = await fetch(`${baseUrl}/auth/register`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ name, email, password }),
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || 'Erro no cadastro');
+        const data = await api.register(name, email, password);
         setUser(data.user, data.token);
         setSuccessMessage('Conta criada com sucesso!');
       } else {
-        const res = await fetch(`${baseUrl}/auth/login`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email, password }),
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || 'Email ou senha incorretos');
+        const data = await api.login(email, password);
         setUser(data.user, data.token);
         setSuccessMessage('Login realizado com sucesso!');
       }
@@ -95,41 +86,103 @@ export function CloudSyncModal({ visible, onClose }: CloudSyncModalProps) {
     }
   };
 
-  const handleSyncNow = async () => {
-    if (!user) return;
-    setIsSyncing(true);
-    setErrorMessage(null);
-    setSuccessMessage(null);
+  const buildFullSyncPayload = async (userId: string): Promise<SyncPayload> => {
+    const [localFavs, deletedFavs, allPlanDays] = await Promise.all([
+      favRepo.getFavorites(),
+      favRepo.getDeletedFavorites(),
+      planRepo.getAllProgress(),
+    ]);
 
-    try {
-      // 1. Gather local SQLite data
-      const localFavs = await favRepo.getFavorites();
-      const localPlanDays = await planRepo.getDayReadings('nt_90_days');
-
-      // 2. Send to Fastify sync endpoint
-      const result = await api.syncCloudProgress({
-        userId: user.id,
-        lastSyncedAt: lastSyncedAt ?? new Date().toISOString(),
-        favorites: localFavs.map((f) => ({
+    return {
+      userId,
+      ...(lastSyncedAt ? { lastSyncedAt } : {}),
+      favorites: [
+        ...localFavs.map((f) => ({
           translationId: f.translation_id,
           bookId: f.book_id,
           chapter: f.chapter,
           verse: f.verse,
           highlightColor: f.highlight_color,
           note: f.note,
+          deleted: false,
+          updatedAt: f.updated_at ?? f.created_at ?? new Date().toISOString(),
         })),
-        readingProgress: localPlanDays.map((d) => ({
-          planId: d.plan_id,
-          dayNumber: d.day_number,
-          isCompleted: d.is_completed === 1,
+        ...deletedFavs.map((d) => ({
+          translationId: d.translation_id,
+          bookId: d.book_id,
+          chapter: d.chapter,
+          verse: d.verse,
+          highlightColor: null,
+          note: null,
+          deleted: true,
+          updatedAt: d.deleted_at,
         })),
-      });
+      ],
+      readingProgress: allPlanDays.map((d) => ({
+        planId: d.plan_id,
+        dayNumber: d.day_number,
+        isCompleted: d.is_completed === 1,
+        updatedAt: d.completed_at ?? new Date().toISOString(),
+      })),
+    };
+  };
+
+  const applyCloudStateToLocal = async (
+    cloudState?: {
+      favorites: {
+        translationId: string;
+        bookId: number;
+        chapter: number;
+        verse: number;
+        highlightColor: string | null;
+        note: string | null;
+        deleted?: boolean;
+        updatedAt?: string;
+      }[];
+      readingProgress: {
+        planId: string;
+        dayNumber: number;
+        isCompleted: boolean;
+        updatedAt?: string;
+      }[];
+    }
+  ) => {
+    if (!cloudState) return;
+    for (const fav of cloudState.favorites) {
+      await favRepo.applyCloudFavorite(fav);
+    }
+    for (const prog of cloudState.readingProgress) {
+      await planRepo.applyCloudProgress(prog.planId, prog.dayNumber, prog.isCompleted, prog.updatedAt);
+    }
+  };
+
+  const handleSyncNow = async () => {
+    if (!user) return;
+    setIsSyncing(true);
+    setErrorMessage(null);
+    setSuccessMessage(null);
+
+    let payload: SyncPayload | null = null;
+    try {
+      payload = await buildFullSyncPayload(user.id);
+      const result = await api.syncCloudProgress(payload);
+
+      await applyCloudStateToLocal(result.cloudState);
+      await favRepo.clearDeletedFavorites();
+      if (offlineQueue.length > 0) {
+        offlineQueue.clear();
+      }
 
       setLastSyncedAt(result.syncedAt);
       setSuccessMessage('Progresso e favoritos sincronizados com sucesso na nuvem!');
     } catch (err) {
+      if (payload) {
+        offlineQueue.enqueue('SYNC_PUSH', payload);
+      }
       setErrorMessage(
-        err instanceof Error ? err.message : 'Falha ao sincronizar com o servidor Fastify'
+        err instanceof Error
+          ? `${err.message} Alterações salvas na fila offline.`
+          : 'Falha ao sincronizar com o servidor. Alterações salvas na fila offline.'
       );
     } finally {
       setIsSyncing(false);
@@ -192,17 +245,69 @@ export function CloudSyncModal({ visible, onClose }: CloudSyncModalProps) {
     }
   };
 
+  const processQueuedItem = async (item: QueuedRequest, userId: string): Promise<boolean> => {
+    const raw = (item.payload ?? {}) as Record<string, unknown>;
+    let payload: SyncPayload;
+
+    if (item.type === 'FAVORITE_SYNC' || item.type === 'NOTE_SYNC') {
+      payload = {
+        userId,
+        favorites: [
+          {
+            translationId: String(raw.translationId ?? 'ACF11'),
+            bookId: Number(raw.bookId ?? 1),
+            chapter: Number(raw.chapter ?? 1),
+            verse: Number(raw.verse ?? 1),
+            highlightColor: (raw.highlightColor as string | null | undefined) ?? null,
+            note: (raw.note as string | null | undefined) ?? null,
+            deleted: Boolean(raw.deleted),
+            updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : new Date().toISOString(),
+          },
+        ],
+        readingProgress: [],
+      };
+    } else {
+      payload = {
+        userId,
+        favorites: Array.isArray(raw.favorites) ? (raw.favorites as SyncPayload['favorites']) : [],
+        readingProgress: Array.isArray(raw.readingProgress)
+          ? (raw.readingProgress as SyncPayload['readingProgress'])
+          : [],
+      };
+    }
+
+    const result = await api.syncCloudProgress(payload);
+    await applyCloudStateToLocal(result.cloudState);
+    setLastSyncedAt(result.syncedAt);
+    return true;
+  };
+
   const handleDrainQueue = async () => {
     if (offlineQueue.length === 0) return;
+    if (!isAuthenticated || !user) {
+      setErrorMessage('Faça login na aba Nuvem antes de sincronizar os itens da fila offline.');
+      return;
+    }
+
     setIsSyncing(true);
+    setErrorMessage(null);
+    setSuccessMessage(null);
     try {
-      const result = await offlineQueue.drain(async (_item) => true);
-      setQueueCount(offlineQueue.length);
-      setSuccessMessage(
-        `Fila processada: ${result.succeeded} sincronizados, ${result.remaining} restantes.`
-      );
-    } catch {
-      setErrorMessage('Falha ao processar fila offline.');
+      const result = await offlineQueue.drain((item) => processQueuedItem(item, user.id));
+      if (result.succeeded > 0 && result.remaining === 0) {
+        await favRepo.clearDeletedFavorites();
+      }
+      if (result.remaining > 0 || result.failed > 0) {
+        setErrorMessage(
+          `Fila parcialmente processada: ${result.succeeded} enviados, ${result.remaining} pendentes, ${result.failed} falharam.`
+        );
+      } else {
+        setSuccessMessage(
+          `Fila sincronizada com sucesso: ${result.succeeded} item(ns) enviado(s) para a nuvem.`
+        );
+      }
+    } catch (err) {
+      setErrorMessage(err instanceof Error ? err.message : 'Falha ao processar fila offline.');
     } finally {
       setIsSyncing(false);
     }
@@ -210,7 +315,6 @@ export function CloudSyncModal({ visible, onClose }: CloudSyncModalProps) {
 
   const handleClearQueue = () => {
     offlineQueue.clear();
-    setQueueCount(0);
     setSuccessMessage('Fila offline descartada com sucesso.');
   };
 

@@ -67,13 +67,13 @@ export function AiAssistantModal({ visible, onClose }: AiAssistantModalProps) {
             .map((c) => `• "${c.text}" (${c.bookName} ${c.chapter}:${c.verse})`)
             .join('\n');
 
-          const localAnswer = `Segundo as Escrituras Sagradas encontradas no seu banco de dados local para "${queryText.trim()}":\n\nA Palavra de Deus nos orienta a buscar refúgio, descanso e fidelidade no Senhor. Veja os versículos sagrados fundamentais para este tema:\n\n${versesQuotes}\n\nMedite nessas promessas e lembre-se de que a soberania e o amor de Deus cuidam de cada detalhe da sua jornada diária.`;
+          const localAnswer = `Encontrei passagens relacionadas no banco local para "${queryText.trim()}":\n\n${versesQuotes}\n\nToque em qualquer citação abaixo para ler o capítulo completo no Leitor Bíblico.`;
 
           setIsLocal(true);
           setResponse({
             answer: localAnswer,
             citations,
-            confidence: 0.95,
+            confidence: 0.85,
           });
         } else {
           // Try local FTS search
@@ -97,12 +97,17 @@ export function AiAssistantModal({ visible, onClose }: AiAssistantModalProps) {
             setResponse({
               answer: localAnswer,
               citations,
-              confidence: 0.9,
+              confidence: 0.75,
             });
           } else {
-            setErrorMessage(
-              'Não foi possível encontrar passagens locais para esta consulta. Tente palavras-chave como ansiedade, fé, amor, paz, perdão ou esperança.'
-            );
+            setIsLocal(true);
+            setResponse({
+              answer:
+                `Não encontrei passagens locais correspondentes a "${queryText.trim()}". ` +
+                'Esta consulta realiza busca por temas bíblicos curados (ansiedade, fé, amor, paz, perdão, esperança, provisão, propósito, sabedoria, gratidão ou consolo).',
+              citations: [],
+              confidence: 0,
+            });
           }
         }
       } catch (localErr) {
@@ -129,11 +134,11 @@ export function AiAssistantModal({ visible, onClose }: AiAssistantModalProps) {
             <View style={styles.badgeRow}>
               <Ionicons name="sparkles" size={18} color={theme.colors.gold} />
               <Text style={[styles.headerTitle, { color: theme.colors.text, fontFamily: 'Nunito_800ExtraBold' }]}>
-                Assistente de Dúvidas Bíblicas
+                Guia Temático das Escrituras
               </Text>
             </View>
             <Text style={[styles.headerSub, { color: theme.colors.textMuted, fontFamily: 'Nunito_400Regular' }]}>
-              Respostas fundamentadas com versículos sagrados
+              Busca por temas bíblicos curados (não é IA generativa)
             </Text>
           </View>
 
@@ -220,9 +225,9 @@ export function AiAssistantModal({ visible, onClose }: AiAssistantModalProps) {
               )}
               <Card variant="surface" style={styles.answerCard}>
                 <View style={styles.answerHeader}>
-                  <Ionicons name="chatbubble-ellipses-outline" size={20} color={theme.colors.gold} />
+                  <Ionicons name="book-outline" size={20} color={theme.colors.gold} />
                   <Text style={[styles.answerHeaderTitle, { color: theme.colors.gold, fontFamily: 'Nunito_700Bold' }]}>
-                    Explicação Teológica & Pastoral
+                    {response.citations.length > 0 ? 'Resultado da Busca por Tema' : 'Nenhuma Correspondência Encontrada'}
                   </Text>
                 </View>
                 <Text style={[styles.answerBody, { color: theme.colors.text, fontFamily: 'Nunito_400Regular' }]}>
@@ -231,9 +236,11 @@ export function AiAssistantModal({ visible, onClose }: AiAssistantModalProps) {
               </Card>
 
               {/* Citations */}
-              <Text style={[styles.citationsTitle, { color: theme.colors.text, fontFamily: 'Nunito_700Bold' }]}>
-                Versículos Citados como Fonte
-              </Text>
+              {response.citations.length > 0 && (
+                <Text style={[styles.citationsTitle, { color: theme.colors.text, fontFamily: 'Nunito_700Bold' }]}>
+                  Versículos Encontrados
+                </Text>
+              )}
 
               {response.citations.map((c, idx) => (
                 <Card key={idx} variant="surface" style={styles.citationCard}>

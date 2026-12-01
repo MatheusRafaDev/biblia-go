@@ -71,5 +71,49 @@ describe('ReadingPlanRepository', () => {
     expect(readings.length).toBe(2);
     expect(readings[0].passage_reference).toBe('Gênesis 1-2');
   });
+
+  it('deve calcular streak apenas com dias consecutivos (não total de dias concluídos)', async () => {
+    // Completa dias 1, 2 (lacuna em 3, 4) e depois 5, 6, 7
+    await repo.toggleDayCompleted('nt_90_days', 1);
+    await repo.toggleDayCompleted('nt_90_days', 2);
+    await repo.toggleDayCompleted('nt_90_days', 5);
+    await repo.toggleDayCompleted('nt_90_days', 6);
+    await repo.toggleDayCompleted('nt_90_days', 7);
+
+    const progress = await repo.getPlanProgress('nt_90_days');
+    expect(progress.completedDays).toBe(5);
+    expect(progress.streak).toBe(3); // apenas 5, 6, 7 consecutivos
+
+    // Lacuna completa: apenas dias 1, 5, 10
+    await repo.toggleDayCompleted('nt_90_days', 2);
+    await repo.toggleDayCompleted('nt_90_days', 6);
+    await repo.toggleDayCompleted('nt_90_days', 7);
+    await repo.toggleDayCompleted('nt_90_days', 10);
+
+    const gapped = await repo.getPlanProgress('nt_90_days');
+    expect(gapped.completedDays).toBe(3);
+    expect(gapped.streak).toBe(1);
+  });
+
+  it('deve executar ensurePlansSeeded apenas uma vez em múltiplas leituras', async () => {
+    let seedInsertCalls = 0;
+    const originalRunAsync = db.runAsync.bind(db);
+    db.runAsync = async (sql: string, ...params: unknown[]) => {
+      if (sql.includes('INSERT OR IGNORE INTO reading_plans')) {
+        seedInsertCalls++;
+      }
+      return originalRunAsync(sql, ...params);
+    };
+
+    await repo.getPlans();
+    const callsAfterFirst = seedInsertCalls;
+    expect(callsAfterFirst).toBeGreaterThan(0);
+
+    await repo.getPlans();
+    await repo.getDayReadings('nt_90_days');
+    await repo.getPlanProgress('nt_90_days');
+
+    expect(seedInsertCalls).toBe(callsAfterFirst);
+  });
 });
 
