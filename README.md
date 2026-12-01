@@ -1,47 +1,52 @@
 # Bíblia Go 📖
 
-Aplicativo móvel e web profissional de estudo e leitura da Bíblia Sagrada em português (pt-BR), desenvolvido com estética editorial nobre (papel bíblico natural e ouro sagrado), alta performance offline, SQLite local com índices rápidos e FTS5, concordância de traduções e Clean Architecture modular.
+Aplicativo móvel, web e desktop de estudo e leitura da Bíblia Sagrada em português (`pt-BR`), desenvolvido com estética editorial nobre (papel bíblico natural e ouro sagrado), operação offline-first em SQLite com busca **FTS5**, concordância de traduções, sincronização em nuvem autenticada e Clean Architecture modular.
 
 ---
 
 ## 🛠️ Stack Tecnológica
 
-- **Framework**: [Expo (SDK 58)](https://expo.dev) com [Expo Router](https://docs.expo.dev/router/introduction/) (File-based routing) e TypeScript em modo estrito (`strict: true`).
-- **Banco de Dados Local**: [expo-sqlite](https://docs.expo.dev/versions/latest/sdk/sqlite/) com migrações versionadas, índices compostos e **FTS5** (Full-Text Search) com fallback tolerante a falhas no WebAssembly.
-- **Gerenciamento de Estado Remoto e Cache**: [TanStack Query v5](https://tanstack.com/query/latest) para sincronização e cache de requisições.
-- **Estado Global Leve**: [Zustand](https://zustand-demo.pmnd.rs/) para preferências de leitura e histórico recente.
-- **Design System & Tipografia Sagrada**: Paleta editorial Oxford/Cambridge com **Papel Bíblico** natural (`#FAF7F0`), **Ouro Sagrado** polido (`#9A6726`), tinta **Carvão Profundo** (`#1C1917`) e modo **Vigília Noturna** à luz de velas (`#131211`), com tipografia serifada clássica (`Georgia / serif`) e proporção áurea de entrelinhas (1.78x).
-- **Resiliência & Confiabilidade**: `ErrorBoundary` global nativo, fallback offline com fila de sincronização automática e zero erros de tipagem.
-- **Testes & Qualidade**: [Vitest](https://vitest.dev/) com 109 testes automatizados (mobile + backend) e [ESLint](https://eslint.org/) contínuo.
+- **Framework Mobile/Web**: [Expo (SDK 58)](https://expo.dev) com [Expo Router](https://docs.expo.dev/router/introduction/) (`app/`) e TypeScript em modo estrito (`strict: true`).
+- **Desktop**: [Electron](https://www.electronjs.org/) (`electron/main.js`) com trava de instância única.
+- **Banco de Dados Local**: [expo-sqlite](https://docs.expo.dev/versions/latest/sdk/sqlite/) com migrações versionadas (`v1`–`v4`), índices compostos, **FTS5** (Full-Text Search) com triggers consistentes via `ON CONFLICT DO UPDATE`, tombstones de sincronização, fila offline persistente e aviso visual em caso de fallback para `:memory:`.
+- **Segurança & Sessão**: [expo-secure-store](https://docs.expo.dev/versions/latest/sdk/securestore/) para persistência do token JWT no mobile (com fallback em Web/Electron), logout automático em HTTP `401` e timeout configurável via `AbortController`.
+- **Back-end**: [Fastify 5](https://fastify.dev/) + TypeScript + `node:sqlite`, autenticação JWT (`@fastify/jwt` + `bcryptjs`), CORS por lista explícita (`CORS_ORIGINS`), `TRUST_PROXY`, headers de segurança e rate limiting com limite mais rígido nas rotas de autenticação.
+- **Estado & Cache**: [TanStack Query v5](https://tanstack.com/query/latest) e [Zustand](https://zustand-demo.pmnd.rs/).
+- **Design System & Tipografia Sagrada**: Paleta editorial Oxford/Cambridge com **Papel Bíblico** (`#FAF7F0`), **Ouro Sagrado** (`#9A6726`), tinta **Carvão Profundo** (`#1C1917`) e modo **Vigília Noturna** (`#131211`).
+- **Testes & Qualidade**: [Vitest](https://vitest.dev/) com **156 testes automatizados** (38 arquivos entre app e servidor), `tsc --noEmit` e `expo lint`.
 
 ---
 
 ## 📱 Principais Recursos
 
 ### 1. Leitor Bíblico Sagrado & Modo Focado (Zen)
-- Tipografia clássica, espaçamento generoso e divisores ornamentais sagrados (`✦ ✟ ✦`).
-- **Modo Focado (Tela Limpa)**: Oculte menus para uma experiência de imersão total na Palavra.
-- **Leitor de Áudio Contínuo**: Acompanhe a leitura com barra de progresso dourada versículo a versículo e ajuste de velocidade.
-- **Salto Rápido em 1 Toque**: Digite referências diretas (ex: `Jo 3:16`, `Sl 23`, `Gn 1`, `Rm 8:28`) para navegar instantaneamente ao texto sagrado.
-- Marcadores em 4 tons litúrgicos suaves (Ouro, Oliva, Celeste, Coral) e anotações teológicas salvas localmente.
+- Tipografia clássica, espaçamento generoso e divisores ornamentais (`✦ ✟ ✦`).
+- **Modo Focado (Tela Limpa)** e **Leitor de Áudio Contínuo** versículo a versículo.
+- **Salto Rápido em 1 Toque**: referências diretas como `Jo 3:16`, `Sl 23`, `Gn 1`, `Rm 8:28`.
+- Marcadores em 4 tons litúrgicos suaves e anotações de estudo salvas localmente.
+- Download de traduções para uso offline com validação Zod e controle de status confiável (falhas de download não marcam traduções parciais como baixadas).
 
 ### 2. Concordância & Comparação de Traduções
-- Comparação simultânea de versículos entre 2 ou 3 versões (ACF11, ARA, KJV, TB10).
-- Algoritmo de **diff léxico por palavra** (Longest Common Subsequence - LCS) destacando diferenças com elegância.
-- Análise de vocabulário comum e índice percentual de similaridade textual.
+- Comparação simultânea de versículos entre 2 ou 3 versões (`ACF11`, `ARA`, `ARC09`, `TB10`, `KJV`).
+- Algoritmo de **diff léxico por palavra** (Longest Common Subsequence — LCS) e índice de similaridade.
 
 ### 3. Planos Devocionais & Versículo do Dia
-- Planos de leitura pré-configurados e geração de planos customizados por livros ou testamentos.
-- Versículo do dia com reflexão pastoral e oração diária compartilhável em 1 toque.
-- Notificações de lembrete diário e acompanhamento de constância na leitura da Palavra.
+- Planos de leitura pré-configurados e gerador de planos customizados.
+- Contagem de sequência (**streak**) baseada em dias consecutivos concluídos.
+- Versículo do dia compartilhável e notificações de lembrete diário.
 
-### 4. Estudo Bíblico & Temas Doutrinários
-- Guia teológico abrangente sobre Graça e Salvação, Amor Divino (Ágape), Oração e Fé, e Sabedoria.
-- Desafios e perguntas bíblicas com fundamentação direta nos livros sagrados.
+### 4. Busca Textual (FTS5) & Guia Temático das Escrituras
+- Busca textual instantânea offline via **FTS5** no SQLite local.
+- **Busca por Temas & Momentos** e **Guia Temático** com 12 temas bíblicos curados (`ansiedade`, `paz`, `esperança`, `fé`, `perdão`, `amor`, `provisão`, `propósito`, `sabedoria`, `gratidão`, `consolo` e afins), usando filtro de stopwords em português, correspondência por tokens inteiros e resposta honesta quando não há correspondência.
 
-### 5. Genealogia Sagrada & Personagens Ilustrados
-- Linhagem bíblica ilustrada mapeando a linhagem messiânica de Adão a Jesus Cristo.
-- Grafo visual com arestas em filigrana dourada e galeria ilustrada com dados canônicos e versículos-chave.
+### 5. Sincronização em Nuvem & Backup Local
+- **Sincronização autenticada via JWT** (`POST /api/sync`) com resolução Last-Write-Wins pelo timestamp do cliente (`updatedAt`), propagação de exclusões de favoritos (tombstones) e sincronização incremental (`lastSyncedAt`).
+- **Fila offline persistida em SQLite** (`offline_queue`) que sobrevive à reinicialização do app e sincroniza pendências reais com o servidor.
+- **Backup & Restauração JSON** validado com Zod e idempotente (reimportar o mesmo backup não duplica pontuações de quiz nem altera IDs existentes).
+
+### 6. Genealogia Sagrada, Personagens & Quiz Bíblico
+- Grafo visual de personagens bíblicos em SVG com filtros e galeria ilustrada.
+- Quiz bíblico por categoria com histórico e estatísticas de desempenho.
 
 ---
 
@@ -50,80 +55,109 @@ Aplicativo móvel e web profissional de estudo e leitura da Bíblia Sagrada em p
 ```text
 biblia-go/
 ├── app/                        # Rotas e layouts do Expo Router
-│   ├── _layout.tsx             # Root Layout (QueryClient, SQLite Provider, Fontes)
-│   └── (tabs)/                 # Abas principais
-│       ├── _layout.tsx         # Tab Bar customizada (5 abas)
-│       ├── index.tsx           # Aba 1: Leitor
-│       ├── compare.tsx         # Aba 2: Comparador de Traduções
-│       ├── plan.tsx            # Aba 3: Planos de Leitura
-│       ├── quiz.tsx            # Aba 4: Quiz Bíblico
-│       └── characters.tsx      # Aba 5: Grafo de Genealogias
+│   ├── _layout.tsx             # Root Layout (QueryClient, SQLite Provider, Auth hydration, alerta :memory:)
+│   └── (tabs)/                 # Abas principais (index, compare, plan, quiz, characters)
+├── electron/                   # Wrapper desktop Electron
+├── server/                     # Back-end Fastify + TypeScript + node:sqlite + Docker
+│   ├── Dockerfile              # Build multi-stage com USER node (não-root) e HEALTHCHECK
+│   ├── src/
+│   │   ├── app.ts              # Fastify, CORS allowlist, trustProxy, JWT, rate limit, health
+│   │   ├── config/env.ts       # Validação de ambiente (exige JWT_SECRET forte em produção)
+│   │   ├── db/client.ts        # SQLite WAL, schema, tombstones e seed de temas
+│   │   ├── modules/            # auth, sync, search, ai
+│   │   ├── plugins/            # auditLogger, securityHeaders, rateLimit (com limites por rota)
+│   │   └── utils/              # biblicalMatcher, databaseSnapshot, gracefulShutdown
+│   └── test/                   # Testes de integração e segurança da API (40 testes)
 ├── src/
-│   ├── features/               # Módulos organizados por feature
-│   │   ├── reader/             # Leitor, busca FTS5, favoritos e notas
-│   │   ├── compare/            # Comparador lado a lado com diff
-│   │   ├── plan/               # Planos de leitura e notificações
-│   │   ├── quiz/               # Quiz e histórico
-│   │   └── graph/              # Grafo de personagens em SVG
-│   └── shared/                 # Código compartilhado entre features
-│       ├── api/                # Cliente tipado preparado para a Fase 2 (RAG, busca vetorial)
-│       ├── components/         # Card, Header, FeedbackStates
-│       ├── constants/          # Cores, tema pastel, livros canônicos
-│       ├── db/                 # Repositórios SQLite, migrations e tipos
-│       ├── hooks/              # useTheme, useDebounce
-│       ├── stores/             # useReaderStore (Zustand)
-│       └── utils/              # textDiff (algoritmo LCS por palavra)
-└── test/                       # Suíte de testes unitários com Vitest
+│   ├── features/               # reader, compare, plan, quiz, graph, daily
+│   └── shared/                 # api (client + offlineQueue), db (migrations + repos), stores, utils (secureStorage, backupManager)
+└── test/                       # Testes unitários do app com Vitest (116 testes)
 ```
+
+---
+
+## ⚙️ Variáveis de Ambiente
+
+### Servidor (`server/`)
+| Variável | Padrão | Descrição |
+| --- | --- | --- |
+| `NODE_ENV` | `development` | `development`, `test` ou `production`. |
+| `PORT` | `3333` | Porta HTTP do Fastify. |
+| `HOST` | `0.0.0.0` | Interface de escuta. |
+| `JWT_SECRET` | *(obrigatório em produção)* | Chave secreta de assinatura JWT. Em `production`, deve ter no mínimo **32 caracteres** e não pode usar valores padrão. |
+| `CORS_ORIGINS` | `http://localhost:8081,...` (dev) | Lista de origens permitidas separadas por vírgula (ex.: `https://app.seudominio.com`). |
+| `TRUST_PROXY` | `false` (`true` no Docker) | Habilita leitura correta do IP real atrás de proxy reverso para o rate limit. |
+| `DATABASE_PATH` | `biblia_go_server.db` | Caminho do arquivo SQLite do servidor. |
+
+### Aplicativo (Expo)
+| Variável | Padrão | Descrição |
+| --- | --- | --- |
+| `EXPO_PUBLIC_API_URL` | Automático (`hostUri` / `10.0.2.2` / `localhost:3333/api`) | URL base da API Fastify (ex.: `http://192.168.0.10:3333/api` ou `https://api.seudominio.com/api`). |
 
 ---
 
 ## 🚀 Como Executar
 
-### 1. Aplicativo Mobile / Web (Expo)
+### 1. Aplicativo Mobile / Web / Desktop
 ```bash
 # Instalar dependências
 npm install
 
-# Rodar todos os testes unitários (Mobile + Back-end)
+# Verificação de tipos, lint e todos os testes (App + Back-end)
+npm run typecheck
+npm run lint
 npm test
 
-# Iniciar o servidor de desenvolvimento Expo
+# Iniciar servidor Expo (pressione w para Web, a para Android, i para iOS)
 npx expo start
-```
-- Pressione `w` para rodar na versão **Web**.
-- Pressione `a` para abrir no emulador **Android**.
-- Pressione `i` para abrir no simulador **iOS**.
 
-### 2. Back-end Fastify (Node + TypeScript + Docker)
+# Executar aplicativo Desktop (Electron)
+npm run desktop
+```
+
+> **Nota para builds nativos:** o projeto usa `expo-secure-store` e `expo-sqlite`. Para builds nativos customizados fora do Expo Go, execute `npx expo run:android`, `npx expo run:ios` ou `npx eas-cli@latest build --profile development`.
+
+### 2. Back-end Fastify (Node 24+ / Docker)
 ```bash
+# Instalar dependências do servidor
+npm install --prefix server
+
 # Rodar o servidor em desenvolvimento local
 npm run server:dev
 
-# Rodar os testes de integração da API Fastify
+# Rodar os testes do servidor
 npm run server:test
 
 # Build TypeScript do servidor
 npm run server:build
+```
 
-# Subir com Docker Compose
+#### Subir com Docker Compose
+Defina um `JWT_SECRET` forte antes de subir o container (o `docker-compose.yml` recusa subir sem ele):
+
+```bash
+# Linux / macOS
+JWT_SECRET="$(openssl rand -hex 32)" CORS_ORIGINS="http://localhost:8081" docker compose up --build
+
+# PowerShell (Windows)
+$env:JWT_SECRET = -join ((1..64) | ForEach-Object { '{0:x}' -f (Get-Random -Maximum 16) })
+$env:CORS_ORIGINS = "http://localhost:8081"
 docker compose up --build
 ```
-A API estará disponível em `http://localhost:3333/api` com os endpoints:
-- `GET  /api/health` — Health check da API
-- `POST /api/auth/register` — Cadastro de usuário com hash bcrypt e token JWT
-- `POST /api/auth/login` — Autenticação e emissão de JWT
-- `GET  /api/auth/me` — Perfil do usuário logado (protegido por JWT)
-- `POST /api/sync` — Sincronização em nuvem de favoritos e progresso de leitura
-- `GET  /api/search/semantic?q=ansiedade` — Busca semântica por temas com pontuação de similaridade
-- `POST /api/ai/chat` — Assistente bíblico RAG com respostas fundamentadas e citações exatas de versículos
+
+### Endpoints da API (`http://localhost:3333/api`)
+- `GET  /api/health` — Diagnóstico da API e do banco SQLite
+- `POST /api/auth/register` — Cadastro de usuário com hash `bcryptjs`, tratamento de conflito `409` e token JWT (rate limit dedicado)
+- `POST /api/auth/login` — Autenticação e emissão de JWT (rate limit dedicado)
+- `GET  /api/auth/me` — Perfil do usuário autenticado (**requer JWT**)
+- `POST /api/sync` — Sincronização em nuvem de favoritos (com tombstones) e progresso de leitura usando `updatedAt` do cliente e `lastSyncedAt` (**requer JWT**)
+- `GET  /api/search/semantic?q=fé` — Busca temática com filtro de stopwords e pontuação de relevância
+- `POST /api/ai/chat` — Guia temático baseado nos 12 temas bíblicos curados com citações exatas e fallback honesto quando fora do tema
 
 ---
 
-## 🔮 Fase 2 (Prontidão de Arquitetura)
+## 🗺️ Próximos Passos Evolutivos
 
-O módulo `src/shared/api/` já inclui os contratos Zod e a camada cliente preparados para integração com:
-- **Back-end próprio em Fastify + Node/TS com Docker**.
-- **Busca Semântica Vetorial** com embeddings.
-- **Chat com IA contextual (RAG)** que responde dúvidas bíblicas citando sempre o versículo de origem.
-- **Sincronização em nuvem** do progresso de leitura e favoritos entre múltiplos aparelhos via JWT.
+- Integrar RAG generativo real (ex.: Gemini API) sobre os versículos recuperados no `POST /api/ai/chat`.
+- Migrar a busca do servidor para FTS5 ou embeddings vetoriais sobre o texto bíblico completo.
+- Versionar o esquema do banco do servidor com migrações dedicadas (similar ao app).
