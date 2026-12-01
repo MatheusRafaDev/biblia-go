@@ -1,8 +1,10 @@
 import React, { useEffect, useState, useRef, useCallback } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Platform } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '@/src/shared/hooks/useTheme';
+import { fonts } from '@/src/shared/constants/typography';
 import { DbVerse } from '@/src/shared/db/types';
+import { speakText, stopSpeaking } from '@/src/shared/utils/speechHelper';
 
 interface AudioReaderBarProps {
   verses: DbVerse[];
@@ -29,63 +31,46 @@ export function AudioReaderBar({
   const rate = SPEEDS[speedIndex];
   const currentVerse = verses[currentIdx];
 
-  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const speakVerseRef = useRef<(index: number) => void>(() => {});
+  const isStoppedRef = useRef(false);
+  const speakVerseRef = useRef<(index: number, customRate?: number) => void>(() => {});
 
   const stopAudio = useCallback(() => {
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
-    }
-    if (timeoutRef.current) {
-      clearTimeout(timeoutRef.current);
-      timeoutRef.current = null;
-    }
+    isStoppedRef.current = true;
+    void stopSpeaking();
     setIsPlaying(false);
     onActiveVerseChange?.(null);
   }, [onActiveVerseChange]);
 
   const speakVerse = useCallback(
-    (index: number) => {
+    (index: number, customRate?: number) => {
       if (index >= verses.length) {
         stopAudio();
         return;
       }
 
+      isStoppedRef.current = false;
       const v = verses[index];
       setCurrentIdx(index);
+      setIsPlaying(true);
       onActiveVerseChange?.(v.verse);
 
-      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-        window.speechSynthesis.cancel();
-        const textToSpeak = `${v.verse}. ${v.text}`;
-        const utterance = new window.SpeechSynthesisUtterance(textToSpeak);
-        utterance.lang = 'pt-BR';
-        utterance.rate = rate;
-
-        utterance.onend = () => {
+      const textToSpeak = `${v.verse}. ${v.text}`;
+      void speakText(textToSpeak, {
+        language: 'pt-BR',
+        rate: customRate ?? rate,
+        onDone: () => {
+          if (isStoppedRef.current) return;
           if (index + 1 < verses.length) {
-            speakVerseRef.current(index + 1);
+            speakVerseRef.current(index + 1, customRate ?? rate);
           } else {
             stopAudio();
           }
-        };
-
-        utterance.onerror = () => {
-          stopAudio();
-        };
-
-        window.speechSynthesis.speak(utterance);
-      } else {
-        // Fallback simulation for environments without Web Speech
-        const estimatedDurationMs = Math.max(1500, (v.text.split(' ').length / 3) * 1000 * (1 / rate));
-        timeoutRef.current = setTimeout(() => {
-          if (index + 1 < verses.length) {
-            speakVerseRef.current(index + 1);
-          } else {
-            stopAudio();
-          }
-        }, estimatedDurationMs);
-      }
+        },
+        onError: () => {
+          if (isStoppedRef.current) return;
+          setIsPlaying(false);
+        },
+      });
     },
     [verses, rate, onActiveVerseChange, stopAudio]
   );
@@ -96,25 +81,11 @@ export function AudioReaderBar({
 
   const handlePlayPause = () => {
     if (isPlaying) {
-      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-        window.speechSynthesis.pause();
-      }
-      if (timeoutRef.current) {
-        clearTimeout(timeoutRef.current);
-        timeoutRef.current = null;
-      }
+      isStoppedRef.current = true;
+      void stopSpeaking();
       setIsPlaying(false);
     } else {
-      setIsPlaying(true);
-      if (
-        typeof window !== 'undefined' &&
-        'speechSynthesis' in window &&
-        window.speechSynthesis.paused
-      ) {
-        window.speechSynthesis.resume();
-      } else {
-        speakVerse(currentIdx);
-      }
+      speakVerse(currentIdx);
     }
   };
 
@@ -144,11 +115,11 @@ export function AudioReaderBar({
     const nextSpeedIdx = (speedIndex + 1) % SPEEDS.length;
     setSpeedIndex(nextSpeedIdx);
     if (isPlaying) {
-      speakVerse(currentIdx);
+      speakVerse(currentIdx, SPEEDS[nextSpeedIdx]);
     }
   };
 
-  // Auto-start on mount or chapter change (does not restart on speed rate change)
+  // Auto-start on mount or chapter change
   useEffect(() => {
     const timer = setTimeout(() => {
       setCurrentIdx(0);
@@ -166,7 +137,7 @@ export function AudioReaderBar({
       style={[
         styles.bar,
         {
-          backgroundColor: theme.colors.surface,
+          backgroundColor: theme.colors.floatingBarBg,
           borderColor: theme.colors.border,
         },
       ]}
@@ -174,9 +145,9 @@ export function AudioReaderBar({
       {/* Top info row */}
       <View style={styles.infoRow}>
         <View style={styles.titleGroup}>
-          <Ionicons name="volume-high" size={16} color={theme.colors.gold} />
+          <Ionicons name="volume-high" size={16} color={theme.colors.floatingBarAccent} />
           <Text
-            style={[styles.titleText, { color: theme.colors.text, fontFamily: 'Nunito_700Bold' }]}
+            style={[styles.titleText, { color: theme.colors.floatingBarText }]}
             numberOfLines={1}
             ellipsizeMode="tail"
           >
@@ -184,22 +155,27 @@ export function AudioReaderBar({
           </Text>
         </View>
 
-        <Text style={[styles.progressText, { color: theme.colors.textMuted, fontFamily: 'Nunito_600SemiBold' }]}>
+        <Text style={[styles.progressText, { color: theme.colors.floatingBarAccent }]}>
           {currentIdx + 1} de {verses.length}
         </Text>
 
-        <TouchableOpacity onPress={onClose} style={styles.closeBtn} accessibilityLabel="Fechar leitor de áudio">
-          <Ionicons name="close" size={20} color={theme.colors.textMuted} />
+        <TouchableOpacity
+          onPress={onClose}
+          style={styles.closeBtn}
+          accessibilityRole="button"
+          accessibilityLabel="Fechar leitor de áudio"
+        >
+          <Ionicons name="close" size={20} color={theme.colors.floatingBarText} />
         </TouchableOpacity>
       </View>
 
       {/* Chapter Audio Progress Track */}
-      <View style={[styles.progressTrack, { backgroundColor: theme.colors.surfaceMuted }]}>
+      <View style={styles.progressTrack}>
         <View
           style={[
             styles.progressFill,
             {
-              backgroundColor: theme.colors.gold,
+              backgroundColor: theme.colors.floatingBarAccent,
               width: `${verses.length > 0 ? Math.round(((currentIdx + 1) / verses.length) * 100) : 0}%`,
             },
           ]}
@@ -209,13 +185,12 @@ export function AudioReaderBar({
       {/* Controls row */}
       <View style={styles.controlsRow}>
         <TouchableOpacity
-          style={[styles.speedBtn, { backgroundColor: theme.colors.surfaceMuted }]}
+          style={styles.speedBtn}
           onPress={handleCycleSpeed}
+          accessibilityRole="button"
           accessibilityLabel={`Velocidade de leitura: ${rate}x`}
         >
-          <Text style={[styles.speedText, { color: theme.colors.text, fontFamily: 'Nunito_700Bold' }]}>
-            {rate}x
-          </Text>
+          <Text style={[styles.speedText, { color: theme.colors.floatingBarText }]}>{rate}x</Text>
         </TouchableOpacity>
 
         <View style={styles.playbackGroup}>
@@ -223,33 +198,44 @@ export function AudioReaderBar({
             style={styles.controlBtn}
             onPress={handlePrev}
             disabled={currentIdx <= 0}
+            accessibilityRole="button"
             accessibilityLabel="Versículo anterior"
           >
             <Ionicons
               name="play-back"
               size={22}
-              color={currentIdx <= 0 ? theme.colors.textMuted : theme.colors.text}
+              color={currentIdx <= 0 ? 'rgba(250,247,240,0.35)' : theme.colors.floatingBarText}
             />
           </TouchableOpacity>
 
           <TouchableOpacity
-            style={[styles.playPauseBtn, { backgroundColor: theme.colors.primary }]}
+            style={[styles.playPauseBtn, { backgroundColor: theme.colors.floatingBarAccent }]}
             onPress={handlePlayPause}
+            accessibilityRole="button"
             accessibilityLabel={isPlaying ? 'Pausar áudio' : 'Reproduzir áudio'}
           >
-            <Ionicons name={isPlaying ? 'pause' : 'play'} size={24} color="#FFFFFF" />
+            <Ionicons
+              name={isPlaying ? 'pause' : 'play'}
+              size={22}
+              color={theme.colors.floatingBarOnAccent}
+            />
           </TouchableOpacity>
 
           <TouchableOpacity
             style={styles.controlBtn}
             onPress={handleNext}
             disabled={currentIdx >= verses.length - 1}
+            accessibilityRole="button"
             accessibilityLabel="Próximo versículo"
           >
             <Ionicons
               name="play-forward"
               size={22}
-              color={currentIdx >= verses.length - 1 ? theme.colors.textMuted : theme.colors.text}
+              color={
+                currentIdx >= verses.length - 1
+                  ? 'rgba(250,247,240,0.35)'
+                  : theme.colors.floatingBarText
+              }
             />
           </TouchableOpacity>
         </View>
@@ -263,48 +249,53 @@ export function AudioReaderBar({
 const styles = StyleSheet.create({
   bar: {
     position: 'absolute',
-    bottom: Platform.OS === 'ios' ? 70 : 64,
+    bottom: 12,
     left: 16,
     right: 16,
-    borderRadius: 18,
+    borderRadius: 24,
     borderWidth: 1,
     paddingHorizontal: 16,
     paddingVertical: 12,
     elevation: 8,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 10,
+    shadowColor: '#1C1917',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.25,
+    shadowRadius: 16,
     gap: 8,
   },
   infoRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 8,
   },
   titleGroup: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    marginRight: 8,
+    gap: 8,
   },
   titleText: {
-    fontSize: 14,
+    fontFamily: fonts.displaySemiBold,
+    fontSize: 16,
     flexShrink: 1,
   },
   progressText: {
+    fontFamily: fonts.uiExtraBold,
     fontSize: 12,
   },
   closeBtn: {
-    padding: 2,
+    width: 36,
+    height: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   progressTrack: {
-    height: 3,
+    height: 4,
     borderRadius: 2,
     overflow: 'hidden',
     width: '100%',
-    marginVertical: 4,
+    backgroundColor: 'rgba(255,255,255,0.16)',
   },
   progressFill: {
     height: '100%',
@@ -316,13 +307,16 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   speedBtn: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 8,
-    minWidth: 42,
+    paddingHorizontal: 12,
+    minHeight: 36,
+    borderRadius: 18,
+    minWidth: 48,
     alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(255,255,255,0.12)',
   },
   speedText: {
+    fontFamily: fonts.uiExtraBold,
     fontSize: 12,
   },
   playbackGroup: {
@@ -331,7 +325,10 @@ const styles = StyleSheet.create({
     gap: 16,
   },
   controlBtn: {
-    padding: 6,
+    width: 40,
+    height: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   playPauseBtn: {
     width: 44,
@@ -341,6 +338,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   emptySpacer: {
-    width: 42,
+    width: 48,
   },
 });

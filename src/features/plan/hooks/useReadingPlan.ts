@@ -62,7 +62,21 @@ export function useCreateCustomPlan() {
 
   return useMutation({
     mutationFn: async (plan: CreateCustomPlanInput) => {
-      return repo.createCustomPlan(plan);
+      await repo.createCustomPlan(plan);
+      if (useAuthStore.getState().isAuthenticated) {
+        offlineQueue.enqueue('SYNC_PUSH', {
+          customPlans: [
+            {
+              id: plan.id,
+              title: plan.title,
+              description: plan.description,
+              totalDays: plan.totalDays,
+              readings: plan.readings,
+              updatedAt: new Date().toISOString(),
+            },
+          ],
+        });
+      }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['reading-plans'] });

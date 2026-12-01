@@ -10,6 +10,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useAppTheme } from '@/src/shared/hooks/useTheme';
+import { fonts } from '@/src/shared/constants/typography';
 import { Card } from '@/src/shared/components/Card';
 import { useReaderStore } from '@/src/shared/stores/useReaderStore';
 import { parsePassageReference } from '@/src/shared/utils/passageParser';
@@ -165,11 +166,33 @@ export function QuizScreen() {
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={[styles.container, { backgroundColor: theme.colors.background }]}>
-      {/* Top Header */}
-      <View style={[styles.header, { borderBottomColor: theme.colors.border }]}>
-        <Text style={[styles.title, { color: theme.colors.text, fontFamily: 'Nunito_800ExtraBold' }]}>
-          Estudo Bíblico
-        </Text>
+      {/* Top Editorial Header with Back Navigation */}
+      <View style={[styles.header, { borderBottomColor: theme.colors.border, flexDirection: 'row', alignItems: 'center', gap: 12 }]}>
+        <TouchableOpacity
+          style={{
+            width: 44,
+            height: 44,
+            borderRadius: 22,
+            borderWidth: 1,
+            borderColor: theme.colors.border,
+            backgroundColor: theme.colors.surface,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+          onPress={() => (mode === 'home' ? router.push('/(tabs)/explore') : setMode('home'))}
+          accessibilityRole="button"
+          accessibilityLabel="Voltar"
+        >
+          <Ionicons name="chevron-back" size={20} color={theme.colors.text} />
+        </TouchableOpacity>
+        <View style={{ flex: 1 }}>
+          <Text style={{ fontFamily: fonts.uiExtraBold, fontSize: 11, letterSpacing: 1.5, color: theme.colors.gold }}>
+            CONHECIMENTO BÍBLICO
+          </Text>
+          <Text style={[styles.title, { color: theme.colors.text, fontFamily: fonts.displayMedium, fontSize: 28 }]}>
+            Quiz & Estudo
+          </Text>
+        </View>
       </View>
 
       {/* Sub Tabs: Perguntas vs Temas Fundamentais */}

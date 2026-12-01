@@ -17,16 +17,20 @@ import {
   useDatabase,
   useFavoritesRepository,
   useReadingPlanRepository,
+  useQuizRepository,
 } from '@/src/shared/db/client';
 import { api } from '@/src/shared/api/client';
-import { SyncPayload } from '@/src/shared/api/types';
+import {
+  performFullCloudSync,
+  drainOfflineSyncQueue,
+} from '@/src/shared/api/syncOrchestrator';
 import {
   exportLocalUserData,
   validateBackupData,
   importLocalUserData,
 } from '@/src/shared/utils/backupManager';
 import { copyOrShareText } from '@/src/shared/utils/clipboardHelper';
-import { offlineQueue, QueuedRequest } from '@/src/shared/api/offlineQueue';
+import { offlineQueue } from '@/src/shared/api/offlineQueue';
 
 interface CloudSyncModalProps {
   visible: boolean;
@@ -39,6 +43,7 @@ export function CloudSyncModal({ visible, onClose }: CloudSyncModalProps) {
   const { user, isAuthenticated, setUser, logout, lastSyncedAt, setLastSyncedAt } = useAuthStore();
   const favRepo = useFavoritesRepository();
   const planRepo = useReadingPlanRepository();
+  const quizRepo = useQuizRepository();
 
   const [activeSection, setActiveSection] = useState<'cloud' | 'local'>('cloud');
 
@@ -86,99 +91,23 @@ export function CloudSyncModal({ visible, onClose }: CloudSyncModalProps) {
     }
   };
 
-  const buildFullSyncPayload = async (userId: string): Promise<SyncPayload> => {
-    const [localFavs, deletedFavs, allPlanDays] = await Promise.all([
-      favRepo.getFavorites(),
-      favRepo.getDeletedFavorites(),
-      planRepo.getAllProgress(),
-    ]);
-
-    return {
-      userId,
-      ...(lastSyncedAt ? { lastSyncedAt } : {}),
-      favorites: [
-        ...localFavs.map((f) => ({
-          translationId: f.translation_id,
-          bookId: f.book_id,
-          chapter: f.chapter,
-          verse: f.verse,
-          highlightColor: f.highlight_color,
-          note: f.note,
-          deleted: false,
-          updatedAt: f.updated_at ?? f.created_at ?? new Date().toISOString(),
-        })),
-        ...deletedFavs.map((d) => ({
-          translationId: d.translation_id,
-          bookId: d.book_id,
-          chapter: d.chapter,
-          verse: d.verse,
-          highlightColor: null,
-          note: null,
-          deleted: true,
-          updatedAt: d.deleted_at,
-        })),
-      ],
-      readingProgress: allPlanDays.map((d) => ({
-        planId: d.plan_id,
-        dayNumber: d.day_number,
-        isCompleted: d.is_completed === 1,
-        updatedAt: d.completed_at ?? new Date().toISOString(),
-      })),
-    };
-  };
-
-  const applyCloudStateToLocal = async (
-    cloudState?: {
-      favorites: {
-        translationId: string;
-        bookId: number;
-        chapter: number;
-        verse: number;
-        highlightColor: string | null;
-        note: string | null;
-        deleted?: boolean;
-        updatedAt?: string;
-      }[];
-      readingProgress: {
-        planId: string;
-        dayNumber: number;
-        isCompleted: boolean;
-        updatedAt?: string;
-      }[];
-    }
-  ) => {
-    if (!cloudState) return;
-    for (const fav of cloudState.favorites) {
-      await favRepo.applyCloudFavorite(fav);
-    }
-    for (const prog of cloudState.readingProgress) {
-      await planRepo.applyCloudProgress(prog.planId, prog.dayNumber, prog.isCompleted, prog.updatedAt);
-    }
-  };
-
   const handleSyncNow = async () => {
     if (!user) return;
     setIsSyncing(true);
     setErrorMessage(null);
     setSuccessMessage(null);
 
-    let payload: SyncPayload | null = null;
     try {
-      payload = await buildFullSyncPayload(user.id);
-      const result = await api.syncCloudProgress(payload);
-
-      await applyCloudStateToLocal(result.cloudState);
-      await favRepo.clearDeletedFavorites();
-      if (offlineQueue.length > 0) {
-        offlineQueue.clear();
-      }
-
-      setLastSyncedAt(result.syncedAt);
-      setSuccessMessage('Progresso e favoritos sincronizados com sucesso na nuvem!');
+      await performFullCloudSync(user.id, lastSyncedAt, {
+        apiClient: api,
+        queue: offlineQueue,
+        favoritesRepo: favRepo,
+        readingPlanRepo: planRepo,
+        quizRepo,
+        onSyncedAt: setLastSyncedAt,
+      });
+      setSuccessMessage('Favoritos, planos e histórico de quiz sincronizados com sucesso na nuvem!');
     } catch (err) {
-      if (payload) {
-        offlineQueue.enqueue('SYNC_PUSH', payload);
-      }
       setErrorMessage(
         err instanceof Error
           ? `${err.message} Alterações salvas na fila offline.`
@@ -245,43 +174,6 @@ export function CloudSyncModal({ visible, onClose }: CloudSyncModalProps) {
     }
   };
 
-  const processQueuedItem = async (item: QueuedRequest, userId: string): Promise<boolean> => {
-    const raw = (item.payload ?? {}) as Record<string, unknown>;
-    let payload: SyncPayload;
-
-    if (item.type === 'FAVORITE_SYNC' || item.type === 'NOTE_SYNC') {
-      payload = {
-        userId,
-        favorites: [
-          {
-            translationId: String(raw.translationId ?? 'ACF11'),
-            bookId: Number(raw.bookId ?? 1),
-            chapter: Number(raw.chapter ?? 1),
-            verse: Number(raw.verse ?? 1),
-            highlightColor: (raw.highlightColor as string | null | undefined) ?? null,
-            note: (raw.note as string | null | undefined) ?? null,
-            deleted: Boolean(raw.deleted),
-            updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : new Date().toISOString(),
-          },
-        ],
-        readingProgress: [],
-      };
-    } else {
-      payload = {
-        userId,
-        favorites: Array.isArray(raw.favorites) ? (raw.favorites as SyncPayload['favorites']) : [],
-        readingProgress: Array.isArray(raw.readingProgress)
-          ? (raw.readingProgress as SyncPayload['readingProgress'])
-          : [],
-      };
-    }
-
-    const result = await api.syncCloudProgress(payload);
-    await applyCloudStateToLocal(result.cloudState);
-    setLastSyncedAt(result.syncedAt);
-    return true;
-  };
-
   const handleDrainQueue = async () => {
     if (offlineQueue.length === 0) return;
     if (!isAuthenticated || !user) {
@@ -293,10 +185,14 @@ export function CloudSyncModal({ visible, onClose }: CloudSyncModalProps) {
     setErrorMessage(null);
     setSuccessMessage(null);
     try {
-      const result = await offlineQueue.drain((item) => processQueuedItem(item, user.id));
-      if (result.succeeded > 0 && result.remaining === 0) {
-        await favRepo.clearDeletedFavorites();
-      }
+      const result = await drainOfflineSyncQueue(user.id, {
+        apiClient: api,
+        queue: offlineQueue,
+        favoritesRepo: favRepo,
+        readingPlanRepo: planRepo,
+        quizRepo,
+        onSyncedAt: setLastSyncedAt,
+      });
       if (result.remaining > 0 || result.failed > 0) {
         setErrorMessage(
           `Fila parcialmente processada: ${result.succeeded} enviados, ${result.remaining} pendentes, ${result.failed} falharam.`

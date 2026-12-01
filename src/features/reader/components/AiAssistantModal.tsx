@@ -227,9 +227,17 @@ export function AiAssistantModal({ visible, onClose }: AiAssistantModalProps) {
               )}
               <Card variant="surface" style={styles.answerCard}>
                 <View style={styles.answerHeader}>
-                  <Ionicons name="book-outline" size={20} color={theme.colors.gold} />
+                  <Ionicons
+                    name={response.mode === 'rag' ? 'sparkles-outline' : 'book-outline'}
+                    size={20}
+                    color={theme.colors.gold}
+                  />
                   <Text style={[styles.answerHeaderTitle, { color: theme.colors.gold, fontFamily: 'Nunito_700Bold' }]}>
-                    {response.citations.length > 0 ? 'Resultado da Busca por Tema' : 'Nenhuma Correspondência Encontrada'}
+                    {response.citations.length === 0
+                      ? 'Nenhuma Correspondência Encontrada'
+                      : response.mode === 'rag'
+                        ? 'Resposta Contextual (IA + Escrituras)'
+                        : 'Resultado da Busca por Tema'}
                   </Text>
                 </View>
                 <Text style={[styles.answerBody, { color: theme.colors.text, fontFamily: 'Nunito_400Regular' }]}>

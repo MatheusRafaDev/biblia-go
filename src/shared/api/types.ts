@@ -12,6 +12,7 @@ export const RagChatResponseSchema = z.object({
   answer: z.string(),
   citations: z.array(RagCitationSchema),
   confidence: z.number().min(0).max(1),
+  mode: z.enum(['rag', 'thematic']).optional(),
 });
 
 export type RagChatResponse = z.infer<typeof RagChatResponseSchema>;
@@ -46,11 +47,29 @@ export const SyncReadingProgressSchema = z.object({
   updatedAt: z.string().optional(),
 });
 
+export const SyncCustomPlanSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  description: z.string().default(''),
+  totalDays: z.number(),
+  readings: z.array(z.object({ day: z.number(), passage: z.string() })).default([]),
+  updatedAt: z.string().optional(),
+});
+
+export const SyncQuizScoreSchema = z.object({
+  category: z.string(),
+  score: z.number(),
+  totalQuestions: z.number(),
+  playedAt: z.string(),
+});
+
 export const SyncPayloadSchema = z.object({
   userId: z.string().optional(),
   lastSyncedAt: z.string().optional(),
   favorites: z.array(SyncFavoriteSchema),
   readingProgress: z.array(SyncReadingProgressSchema),
+  customPlans: z.array(SyncCustomPlanSchema).optional(),
+  quizScores: z.array(SyncQuizScoreSchema).optional(),
 });
 
 export type SyncPayload = z.infer<typeof SyncPayloadSchema>;
@@ -62,6 +81,8 @@ export const SyncResponseSchema = z.object({
     .object({
       favorites: z.array(SyncFavoriteSchema),
       readingProgress: z.array(SyncReadingProgressSchema),
+      customPlans: z.array(SyncCustomPlanSchema).optional(),
+      quizScores: z.array(SyncQuizScoreSchema).optional(),
     })
     .optional(),
 });

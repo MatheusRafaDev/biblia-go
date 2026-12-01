@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { AppState, View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import {
@@ -24,6 +24,9 @@ import { LoadingState, ErrorState } from '@/src/shared/components/FeedbackStates
 import { ErrorBoundary } from '@/src/shared/components/ErrorBoundary';
 import { BibleSyncService } from '@/src/features/reader/services/bibleSyncService';
 import { useAuthStore } from '@/src/shared/stores/useAuthStore';
+import { api } from '@/src/shared/api/client';
+import { offlineQueue } from '@/src/shared/api/offlineQueue';
+import { drainOfflineSyncQueue } from '@/src/shared/api/syncOrchestrator';
 
 // Prevent splash screen from auto-hiding
 SplashScreen.preventAutoHideAsync();
@@ -39,12 +42,68 @@ const queryClient = new QueryClient({
 
 function AppContent() {
   const theme = useAppTheme();
-  const { isReady, isMemoryFallback, error, bibleRepository, retry } = useDatabase();
+  const {
+    isReady,
+    isMemoryFallback,
+    error,
+    bibleRepository,
+    favoritesRepository,
+    readingPlanRepository,
+    quizRepository,
+    retry,
+  } = useDatabase();
   const hydrateAuth = useAuthStore((s) => s.hydrateAuth);
+  const refreshSession = useAuthStore((s) => s.refreshSession);
+  const setLastSyncedAt = useAuthStore((s) => s.setLastSyncedAt);
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  const userId = useAuthStore((s) => s.user?.id ?? null);
 
   useEffect(() => {
-    void hydrateAuth();
-  }, [hydrateAuth]);
+    void hydrateAuth().then(() => {
+      if (useAuthStore.getState().isAuthenticated) {
+        void refreshSession();
+      }
+    });
+  }, [hydrateAuth, refreshSession]);
+
+  // Auto-drain offline queue when returning to foreground or coming back online
+  useEffect(() => {
+    if (!isReady || !isAuthenticated || !userId || !favoritesRepository || !readingPlanRepository) {
+      return;
+    }
+
+    const triggerAutoDrain = () => {
+      if (offlineQueue.length === 0) return;
+      void drainOfflineSyncQueue(userId, {
+        apiClient: api,
+        queue: offlineQueue,
+        favoritesRepo: favoritesRepository,
+        readingPlanRepo: readingPlanRepository,
+        quizRepo: quizRepository,
+        onSyncedAt: setLastSyncedAt,
+      }).catch(() => {});
+    };
+
+    triggerAutoDrain();
+
+    const appStateSub = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'active') {
+        triggerAutoDrain();
+      }
+    });
+
+    const handleOnline = () => triggerAutoDrain();
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+      window.addEventListener('online', handleOnline);
+    }
+
+    return () => {
+      appStateSub.remove();
+      if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
+        window.removeEventListener('online', handleOnline);
+      }
+    };
+  }, [isReady, isAuthenticated, userId, favoritesRepository, readingPlanRepository, quizRepository, setLastSyncedAt]);
 
   useEffect(() => {
     if (isReady && bibleRepository) {

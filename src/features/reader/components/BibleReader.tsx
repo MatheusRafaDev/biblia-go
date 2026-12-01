@@ -71,6 +71,16 @@ export function BibleReader() {
   const { data: favorites } = useChapterFavorites();
 
   const scrollViewRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const versesListOffsetRef = useRef(0);
+  const verseYPositionsRef = useRef<Record<number, number>>({});
+
+  const scrollToVerseNumber = (verseNum: number) => {
+    const relativeY = verseYPositionsRef.current[verseNum];
+    if (relativeY !== undefined) {
+      const targetY = Math.max(0, versesListOffsetRef.current + relativeY - 88);
+      scrollViewRef.current?.scrollTo({ y: targetY, animated: true });
+    }
+  };
 
   const favoritesMap = useMemo(() => {
     const map = new Map<number, { color: string | null; note: string | null }>();
@@ -87,7 +97,17 @@ export function BibleReader() {
     return Math.max(1, estimateReadingTimeMinutes(verses));
   }, [verses]);
 
-  // Clear target verse highlight after 3.5s
+  // Auto-scroll to targetVerse or activeAudioVerse, and clear highlight after 3.5s
+  useEffect(() => {
+    const focusVerse = targetVerse ?? activeAudioVerse;
+    if (focusVerse && verses && verses.length > 0) {
+      const scrollTimer = setTimeout(() => {
+        scrollToVerseNumber(focusVerse);
+      }, 120);
+      return () => clearTimeout(scrollTimer);
+    }
+  }, [targetVerse, activeAudioVerse, verses]);
+
   useEffect(() => {
     if (targetVerse) {
       const timer = setTimeout(() => {
@@ -97,10 +117,13 @@ export function BibleReader() {
     }
   }, [targetVerse, clearTargetVerse]);
 
-  // Scroll to top when book or chapter changes
+  // Reset verse layout map and scroll to top when book or chapter changes (unless jumping to a target verse)
   useEffect(() => {
-    scrollViewRef.current?.scrollTo({ y: 0, animated: false });
-  }, [currentBook.id, currentChapter]);
+    verseYPositionsRef.current = {};
+    if (!targetVerse) {
+      scrollViewRef.current?.scrollTo({ y: 0, animated: false });
+    }
+  }, [currentBook.id, currentChapter, targetVerse]);
 
   // Seamless chapter navigation (crosses book boundaries)
   const handlePrevChapter = () => {
@@ -251,19 +274,33 @@ export function BibleReader() {
           </View>
 
           {/* Verses Flow */}
-          <View style={styles.versesList}>
+          <View
+            style={styles.versesList}
+            onLayout={(e) => {
+              versesListOffsetRef.current = e.nativeEvent.layout.y;
+            }}
+          >
             {verses.map((v) => {
               const favInfo = favoritesMap.get(v.verse);
               return (
-                <VerseItem
+                <View
                   key={v.verse}
-                  verseNumber={v.verse}
-                  text={v.text}
-                  isFavorited={favoritesMap.has(v.verse)}
-                  highlightColor={favInfo?.color}
-                  note={favInfo?.note}
-                  isTarget={targetVerse === v.verse || activeAudioVerse === v.verse}
-                />
+                  onLayout={(e) => {
+                    verseYPositionsRef.current[v.verse] = e.nativeEvent.layout.y;
+                    if (targetVerse === v.verse) {
+                      scrollToVerseNumber(v.verse);
+                    }
+                  }}
+                >
+                  <VerseItem
+                    verseNumber={v.verse}
+                    text={v.text}
+                    isFavorited={favoritesMap.has(v.verse)}
+                    highlightColor={favInfo?.color}
+                    note={favInfo?.note}
+                    isTarget={targetVerse === v.verse || activeAudioVerse === v.verse}
+                  />
+                </View>
               );
             })}
           </View>

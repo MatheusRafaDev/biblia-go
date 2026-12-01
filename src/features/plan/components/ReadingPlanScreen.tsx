@@ -12,8 +12,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useAppTheme } from '@/src/shared/hooks/useTheme';
+import { fonts } from '@/src/shared/constants/typography';
 import { Card } from '@/src/shared/components/Card';
-import { BibleGoLogo } from '@/src/shared/components/BibleGoLogo';
 import { useReaderStore } from '@/src/shared/stores/useReaderStore';
 import {
   useReadingPlans,
@@ -99,18 +99,42 @@ export function ReadingPlanScreen() {
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={[styles.container, { backgroundColor: theme.colors.background }]}>
-      {/* Top Header */}
+      {/* Top Editorial Header */}
       <View style={[styles.header, { borderBottomColor: theme.colors.border }]}>
-        <BibleGoLogo size="sm" variant="horizontal" showSubtitle={false} />
+        <View>
+          <Text
+            style={{
+              fontFamily: fonts.uiExtraBold,
+              fontSize: 11,
+              letterSpacing: 1.6,
+              color: theme.colors.gold,
+            }}
+          >
+            JORNADA DIÁRIA
+          </Text>
+          <Text
+            style={{
+              fontFamily: fonts.displayMedium,
+              fontSize: 30,
+              color: theme.colors.text,
+              letterSpacing: -0.3,
+            }}
+          >
+            Planos
+          </Text>
+        </View>
         <TouchableOpacity
-          style={[styles.newPlanBtn, { backgroundColor: theme.colors.surfaceMuted, borderColor: theme.colors.gold }]}
+          style={[
+            styles.newPlanBtn,
+            { backgroundColor: theme.colors.goldBg, borderColor: theme.colors.goldBorder, borderRadius: 22, minHeight: 44, paddingHorizontal: 14 },
+          ]}
           onPress={() => setCreatePlanModalVisible(true)}
           accessibilityRole="button"
           accessibilityLabel="Criar novo plano de leitura personalizado"
         >
-          <Ionicons name="add" size={18} color={theme.colors.gold} />
-          <Text style={[styles.newPlanBtnText, { color: theme.colors.gold, fontFamily: 'Nunito_700Bold' }]}>
-            Novo Plano
+          <Ionicons name="add" size={18} color={theme.colors.goldText} />
+          <Text style={[styles.newPlanBtnText, { color: theme.colors.goldText, fontFamily: fonts.uiExtraBold }]}>
+            Novo plano
           </Text>
         </TouchableOpacity>
       </View>

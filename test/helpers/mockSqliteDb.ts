@@ -293,13 +293,18 @@ export class MockSqliteDb implements ISqliteDb {
     }
 
     if (s.startsWith('INSERT INTO quiz_progress')) {
-      const [category, score, total_questions] = params as [string, number, number];
+      const [category, score, total_questions, played_at] = params as [
+        string,
+        number,
+        number,
+        string | undefined,
+      ];
       const item = {
         id: this.nextQuizId++,
         category,
         score,
         total_questions,
-        played_at: new Date().toISOString(),
+        played_at: played_at ?? new Date().toISOString(),
       };
       this.quizProgress.push(item);
       return { changes: 1, lastInsertRowId: item.id };

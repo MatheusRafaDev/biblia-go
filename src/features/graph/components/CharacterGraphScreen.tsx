@@ -13,6 +13,7 @@ import Svg, { Line } from 'react-native-svg';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useAppTheme } from '@/src/shared/hooks/useTheme';
+import { fonts } from '@/src/shared/constants/typography';
 import { Card } from '@/src/shared/components/Card';
 import { useReaderStore } from '@/src/shared/stores/useReaderStore';
 import { copyOrShareText } from '@/src/shared/utils/clipboardHelper';
@@ -127,14 +128,32 @@ export function CharacterGraphScreen() {
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={[styles.container, { backgroundColor: theme.colors.background }]}>
-      {/* Top Header */}
+      {/* Top Editorial Header with Back Navigation */}
       <View style={[styles.header, { borderBottomColor: theme.colors.border }]}>
+        <TouchableOpacity
+          style={{
+            width: 44,
+            height: 44,
+            borderRadius: 22,
+            borderWidth: 1,
+            borderColor: theme.colors.border,
+            backgroundColor: theme.colors.surface,
+            alignItems: 'center',
+            justifyContent: 'center',
+            marginRight: 10,
+          }}
+          onPress={() => router.push('/(tabs)/explore')}
+          accessibilityRole="button"
+          accessibilityLabel="Voltar para Explorar"
+        >
+          <Ionicons name="chevron-back" size={20} color={theme.colors.text} />
+        </TouchableOpacity>
         <View style={styles.headerTitleGroup}>
-          <Text style={[styles.title, { color: theme.colors.text, fontFamily: 'Nunito_800ExtraBold' }]}>
-            Genealogias & Personagens
+          <Text style={[styles.title, { color: theme.colors.text, fontFamily: fonts.displayMedium, fontSize: 24 }]}>
+            Linhagens & Personagens
           </Text>
-          <Text style={[styles.sub, { color: theme.colors.textMuted, fontFamily: 'Nunito_400Regular' }]}>
-            Linhagem sagrada e personagens ilustrados de Adão a Jesus Cristo
+          <Text style={[styles.sub, { color: theme.colors.textMuted, fontFamily: fonts.uiRegular }]}>
+            De Adão a Jesus Cristo
           </Text>
         </View>
 

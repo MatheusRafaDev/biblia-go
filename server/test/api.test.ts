@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { buildApp } from '../src/app.js';
 import { FastifyInstance } from 'fastify';
 
@@ -27,6 +27,7 @@ describe('Fastify Backend API Integration Tests', () => {
       expect(body.status).toBe('ok');
       expect(body.service).toBe('biblia-go-server');
       expect(body.database).toBe('ok');
+      expect(body.schemaVersion).toBeGreaterThanOrEqual(3);
       expect(body.environment).toBe('test');
       expect(body.uptimeSeconds).toBeGreaterThanOrEqual(0);
 
@@ -205,6 +206,70 @@ describe('Fastify Backend API Integration Tests', () => {
       expect(body.user.id).toBe(registeredUserId);
       expect(body.user.email).toBe('dev@bibliago.com');
       expect(body.user.name).toBe('Dev Back-end');
+    });
+
+    it('POST /api/auth/refresh - deve renovar token JWT para usuário autenticado', async () => {
+      const res = await app.inject({
+        method: 'POST',
+        url: '/api/auth/refresh',
+        headers: {
+          authorization: `Bearer ${userToken}`,
+        },
+      });
+
+      expect(res.statusCode).toBe(200);
+      const body = JSON.parse(res.payload);
+      expect(body.token).toBeDefined();
+      expect(body.user.id).toBe(registeredUserId);
+    });
+
+    it('PATCH /api/auth/password e DELETE /api/auth/me - deve alterar senha e excluir conta com cascata', async () => {
+      const reg = await app.inject({
+        method: 'POST',
+        url: '/api/auth/register',
+        payload: {
+          name: 'Conta Temporária',
+          email: 'temp-delete@bibliago.com',
+          password: 'senhaInicial123',
+        },
+      });
+      const { token } = JSON.parse(reg.payload);
+
+      // Rejeita senha atual errada
+      const wrongPass = await app.inject({
+        method: 'PATCH',
+        url: '/api/auth/password',
+        headers: { authorization: `Bearer ${token}` },
+        payload: { currentPassword: 'errada', newPassword: 'novaSenha456' },
+      });
+      expect(wrongPass.statusCode).toBe(401);
+
+      // Altera senha com sucesso
+      const okPass = await app.inject({
+        method: 'PATCH',
+        url: '/api/auth/password',
+        headers: { authorization: `Bearer ${token}` },
+        payload: { currentPassword: 'senhaInicial123', newPassword: 'novaSenha456' },
+      });
+      expect(okPass.statusCode).toBe(200);
+
+      // Exclui conta confirmando a nova senha
+      const delRes = await app.inject({
+        method: 'DELETE',
+        url: '/api/auth/me',
+        headers: { authorization: `Bearer ${token}` },
+        payload: { password: 'novaSenha456' },
+      });
+      expect(delRes.statusCode).toBe(200);
+      expect(JSON.parse(delRes.payload).deleted).toBe(true);
+
+      // Conta removida retorna 404 em /me
+      const afterDel = await app.inject({
+        method: 'GET',
+        url: '/api/auth/me',
+        headers: { authorization: `Bearer ${token}` },
+      });
+      expect(afterDel.statusCode).toBe(404);
     });
   });
 
@@ -444,6 +509,54 @@ describe('Fastify Backend API Integration Tests', () => {
       expect(deletedState[0].deleted).toBe(true);
     });
 
+    it('POST /api/sync - deve sincronizar planos customizados e histórico de quiz sem duplicar', async () => {
+      const playedAt = '2026-07-01T14:00:00.000Z';
+      const payload = {
+        favorites: [],
+        readingProgress: [],
+        customPlans: [
+          {
+            id: 'custom_evangelhos_14',
+            title: 'Evangelhos em 14 dias',
+            description: 'Leitura focada nos Evangelhos',
+            totalDays: 14,
+            readings: [{ day: 1, passage: 'Mateus 1-4' }],
+            updatedAt: '2026-07-01T14:00:00.000Z',
+          },
+        ],
+        quizScores: [
+          {
+            category: 'Evangelhos',
+            score: 90,
+            totalQuestions: 10,
+            playedAt,
+          },
+        ],
+      };
+
+      const res1 = await app.inject({
+        method: 'POST',
+        url: '/api/sync',
+        headers: { authorization: `Bearer ${testUserToken}` },
+        payload,
+      });
+      expect(res1.statusCode).toBe(200);
+
+      // Enviar novamente o mesmo quizScore não deve duplicar
+      const res2 = await app.inject({
+        method: 'POST',
+        url: '/api/sync',
+        headers: { authorization: `Bearer ${testUserToken}` },
+        payload,
+      });
+      expect(res2.statusCode).toBe(200);
+      const body2 = JSON.parse(res2.payload);
+      expect(body2.cloudState.customPlans).toHaveLength(1);
+      expect(body2.cloudState.customPlans[0].id).toBe('custom_evangelhos_14');
+      expect(body2.cloudState.quizScores).toHaveLength(1);
+      expect(body2.cloudState.quizScores[0].score).toBe(90);
+    });
+
     it('POST /api/sync - deve rejeitar payload com parâmetros inválidos (400)', async () => {
       const res = await app.inject({
         method: 'POST',
@@ -511,6 +624,28 @@ describe('Fastify Backend API Integration Tests', () => {
       expect(results[0].verse).toBe(1);
     });
 
+    it('GET /api/search/fts e fallback FTS5 no /semantic - devem localizar versículos indexados no servidor', async () => {
+      const ftsRes = await app.inject({
+        method: 'GET',
+        url: `/api/search/fts?q=${encodeURIComponent('lâmpada pés')}`,
+      });
+      expect(ftsRes.statusCode).toBe(200);
+      const ftsBody = JSON.parse(ftsRes.payload);
+      expect(ftsBody.length).toBeGreaterThanOrEqual(1);
+      expect(ftsBody[0].bookName).toBe('Salmos');
+      expect(ftsBody[0].chapter).toBe(119);
+      expect(ftsBody[0].verse).toBe(105);
+
+      const semFallback = await app.inject({
+        method: 'GET',
+        url: `/api/search/semantic?q=${encodeURIComponent('lâmpada pés')}`,
+      });
+      expect(semFallback.statusCode).toBe(200);
+      const semBody = JSON.parse(semFallback.payload);
+      expect(semBody.length).toBeGreaterThanOrEqual(1);
+      expect(semBody[0].chapter).toBe(119);
+    });
+
     it('GET /api/search/semantic - deve rejeitar termo vazio com 400', async () => {
       const res = await app.inject({
         method: 'GET',
@@ -574,6 +709,62 @@ describe('Fastify Backend API Integration Tests', () => {
       expect(res.statusCode).toBe(400);
       const body = JSON.parse(res.payload);
       expect(body.error).toBe('Requisição inválida');
+    });
+
+    it('POST /api/ai/chat - deve usar Gemini RAG quando GEMINI_API_KEY estiver configurada e cair para temático em falha', async () => {
+      const previousKey = process.env.GEMINI_API_KEY;
+      process.env.GEMINI_API_KEY = 'fake-test-gemini-key';
+
+      const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            candidates: [
+              {
+                content: {
+                  parts: [
+                    {
+                      text: 'Em Filipenses 4:6, Paulo nos encoraja a entregar toda ansiedade a Deus em oração com gratidão.',
+                    },
+                  ],
+                },
+              },
+            ],
+          }),
+          { status: 200 }
+        )
+      );
+
+      try {
+        const resRag = await app.inject({
+          method: 'POST',
+          url: '/api/ai/chat',
+          payload: { question: 'Como lidar com ansiedade?' },
+        });
+        expect(resRag.statusCode).toBe(200);
+        const bodyRag = JSON.parse(resRag.payload);
+        expect(bodyRag.mode).toBe('rag');
+        expect(bodyRag.answer).toContain('Filipenses 4:6');
+        expect(bodyRag.citations.length).toBeGreaterThan(0);
+
+        // Fallback gracioso quando a API Gemini falha
+        fetchSpy.mockResolvedValueOnce(new Response('Service Unavailable', { status: 503 }));
+        const resFallback = await app.inject({
+          method: 'POST',
+          url: '/api/ai/chat',
+          payload: { question: 'Como lidar com ansiedade?' },
+        });
+        expect(resFallback.statusCode).toBe(200);
+        const bodyFallback = JSON.parse(resFallback.payload);
+        expect(bodyFallback.mode).toBe('thematic');
+        expect(bodyFallback.citations.length).toBeGreaterThan(0);
+      } finally {
+        fetchSpy.mockRestore();
+        if (previousKey === undefined) {
+          delete process.env.GEMINI_API_KEY;
+        } else {
+          process.env.GEMINI_API_KEY = previousKey;
+        }
+      }
     });
   });
 });

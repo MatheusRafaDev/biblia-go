@@ -29,6 +29,8 @@ const rawEnvSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   CORS_ORIGINS: z.string().optional(),
   TRUST_PROXY: booleanEnvSchema,
+  GEMINI_API_KEY: z.string().optional(),
+  GEMINI_MODEL: z.string().default('gemini-2.5-flash'),
 });
 
 export interface ServerEnv {
@@ -39,6 +41,8 @@ export interface ServerEnv {
   NODE_ENV: 'development' | 'test' | 'production';
   CORS_ORIGINS: string[];
   TRUST_PROXY: boolean;
+  GEMINI_API_KEY: string | null;
+  GEMINI_MODEL: string;
 }
 
 export function parseEnv(raw: NodeJS.ProcessEnv = process.env): ServerEnv {
@@ -74,6 +78,8 @@ export function parseEnv(raw: NodeJS.ProcessEnv = process.env): ServerEnv {
     NODE_ENV: parsed.NODE_ENV,
     CORS_ORIGINS: corsOrigins,
     TRUST_PROXY: parsed.TRUST_PROXY,
+    GEMINI_API_KEY: parsed.GEMINI_API_KEY?.trim() || null,
+    GEMINI_MODEL: parsed.GEMINI_MODEL.trim() || 'gemini-2.5-flash',
   };
 }
 

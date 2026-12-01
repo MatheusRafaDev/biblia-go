@@ -9,6 +9,7 @@ import { useReaderStore } from '@/src/shared/stores/useReaderStore';
 import { copyToClipboard } from '@/src/shared/utils/clipboardHelper';
 import { useCurrentBook, useToggleFavorite, useUpdateFavoriteNote } from '../hooks/useBibleReader';
 import { getCrossReferences } from '../data/crossReferences';
+import { isRedLetterVerse } from '../data/redLetterVerses';
 import { VerseShareCardModal } from './VerseShareCardModal';
 
 interface VerseItemProps {
@@ -44,19 +45,6 @@ function resolveHighlightBg(color: string | null | undefined, isDark: boolean): 
   return isDark ? `${color}35` : color;
 }
 
-// Lightweight red-letter detection for well-known direct words of Jesus in the 4 Gospels (books 40–43)
-function isGospelRedLetterVerse(bookId: number, text: string): boolean {
-  if (bookId < 40 || bookId > 43) return false;
-  return (
-    /em verdade,? em verdade/i.test(text) ||
-    /vinde a mim/i.test(text) ||
-    /eu sou o caminho|eu sou o pão|eu sou a luz|eu sou o bom pastor|eu sou a ressurreição|eu sou a videira/i.test(text) ||
-    /bem-aventurados os/i.test(text) ||
-    /deixo-vos a paz/i.test(text) ||
-    /pai nosso/i.test(text)
-  );
-}
-
 function VerseItemComponent({
   verseNumber,
   text,
@@ -86,7 +74,7 @@ function VerseItemComponent({
   const crossRefs = getCrossReferences(currentBook.id, currentChapter, verseNumber);
   const activeColor = highlightColor || (isFavorited ? VERSE_HIGHLIGHTS[0].color : undefined);
   const resolvedHighlightBg = resolveHighlightBg(activeColor, theme.isDark);
-  const useRedLetter = redLetterEnabled && isGospelRedLetterVerse(currentBook.id, text);
+  const useRedLetter = redLetterEnabled && isRedLetterVerse(currentBook.id, currentChapter, verseNumber);
 
   const handleColorSelect = (color: string) => {
     toggleFavoriteMutation.mutate({ verse: verseNumber, color });

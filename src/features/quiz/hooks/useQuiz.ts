@@ -1,5 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useQuizRepository } from '@/src/shared/db/client';
+import { useAuthStore } from '@/src/shared/stores/useAuthStore';
+import { offlineQueue } from '@/src/shared/api/offlineQueue';
 
 export function useQuizHistory() {
   const repo = useQuizRepository();
@@ -31,7 +33,20 @@ export function useSaveQuizResult() {
       score: number;
       totalQuestions: number;
     }) => {
-      return repo.saveResult(category, score, totalQuestions);
+      const id = await repo.saveResult(category, score, totalQuestions);
+      if (useAuthStore.getState().isAuthenticated) {
+        offlineQueue.enqueue('SYNC_PUSH', {
+          quizScores: [
+            {
+              category,
+              score,
+              totalQuestions,
+              playedAt: new Date().toISOString(),
+            },
+          ],
+        });
+      }
+      return id;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['quiz-history'] });

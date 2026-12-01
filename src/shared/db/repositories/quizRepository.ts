@@ -17,6 +17,13 @@ export interface QuizStats {
 export interface IQuizRepository {
   saveResult(category: string, score: number, totalQuestions: number): Promise<number>;
   getHistory(): Promise<DbQuizResult[]>;
+  getAllResults(): Promise<DbQuizResult[]>;
+  applyCloudQuizResult(
+    category: string,
+    score: number,
+    totalQuestions: number,
+    playedAt: string
+  ): Promise<void>;
   getStats(): Promise<QuizStats>;
   clearHistory(): Promise<void>;
 }
@@ -41,6 +48,41 @@ export class QuizRepository implements IQuizRepository {
        ORDER BY id DESC 
        LIMIT 20;`
     );
+  }
+
+  async getAllResults(): Promise<DbQuizResult[]> {
+    return this.db.getAllAsync<DbQuizResult>(
+      `SELECT id, category, score, total_questions, played_at 
+       FROM quiz_progress 
+       ORDER BY id ASC;`
+    );
+  }
+
+  async applyCloudQuizResult(
+    category: string,
+    score: number,
+    totalQuestions: number,
+    playedAt: string
+  ): Promise<void> {
+    const existing = await this.db.getFirstAsync<{ id: number }>(
+      `SELECT id FROM quiz_progress
+       WHERE category = ? AND score = ? AND total_questions = ? AND played_at = ?;`,
+      category,
+      score,
+      totalQuestions,
+      playedAt
+    );
+
+    if (!existing) {
+      await this.db.runAsync(
+        `INSERT INTO quiz_progress (category, score, total_questions, played_at)
+         VALUES (?, ?, ?, ?);`,
+        category,
+        score,
+        totalQuestions,
+        playedAt
+      );
+    }
   }
 
   async getStats(): Promise<QuizStats> {
@@ -76,4 +118,3 @@ export class QuizRepository implements IQuizRepository {
     await this.db.runAsync(`DELETE FROM quiz_progress;`);
   }
 }
-

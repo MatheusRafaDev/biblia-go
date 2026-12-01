@@ -9,7 +9,7 @@ import { authRoutes } from './modules/auth/auth.routes.js';
 import { syncRoutes } from './modules/sync/sync.routes.js';
 import { searchRoutes } from './modules/search/search.routes.js';
 import { aiRoutes } from './modules/ai/ai.routes.js';
-import { getDatabase } from './db/client.js';
+import { getDatabase, getSchemaVersion } from './db/client.js';
 
 declare module 'fastify' {
   interface FastifyInstance {
@@ -147,7 +147,8 @@ export function buildApp(options: AppOptions = {}): FastifyInstance {
     return {
       status: dbStatus === 'ok' ? 'ok' : 'degraded',
       service: 'biblia-go-server',
-      version: '1.1.0',
+      version: '2.0.0',
+      schemaVersion: dbStatus === 'ok' ? getSchemaVersion() : 0,
       database: dbStatus,
       environment: env.NODE_ENV,
       timestamp: new Date().toISOString(),

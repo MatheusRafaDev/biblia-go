@@ -3,8 +3,10 @@ import {
   View,
   Text,
   TouchableOpacity,
+  TextInput,
   ScrollView,
   StyleSheet,
+  ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -12,6 +14,7 @@ import { useAppTheme, useThemeStore, ColorModePreference } from '@/src/shared/ho
 import { fonts } from '@/src/shared/constants/typography';
 import { useAuthStore } from '@/src/shared/stores/useAuthStore';
 import { useReaderStore } from '@/src/shared/stores/useReaderStore';
+import { api } from '@/src/shared/api/client';
 import { offlineQueue } from '@/src/shared/api/offlineQueue';
 import { BibleGoLogo } from '@/src/shared/components/BibleGoLogo';
 import { CloudSyncModal } from '@/src/features/reader/components/CloudSyncModal';
@@ -41,6 +44,53 @@ export function ProfileScreen() {
   const [cloudModalVisible, setCloudModalVisible] = useState(false);
   const [translationModalVisible, setTranslationModalVisible] = useState(false);
   const [favoritesModalVisible, setFavoritesModalVisible] = useState(false);
+  const [accountAction, setAccountAction] = useState<'none' | 'password' | 'delete'>('none');
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [deletePassword, setDeletePassword] = useState('');
+  const [accountBusy, setAccountBusy] = useState(false);
+  const [accountFeedback, setAccountFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+
+  const handleChangePassword = async () => {
+    setAccountBusy(true);
+    setAccountFeedback(null);
+    try {
+      const res = await api.changePassword(currentPassword, newPassword);
+      setCurrentPassword('');
+      setNewPassword('');
+      setAccountAction('none');
+      setAccountFeedback({ type: 'ok', text: res.message });
+    } catch (err) {
+      setAccountFeedback({
+        type: 'err',
+        text: err instanceof Error ? err.message : 'Erro ao alterar senha.',
+      });
+    } finally {
+      setAccountBusy(false);
+    }
+  };
+
+  const handleDeleteAccount = async () => {
+    setAccountBusy(true);
+    setAccountFeedback(null);
+    try {
+      await api.deleteAccount(deletePassword);
+      setDeletePassword('');
+      setAccountAction('none');
+      logout();
+      setAccountFeedback({
+        type: 'ok',
+        text: 'Sua conta e dados em nuvem foram excluídos permanentemente.',
+      });
+    } catch (err) {
+      setAccountFeedback({
+        type: 'err',
+        text: err instanceof Error ? err.message : 'Erro ao excluir conta.',
+      });
+    } finally {
+      setAccountBusy(false);
+    }
+  };
 
   const pendingQueueCount = useSyncExternalStore(
     (onChange) => offlineQueue.subscribe(() => onChange()),
@@ -379,6 +429,181 @@ export function ProfileScreen() {
           </View>
         </View>
 
+        {/* Account Security & Deletion (App Store / Google Play Compliance) */}
+        {accountFeedback && (
+          <View
+            style={[
+              styles.feedbackBanner,
+              {
+                backgroundColor:
+                  accountFeedback.type === 'ok'
+                    ? theme.colors.cardPastelGreen
+                    : theme.colors.cardPastelCoral,
+                borderColor: theme.colors.border,
+              },
+            ]}
+          >
+            <Text
+              style={[
+                styles.feedbackText,
+                {
+                  color:
+                    accountFeedback.type === 'ok'
+                      ? theme.colors.cardPastelGreenText
+                      : theme.colors.wine,
+                },
+              ]}
+            >
+              {accountFeedback.text}
+            </Text>
+          </View>
+        )}
+
+        {isAuthenticated && (
+          <View style={styles.sectionBlock}>
+            <Text style={[styles.sectionEyebrow, { color: theme.colors.textMuted }]}>
+              SEGURANÇA DA CONTA
+            </Text>
+            <View
+              style={[
+                styles.card,
+                { backgroundColor: theme.colors.surface, borderColor: theme.colors.border },
+              ]}
+            >
+              <TouchableOpacity
+                style={styles.prefRow}
+                onPress={() => {
+                  setAccountFeedback(null);
+                  setAccountAction((prev) => (prev === 'password' ? 'none' : 'password'));
+                }}
+                accessibilityRole="button"
+                accessibilityLabel="Alterar senha da conta"
+              >
+                <View style={styles.listRowLeft}>
+                  <Ionicons name="key-outline" size={20} color={theme.colors.gold} />
+                  <Text style={[styles.prefLabel, { color: theme.colors.text }]}>Alterar senha</Text>
+                </View>
+                <Ionicons
+                  name={accountAction === 'password' ? 'chevron-up' : 'chevron-down'}
+                  size={18}
+                  color={theme.colors.textMuted}
+                />
+              </TouchableOpacity>
+
+              {accountAction === 'password' && (
+                <View style={styles.accountFormBox}>
+                  <TextInput
+                    placeholder="Senha atual"
+                    placeholderTextColor={theme.colors.textMuted}
+                    secureTextEntry
+                    value={currentPassword}
+                    onChangeText={setCurrentPassword}
+                    style={[
+                      styles.accountInput,
+                      {
+                        color: theme.colors.text,
+                        borderColor: theme.colors.border,
+                        backgroundColor: theme.colors.surfaceMuted,
+                      },
+                    ]}
+                  />
+                  <TextInput
+                    placeholder="Nova senha (mínimo 6 caracteres)"
+                    placeholderTextColor={theme.colors.textMuted}
+                    secureTextEntry
+                    value={newPassword}
+                    onChangeText={setNewPassword}
+                    style={[
+                      styles.accountInput,
+                      {
+                        color: theme.colors.text,
+                        borderColor: theme.colors.border,
+                        backgroundColor: theme.colors.surfaceMuted,
+                      },
+                    ]}
+                  />
+                  <TouchableOpacity
+                    style={[styles.primaryPillBtn, { backgroundColor: theme.colors.gold }]}
+                    onPress={handleChangePassword}
+                    disabled={accountBusy || !currentPassword || newPassword.length < 6}
+                    accessibilityRole="button"
+                  >
+                    {accountBusy ? (
+                      <ActivityIndicator size="small" color={theme.colors.onGold} />
+                    ) : (
+                      <Text style={[styles.primaryPillText, { color: theme.colors.onGold }]}>
+                        Salvar nova senha
+                      </Text>
+                    )}
+                  </TouchableOpacity>
+                </View>
+              )}
+
+              <View style={[styles.rowDivider, { backgroundColor: theme.colors.border }]} />
+
+              <TouchableOpacity
+                style={styles.prefRow}
+                onPress={() => {
+                  setAccountFeedback(null);
+                  setAccountAction((prev) => (prev === 'delete' ? 'none' : 'delete'));
+                }}
+                accessibilityRole="button"
+                accessibilityLabel="Excluir conta permanentemente"
+              >
+                <View style={styles.listRowLeft}>
+                  <Ionicons name="trash-outline" size={20} color={theme.colors.wine} />
+                  <Text style={[styles.prefLabel, { color: theme.colors.wine }]}>
+                    Excluir conta permanentemente
+                  </Text>
+                </View>
+                <Ionicons
+                  name={accountAction === 'delete' ? 'chevron-up' : 'chevron-down'}
+                  size={18}
+                  color={theme.colors.wine}
+                />
+              </TouchableOpacity>
+
+              {accountAction === 'delete' && (
+                <View style={styles.accountFormBox}>
+                  <Text style={[styles.prefSub, { color: theme.colors.textSecondary }]}>
+                    Esta ação apaga permanentemente sua conta e todos os dados salvos na nuvem.
+                    Digite sua senha para confirmar:
+                  </Text>
+                  <TextInput
+                    placeholder="Confirme sua senha"
+                    placeholderTextColor={theme.colors.textMuted}
+                    secureTextEntry
+                    value={deletePassword}
+                    onChangeText={setDeletePassword}
+                    style={[
+                      styles.accountInput,
+                      {
+                        color: theme.colors.text,
+                        borderColor: theme.colors.wine,
+                        backgroundColor: theme.colors.surfaceMuted,
+                      },
+                    ]}
+                  />
+                  <TouchableOpacity
+                    style={[styles.primaryPillBtn, { backgroundColor: theme.colors.wine }]}
+                    onPress={handleDeleteAccount}
+                    disabled={accountBusy || !deletePassword}
+                    accessibilityRole="button"
+                  >
+                    {accountBusy ? (
+                      <ActivityIndicator size="small" color="#FFFFFF" />
+                    ) : (
+                      <Text style={[styles.primaryPillText, { color: '#FFFFFF' }]}>
+                        Confirmar exclusão da conta
+                      </Text>
+                    )}
+                  </TouchableOpacity>
+                </View>
+              )}
+            </View>
+          </View>
+        )}
+
         {/* Footer Brand */}
         <View style={styles.footerBrand}>
           <BibleGoLogo size="sm" variant="horizontal" showSubtitle />
@@ -620,5 +845,27 @@ const styles = StyleSheet.create({
   versionText: {
     fontFamily: fonts.uiSemiBold,
     fontSize: 12,
+  },
+  feedbackBanner: {
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderRadius: 14,
+    borderWidth: 1,
+  },
+  feedbackText: {
+    fontFamily: fonts.uiBold,
+    fontSize: 13,
+  },
+  accountFormBox: {
+    gap: 10,
+    paddingTop: 4,
+  },
+  accountInput: {
+    minHeight: 44,
+    borderRadius: 12,
+    borderWidth: 1,
+    paddingHorizontal: 14,
+    fontFamily: fonts.uiRegular,
+    fontSize: 14,
   },
 });

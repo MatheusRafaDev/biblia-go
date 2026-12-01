@@ -91,6 +91,9 @@ export function resolveDefaultApiUrl(override?: ApiUrlResolverEnv): string {
 export interface IApiClient {
   login(email: string, password: string): Promise<AuthResponse>;
   register(name: string, email: string, password: string): Promise<AuthResponse>;
+  refreshToken(): Promise<AuthResponse>;
+  changePassword(currentPassword: string, newPassword: string): Promise<{ success: boolean; message: string }>;
+  deleteAccount(password: string): Promise<{ deleted: boolean; message: string }>;
   semanticSearch(query: string, limit?: number): Promise<SemanticSearchResult[]>;
   askAiAssistant(question: string, contextPassage?: string): Promise<RagChatResponse>;
   syncCloudProgress(payload: SyncPayload): Promise<SyncResponse>;
@@ -203,6 +206,66 @@ export class ApiClient implements IApiClient {
       throw new Error((data as { error?: string }).error || 'Erro no cadastro');
     }
     return AuthResponseSchema.parse(data);
+  }
+
+  async refreshToken(): Promise<AuthResponse> {
+    const url = `${this.baseUrl}/auth/refresh`;
+    const res = await this.fetchWithTimeout(url, {
+      method: 'POST',
+      headers: this.getHeaders(true),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error((data as { error?: string }).error || 'Não foi possível renovar a sessão');
+    }
+    return AuthResponseSchema.parse(data);
+  }
+
+  async changePassword(
+    currentPassword: string,
+    newPassword: string
+  ): Promise<{ success: boolean; message: string }> {
+    const url = `${this.baseUrl}/auth/password`;
+    const res = await this.fetchWithTimeout(
+      url,
+      {
+        method: 'PATCH',
+        headers: this.getHeaders(true),
+        body: JSON.stringify({ currentPassword, newPassword }),
+      },
+      { handleUnauthorized: false }
+    );
+    const data = (await res.json().catch(() => ({}))) as {
+      success?: boolean;
+      message?: string;
+      error?: string;
+    };
+    if (!res.ok) {
+      throw new Error(data.error || 'Erro ao alterar senha');
+    }
+    return { success: Boolean(data.success), message: data.message ?? 'Senha alterada com sucesso.' };
+  }
+
+  async deleteAccount(password: string): Promise<{ deleted: boolean; message: string }> {
+    const url = `${this.baseUrl}/auth/me`;
+    const res = await this.fetchWithTimeout(
+      url,
+      {
+        method: 'DELETE',
+        headers: this.getHeaders(true),
+        body: JSON.stringify({ password }),
+      },
+      { handleUnauthorized: false }
+    );
+    const data = (await res.json().catch(() => ({}))) as {
+      deleted?: boolean;
+      message?: string;
+      error?: string;
+    };
+    if (!res.ok) {
+      throw new Error(data.error || 'Erro ao excluir conta');
+    }
+    return { deleted: Boolean(data.deleted), message: data.message ?? 'Conta excluída.' };
   }
 
   async semanticSearch(query: string, limit = 10): Promise<SemanticSearchResult[]> {

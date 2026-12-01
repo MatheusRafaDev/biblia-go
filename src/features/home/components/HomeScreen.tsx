@@ -5,7 +5,6 @@ import {
   TouchableOpacity,
   ScrollView,
   StyleSheet,
-  Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -22,6 +21,7 @@ import {
 } from '@/src/features/plan/hooks/useReadingPlan';
 import { getDailyVerse, formatDailyVerseShare } from '@/src/features/daily/utils/getDailyVerse';
 import { copyOrShareText } from '@/src/shared/utils/clipboardHelper';
+import { speakText, stopSpeaking } from '@/src/shared/utils/speechHelper';
 import { DailyVerseModal } from '@/src/features/daily/components/DailyVerseModal';
 import { AiAssistantModal } from '@/src/features/reader/components/AiAssistantModal';
 
@@ -109,24 +109,22 @@ export function HomeScreen() {
   };
 
   const handleSpeakDailyVerse = () => {
-    if (Platform.OS === 'web' && typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      if (speakingVerse) {
-        window.speechSynthesis.cancel();
-        setSpeakingVerse(false);
-        return;
-      }
-      window.speechSynthesis.cancel();
-      const utterance = new SpeechSynthesisUtterance(
-        `${dailyVerse.text}. ${dailyVerse.bookName}, capítulo ${dailyVerse.chapter}, versículo ${dailyVerse.verse}.`
-      );
-      utterance.lang = 'pt-BR';
-      utterance.onend = () => setSpeakingVerse(false);
-      utterance.onerror = () => setSpeakingVerse(false);
-      setSpeakingVerse(true);
-      window.speechSynthesis.speak(utterance);
+    if (speakingVerse) {
+      void stopSpeaking();
+      setSpeakingVerse(false);
       return;
     }
-    setDailyModalVisible(true);
+
+    setSpeakingVerse(true);
+    void speakText(
+      `${dailyVerse.text}. ${dailyVerse.bookName}, capítulo ${dailyVerse.chapter}, versículo ${dailyVerse.verse}.`,
+      {
+        language: 'pt-BR',
+        onDone: () => setSpeakingVerse(false),
+        onStopped: () => setSpeakingVerse(false),
+        onError: () => setSpeakingVerse(false),
+      }
+    );
   };
 
   const handleShareDailyVerse = async () => {
