@@ -92,7 +92,7 @@ export function ReadingPlanScreen() {
       );
       if (foundBook) {
         goToPassage(foundBook.id, chapter);
-        router.push('/(tabs)');
+        router.push('/(tabs)/bible');
       }
     }
   };

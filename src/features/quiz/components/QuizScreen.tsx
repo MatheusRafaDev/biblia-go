@@ -104,7 +104,7 @@ export function QuizScreen() {
     const parsed = parsePassageReference(reference);
     if (parsed) {
       goToPassage(parsed.book.id, parsed.chapter, parsed.verse);
-      router.push('/(tabs)');
+      router.push('/(tabs)/bible');
     }
   };
 
@@ -266,7 +266,7 @@ export function QuizScreen() {
                     ]}
                     onPress={() => {
                       goToPassage(p.bookId, p.chapter, p.verse);
-                      router.push('/(tabs)');
+                      router.push('/(tabs)/bible');
                     }}
                     accessibilityRole="button"
                     accessibilityLabel={`Ler ${p.ref} no texto bíblico`}

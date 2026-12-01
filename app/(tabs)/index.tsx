@@ -1,6 +1,6 @@
 import React from 'react';
-import { BibleReader } from '@/src/features/reader/components/BibleReader';
+import { HomeScreen } from '@/src/features/home/components/HomeScreen';
 
-export default function ReaderTab() {
-  return <BibleReader />;
+export default function TodayTab() {
+  return <HomeScreen />;
 }

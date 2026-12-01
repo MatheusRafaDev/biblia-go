@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import { router } from 'expo-router';
 import { useAppTheme } from '@/src/shared/hooks/useTheme';
 import { useVerseSearch } from '../hooks/useBibleReader';
 import { useReaderStore } from '@/src/shared/stores/useReaderStore';
@@ -122,11 +123,13 @@ export function SearchModal({ visible, onClose }: SearchModalProps) {
   const handleSelectFts = (item: SearchVerseResult) => {
     goToPassage(item.book_id, item.chapter, item.verse);
     onClose();
+    router.push('/(tabs)/bible');
   };
 
   const handleSelectSemantic = (item: SemanticSearchResult) => {
     goToPassage(item.bookId, item.chapter, item.verse);
     onClose();
+    router.push('/(tabs)/bible');
   };
 
   const handleSelectThemePill = (themeName: string) => {
@@ -376,6 +379,7 @@ export function SearchModal({ visible, onClose }: SearchModalProps) {
             onPress={() => {
               goToPassage(parsedPassage.book.id, parsedPassage.chapter, parsedPassage.verse ?? 1);
               onClose();
+              router.push('/(tabs)/bible');
             }}
             accessibilityRole="button"
             accessibilityLabel={`Ir diretamente para ${parsedPassage.book.name} ${parsedPassage.chapter}${

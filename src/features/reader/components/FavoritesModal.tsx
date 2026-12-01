@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import { router } from 'expo-router';
 import { useAppTheme } from '@/src/shared/hooks/useTheme';
 import { BOOKS_BY_ID } from '@/src/shared/constants/books';
 import { useReaderStore } from '@/src/shared/stores/useReaderStore';
@@ -66,6 +67,7 @@ export function FavoritesModal({ visible, onClose }: FavoritesModalProps) {
   const handleOpenPassage = (item: DbFavorite) => {
     goToPassage(item.book_id, item.chapter, item.verse);
     onClose();
+    router.push('/(tabs)/bible');
   };
 
   const handleStartEditNote = (item: DbFavorite) => {

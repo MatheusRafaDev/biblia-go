@@ -114,7 +114,7 @@ export function CharacterGraphScreen() {
   const handleOpenVerseInReader = (bookId: number, chapter: number, verse: number) => {
     setSelectedCharacter(null);
     goToPassage(bookId, chapter, verse);
-    router.push('/(tabs)');
+    router.push('/(tabs)/bible');
   };
 
   const handleZoomIn = () => {

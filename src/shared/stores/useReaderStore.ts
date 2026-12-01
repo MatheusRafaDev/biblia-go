@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { ISettingsRepository } from '../db/repositories/settingsRepository';
+import { useThemeStore, ColorModePreference } from '../hooks/useTheme';
 
 export interface RecentPassage {
   bookId: number;
@@ -25,6 +26,7 @@ interface ReaderState {
   currentChapter: number;
   fontSize: number;
   fontFamilyPreference: 'serif' | 'sans';
+  redLetterEnabled: boolean;
   targetVerse: number | null;
   recentPassages: RecentPassage[];
   setTranslation: (translation: string) => void;
@@ -32,6 +34,7 @@ interface ReaderState {
   setChapter: (chapter: number) => void;
   setFontSize: (fontSize: number) => void;
   setFontFamilyPreference: (fontFamily: 'serif' | 'sans') => void;
+  setRedLetterEnabled: (enabled: boolean) => void;
   goToPassage: (bookId: number, chapter: number, verse?: number) => void;
   clearTargetVerse: () => void;
   clearRecentPassages: () => void;
@@ -39,12 +42,13 @@ interface ReaderState {
 
 export const useReaderStore = create<ReaderState>((set) => ({
   currentTranslation: 'ACF11',
-  currentBookId: 1, // Gênesis
-  currentChapter: 1,
-  fontSize: 18,
+  currentBookId: 19, // Salmos
+  currentChapter: 23,
+  fontSize: 21,
   fontFamilyPreference: 'serif',
+  redLetterEnabled: true,
   targetVerse: null,
-  recentPassages: [{ bookId: 1, chapter: 1, timestamp: Date.now() }],
+  recentPassages: [{ bookId: 19, chapter: 23, timestamp: Date.now() }],
   setTranslation: (currentTranslation) => set({ currentTranslation }),
   setBook: (currentBookId) =>
     set((state) => ({
@@ -65,6 +69,7 @@ export const useReaderStore = create<ReaderState>((set) => ({
     })),
   setFontSize: (fontSize) => set({ fontSize }),
   setFontFamilyPreference: (fontFamilyPreference) => set({ fontFamilyPreference }),
+  setRedLetterEnabled: (redLetterEnabled) => set({ redLetterEnabled }),
   goToPassage: (bookId, chapter, verse) =>
     set((state) => ({
       currentBookId: bookId,
@@ -86,6 +91,8 @@ export async function initReaderStorePersistence(
       savedChapter,
       savedFontSize,
       savedFontFamily,
+      savedRedLetter,
+      savedThemePref,
       savedRecent,
     ] = await Promise.all([
       settingsRepo.get('current_translation'),
@@ -93,6 +100,8 @@ export async function initReaderStorePersistence(
       settingsRepo.getNumber('current_chapter'),
       settingsRepo.getNumber('font_size'),
       settingsRepo.get('font_family_preference'),
+      settingsRepo.get('red_letter_enabled'),
+      settingsRepo.get('theme_preference'),
       settingsRepo.getObject<RecentPassage[]>('recent_passages'),
     ]);
 
@@ -102,7 +111,14 @@ export async function initReaderStorePersistence(
     if (savedChapter && savedChapter >= 1) updates.currentChapter = savedChapter;
     if (savedFontSize && savedFontSize >= 12 && savedFontSize <= 36) updates.fontSize = savedFontSize;
     if (savedFontFamily === 'serif' || savedFontFamily === 'sans') updates.fontFamilyPreference = savedFontFamily;
+    if (savedRedLetter === 'true' || savedRedLetter === 'false') {
+      updates.redLetterEnabled = savedRedLetter === 'true';
+    }
     if (savedRecent && Array.isArray(savedRecent) && savedRecent.length > 0) updates.recentPassages = savedRecent;
+
+    if (savedThemePref === 'light' || savedThemePref === 'dark' || savedThemePref === 'system') {
+      useThemeStore.setState({ preference: savedThemePref as ColorModePreference });
+    }
 
     if (Object.keys(updates).length > 0) {
       useReaderStore.setState(updates);
@@ -111,7 +127,7 @@ export async function initReaderStorePersistence(
     console.warn('[useReaderStore] Error hydrating settings:', err);
   }
 
-  const unsubscribe = useReaderStore.subscribe((state, prevState) => {
+  const unsubscribeReader = useReaderStore.subscribe((state, prevState) => {
     if (state.currentTranslation !== prevState.currentTranslation) {
       settingsRepo.set('current_translation', state.currentTranslation).catch(() => {});
     }
@@ -127,10 +143,22 @@ export async function initReaderStorePersistence(
     if (state.fontFamilyPreference !== prevState.fontFamilyPreference) {
       settingsRepo.set('font_family_preference', state.fontFamilyPreference).catch(() => {});
     }
+    if (state.redLetterEnabled !== prevState.redLetterEnabled) {
+      settingsRepo.set('red_letter_enabled', String(state.redLetterEnabled)).catch(() => {});
+    }
     if (state.recentPassages !== prevState.recentPassages) {
       settingsRepo.setObject('recent_passages', state.recentPassages).catch(() => {});
     }
   });
 
-  return unsubscribe;
+  const unsubscribeTheme = useThemeStore.subscribe((state, prevState) => {
+    if (state.preference !== prevState.preference) {
+      settingsRepo.set('theme_preference', state.preference).catch(() => {});
+    }
+  });
+
+  return () => {
+    unsubscribeReader();
+    unsubscribeTheme();
+  };
 }

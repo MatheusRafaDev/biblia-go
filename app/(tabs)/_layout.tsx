@@ -3,32 +3,30 @@ import { Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme } from '@/src/shared/hooks/useTheme';
+import { fonts } from '@/src/shared/constants/typography';
 
 export default function TabLayout() {
   const theme = useAppTheme();
   const insets = useSafeAreaInsets();
-  const bottomInset = Math.max(insets.bottom, 8);
+  const bottomInset = Math.max(insets.bottom, 10);
 
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: theme.colors.gold,
+        tabBarActiveTintColor: theme.colors.tabBarActive,
         tabBarInactiveTintColor: theme.colors.tabBarInactive,
         tabBarStyle: {
           backgroundColor: theme.colors.tabBarBg,
           borderTopColor: theme.colors.tabBarBorder,
-          height: 56 + bottomInset,
+          borderTopWidth: 1,
+          height: 58 + bottomInset,
           paddingBottom: bottomInset,
           paddingTop: 6,
-          elevation: 6,
-          shadowColor: '#000',
-          shadowOffset: { width: 0, height: -2 },
-          shadowOpacity: 0.04,
-          shadowRadius: 8,
+          elevation: 0,
         },
         tabBarLabelStyle: {
-          fontFamily: 'Nunito_700Bold',
+          fontFamily: fonts.uiBold,
           fontSize: 11,
         },
         tabBarItemStyle: {
@@ -39,8 +37,18 @@ export default function TabLayout() {
       <Tabs.Screen
         name="index"
         options={{
+          title: 'Hoje',
+          tabBarAccessibilityLabel: 'Aba Hoje — Versículo do dia, leitura e sequência',
+          tabBarIcon: ({ color, size, focused }) => (
+            <Ionicons name={focused ? 'sunny' : 'sunny-outline'} size={size} color={String(color)} />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="bible"
+        options={{
           title: 'Bíblia',
-          tabBarAccessibilityLabel: 'Aba Leitura da Bíblia Sagrada',
+          tabBarAccessibilityLabel: 'Aba Bíblia — Leitor, busca, favoritos e áudio',
           tabBarIcon: ({ color, size, focused }) => (
             <Ionicons name={focused ? 'book' : 'book-outline'} size={size} color={String(color)} />
           ),
@@ -49,41 +57,54 @@ export default function TabLayout() {
       <Tabs.Screen
         name="plan"
         options={{
-          title: 'Devocional',
-          tabBarAccessibilityLabel: 'Aba Planos de Leitura e Devocional Diário',
+          title: 'Planos',
+          tabBarAccessibilityLabel: 'Aba Planos de Leitura e Lembretes',
           tabBarIcon: ({ color, size, focused }) => (
-            <Ionicons name={focused ? 'heart' : 'heart-outline'} size={size} color={String(color)} />
+            <Ionicons name={focused ? 'calendar' : 'calendar-outline'} size={size} color={String(color)} />
           ),
+        }}
+      />
+      <Tabs.Screen
+        name="explore"
+        options={{
+          title: 'Explorar',
+          tabBarAccessibilityLabel: 'Aba Explorar — Linhagens, versões, quiz e temas',
+          tabBarIcon: ({ color, size, focused }) => (
+            <Ionicons name={focused ? 'compass' : 'compass-outline'} size={size} color={String(color)} />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="profile"
+        options={{
+          title: 'Perfil',
+          tabBarAccessibilityLabel: 'Aba Perfil — Conta, nuvem, backup e aparência',
+          tabBarIcon: ({ color, size, focused }) => (
+            <Ionicons name={focused ? 'person' : 'person-outline'} size={size} color={String(color)} />
+          ),
+        }}
+      />
+
+      {/* Secondary routes accessible from Hoje & Explorar without cluttering the 5 main tabs */}
+      <Tabs.Screen
+        name="compare"
+        options={{
+          href: null,
+          title: 'Comparar Versões',
         }}
       />
       <Tabs.Screen
         name="characters"
         options={{
+          href: null,
           title: 'Linhagens',
-          tabBarAccessibilityLabel: 'Aba Genealogias e Personagens Bíblicos',
-          tabBarIcon: ({ color, size, focused }) => (
-            <Ionicons name={focused ? 'git-network' : 'git-network-outline'} size={size} color={String(color)} />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="compare"
-        options={{
-          title: 'Versões',
-          tabBarAccessibilityLabel: 'Aba Comparação e Concordância de Versões Bíblicas',
-          tabBarIcon: ({ color, size, focused }) => (
-            <Ionicons name={focused ? 'layers' : 'layers-outline'} size={size} color={String(color)} />
-          ),
         }}
       />
       <Tabs.Screen
         name="quiz"
         options={{
-          title: 'Estudo',
-          tabBarAccessibilityLabel: 'Aba Estudo Bíblico e Conhecimento da Palavra',
-          tabBarIcon: ({ color, size, focused }) => (
-            <Ionicons name={focused ? 'library' : 'library-outline'} size={size} color={String(color)} />
-          ),
+          href: null,
+          title: 'Quiz Bíblico',
         }}
       />
     </Tabs>
