@@ -16,106 +16,130 @@ import { useAppTheme } from '@/src/shared/hooks/useTheme';
 import { Card } from '@/src/shared/components/Card';
 import { useReaderStore } from '@/src/shared/stores/useReaderStore';
 import { useBibleRepository } from '@/src/shared/db/client';
-import { api } from '@/src/shared/api/client';
-import { RagChatResponse } from '@/src/shared/api/types';
+import {
+  matchLocalThemes,
+  extractSignificantTerms,
+} from '@/src/shared/utils/localBiblicalMatcher';
 
 interface AiAssistantModalProps {
   visible: boolean;
   onClose: () => void;
 }
 
+interface LocalGuideCitation {
+  bookId: number;
+  bookName: string;
+  chapter: number;
+  verse: number;
+  text: string;
+}
+
+interface LocalGuideResponse {
+  answer: string;
+  citations: LocalGuideCitation[];
+  confidence: number;
+  sourceLabel: string;
+}
+
 const SUGGESTIONS = [
   'Como lidar com a ansiedade segundo a Bíblia?',
   'O que é ter fé segundo as Escrituras?',
   'Qual o propósito do perdão entre irmãos?',
-  'O que a Bíblia ensina sobre a providência divina?',
+  'O que a Bíblia ensina sobre família e proteção?',
 ];
 
 export function AiAssistantModal({ visible, onClose }: AiAssistantModalProps) {
   const theme = useAppTheme();
   const bibleRepo = useBibleRepository();
+  const currentTranslation = useReaderStore((s) => s.currentTranslation);
   const goToPassage = useReaderStore((s) => s.goToPassage);
 
   const [question, setQuestion] = useState('');
-  const [response, setResponse] = useState<RagChatResponse | null>(null);
-  const [isLocal, setIsLocal] = useState(false);
+  const [response, setResponse] = useState<LocalGuideResponse | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const handleAsk = async (queryText = question) => {
-    if (!queryText.trim()) return;
+    const trimmed = queryText.trim();
+    if (!trimmed) return;
     setIsLoading(true);
     setErrorMessage(null);
 
     try {
-      const res = await api.askAiAssistant(queryText.trim());
-      setIsLocal(false);
-      setResponse(res);
-    } catch {
-      // Offline fallback: Use local SQLite database!
-      try {
-        const localMatches = await bibleRepo.searchThemes(queryText.trim(), 4);
-        if (localMatches.length > 0) {
-          const citations = localMatches.map((m) => ({
+      const citations: LocalGuideCitation[] = [];
+      const seen = new Set<string>();
+      const pushUnique = (item: LocalGuideCitation) => {
+        const key = `${item.bookId}:${item.chapter}:${item.verse}`;
+        if (seen.has(key)) return;
+        seen.add(key);
+        citations.push(item);
+      };
+
+      // 1. Curated local themes (20 temas com filtro de stopwords)
+      const themeMatches = matchLocalThemes(trimmed, undefined, 0.5);
+      for (const m of themeMatches.slice(0, 3)) {
+        pushUnique({
+          bookId: m.entry.bookId,
+          bookName: m.entry.bookName,
+          chapter: m.entry.chapter,
+          verse: m.entry.verse,
+          text: m.entry.text,
+        });
+      }
+
+      // 2. Local SQLite FTS5 search across the full offline Bible
+      const significantTerms = extractSignificantTerms(trimmed);
+      if (significantTerms.length > 0 && citations.length < 4) {
+        const ftsQuery = significantTerms.slice(0, 3).join(' ');
+        const ftsMatches = await bibleRepo.searchVerses(ftsQuery, currentTranslation, 4);
+        for (const m of ftsMatches) {
+          if (citations.length >= 4) break;
+          pushUnique({
             bookId: m.book_id,
             bookName: m.book_name,
             chapter: m.chapter,
             verse: m.verse,
             text: m.text,
-          }));
-
-          const versesQuotes = citations
-            .map((c) => `• "${c.text}" (${c.bookName} ${c.chapter}:${c.verse})`)
-            .join('\n');
-
-          const localAnswer = `Encontrei passagens relacionadas no banco local para "${queryText.trim()}":\n\n${versesQuotes}\n\nToque em qualquer citação abaixo para ler o capítulo completo no Leitor Bíblico.`;
-
-          setIsLocal(true);
-          setResponse({
-            answer: localAnswer,
-            citations,
-            confidence: 0.85,
           });
-        } else {
-          // Try local FTS search
-          const ftsMatches = await bibleRepo.searchVerses(queryText.trim(), undefined, 3);
-          if (ftsMatches.length > 0) {
-            const citations = ftsMatches.map((m) => ({
-              bookId: m.book_id,
-              bookName: m.book_name,
-              chapter: m.chapter,
-              verse: m.verse,
-              text: m.text,
-            }));
-
-            const versesQuotes = citations
-              .map((c) => `• "${c.text}" (${c.bookName} ${c.chapter}:${c.verse})`)
-              .join('\n');
-
-            const localAnswer = `Localizei as seguintes passagens bíblicas no seu banco de dados SQLite local sobre "${queryText.trim()}":\n\n${versesQuotes}\n\nVocê pode tocar em qualquer citação abaixo para ler o capítulo completo no Leitor Bíblico.`;
-
-            setIsLocal(true);
-            setResponse({
-              answer: localAnswer,
-              citations,
-              confidence: 0.75,
-            });
-          } else {
-            setIsLocal(true);
-            setResponse({
-              answer:
-                `Não encontrei passagens locais correspondentes a "${queryText.trim()}". ` +
-                'Esta consulta realiza busca por temas bíblicos curados (ansiedade, fé, amor, paz, perdão, esperança, provisão, propósito, sabedoria, gratidão ou consolo).',
-              citations: [],
-              confidence: 0,
-            });
-          }
         }
-      } catch (localErr) {
-        setErrorMessage(
-          localErr instanceof Error ? localErr.message : 'Falha ao consultar o banco local.'
-        );
       }
+
+      if (citations.length === 0) {
+        setResponse({
+          answer:
+            `Não encontrei passagens diretamente ligadas a "${trimmed}" na base bíblica local. ` +
+            'Tente perguntar por temas como ansiedade, fé, amor, paz, perdão, esperança, família, proteção, oração, sabedoria, força ou consolo.',
+          citations: [],
+          confidence: 0,
+          sourceLabel: 'Guia Local Offline',
+        });
+        return;
+      }
+
+      const versesQuotes = citations
+        .slice(0, 3)
+        .map((c) => `• "${c.text}" (${c.bookName} ${c.chapter}:${c.verse})`)
+        .join('\n\n');
+
+      const themeNames = Array.from(new Set(themeMatches.slice(0, 2).map((m) => m.entry.theme)));
+      const intro =
+        themeNames.length > 0
+          ? `Passagens sobre ${themeNames.join(' e ')} encontradas no seu banco bíblico offline:`
+          : `Passagens localizadas no texto bíblico offline para "${trimmed}":`;
+
+      setResponse({
+        answer: `${intro}\n\n${versesQuotes}\n\nToque em qualquer referência abaixo para abrir o capítulo completo no leitor.`,
+        citations,
+        confidence: themeMatches.length > 0 ? themeMatches[0].score : 0.78,
+        sourceLabel:
+          themeMatches.length > 0
+            ? 'Busca Temática & FTS5 (100% Local)'
+            : 'Busca Textual FTS5 (100% Local)',
+      });
+    } catch (localErr) {
+      setErrorMessage(
+        localErr instanceof Error ? localErr.message : 'Falha ao consultar o banco local.'
+      );
     } finally {
       setIsLoading(false);
     }
@@ -132,185 +156,191 @@ export function AiAssistantModal({ visible, onClose }: AiAssistantModalProps) {
       <SafeAreaView style={[styles.container, { backgroundColor: theme.colors.background }]}>
         {/* Header */}
         <View style={[styles.header, { borderBottomColor: theme.colors.border }]}>
-          <View style={styles.headerInfo}>
-            <View style={styles.badgeRow}>
-              <Ionicons name="sparkles" size={18} color={theme.colors.gold} />
-              <Text style={[styles.headerTitle, { color: theme.colors.text, fontFamily: 'Nunito_800ExtraBold' }]}>
-                Guia Temático das Escrituras
-              </Text>
-            </View>
-            <Text style={[styles.headerSub, { color: theme.colors.textMuted, fontFamily: 'Nunito_400Regular' }]}>
-              Busca por temas bíblicos curados (não é IA generativa)
+          <View style={styles.headerTitleGroup}>
+            <Ionicons name="book-outline" size={22} color={theme.colors.gold} />
+            <Text style={[styles.title, { color: theme.colors.text, fontFamily: 'Nunito_800ExtraBold' }]}>
+              Guia Bíblico Local
             </Text>
           </View>
-
           <TouchableOpacity
             onPress={onClose}
             style={styles.closeBtn}
             accessibilityRole="button"
-            accessibilityLabel="Fechar assistente"
+            accessibilityLabel="Fechar guia bíblico"
           >
             <Ionicons name="close" size={26} color={theme.colors.text} />
           </TouchableOpacity>
         </View>
 
         <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-          {/* Question Input */}
-          <View style={[styles.inputContainer, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}>
-            <TextInput
-              placeholder="Pergunte sobre um tema ou passagem bíblica..."
-              placeholderTextColor={theme.colors.textMuted}
-              value={question}
-              onChangeText={setQuestion}
-              style={[styles.input, { color: theme.colors.text, fontFamily: 'Nunito_400Regular' }]}
-              multiline
-            />
-
-            <TouchableOpacity
-              style={[styles.sendBtn, { backgroundColor: theme.colors.gold }]}
-              onPress={() => handleAsk()}
-              disabled={isLoading || !question.trim()}
-              accessibilityRole="button"
-              accessibilityLabel="Enviar pergunta ao assistente"
-            >
-              {isLoading ? (
-                <ActivityIndicator size="small" color="#FFFFFF" />
-              ) : (
-                <Ionicons name="arrow-up" size={20} color="#FFFFFF" />
-              )}
-            </TouchableOpacity>
-          </View>
-
-          {/* Quick Suggestions Chips */}
-          <View style={styles.suggestionsGroup}>
-            <Text style={[styles.suggestionsLabel, { color: theme.colors.textMuted, fontFamily: 'Nunito_600SemiBold' }]}>
-              Sugestões de Estudo:
+          {/* Welcome / Intro Card */}
+          <Card style={[styles.introCard, { backgroundColor: theme.colors.cardPastelPurple }]}>
+            <Text style={[styles.introTitle, { color: theme.colors.text, fontFamily: 'Nunito_700Bold' }]}>
+              Estudo por Temas 100% Offline
             </Text>
-            <View style={styles.suggestionsRow}>
-              {SUGGESTIONS.map((s, i) => (
-                <TouchableOpacity
-                  key={i}
-                  style={[styles.suggestionChip, { backgroundColor: theme.colors.surfaceMuted }]}
-                  onPress={() => {
-                    setQuestion(s);
-                    handleAsk(s);
-                  }}
-                  accessibilityRole="button"
-                >
-                  <Text style={[styles.suggestionText, { color: theme.colors.text, fontFamily: 'Nunito_600SemiBold' }]}>
-                    {s}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-          </View>
+            <Text style={[styles.introDesc, { color: theme.colors.textSecondary, fontFamily: 'Nunito_400Regular' }]}>
+              Consulta instantânea nos temas bíblicos curados e na busca FTS5 da Bíblia completa salva no seu dispositivo — sem internet e sem API externa.
+            </Text>
+          </Card>
 
-          {/* Error Message */}
-          {errorMessage && (
-            <Card variant="pastelCoral" style={styles.errorCard}>
-              <Text style={[styles.errorText, { color: '#D85A38', fontFamily: 'Nunito_600SemiBold' }]}>
-                {errorMessage}
+          {/* Suggestions */}
+          {!response && !isLoading && (
+            <View style={styles.suggestionsSection}>
+              <Text style={[styles.sectionLabel, { color: theme.colors.textMuted, fontFamily: 'Nunito_700Bold' }]}>
+                Sugestões de Estudo:
               </Text>
-            </Card>
+              <View style={styles.suggestionsList}>
+                {SUGGESTIONS.map((s) => (
+                  <TouchableOpacity
+                    key={s}
+                    style={[styles.suggestionChip, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}
+                    onPress={() => {
+                      setQuestion(s);
+                      void handleAsk(s);
+                    }}
+                    accessibilityRole="button"
+                  >
+                    <Text style={[styles.suggestionText, { color: theme.colors.text, fontFamily: 'Nunito_600SemiBold' }]}>
+                      {s}
+                    </Text>
+                    <Ionicons name="arrow-forward" size={14} color={theme.colors.gold} />
+                  </TouchableOpacity>
+                ))}
+              </View>
+            </View>
           )}
 
-          {/* Response Display */}
-          {response && (
-            <View style={styles.responseSection}>
-              {isLocal && (
-                <View style={[styles.localBadge, { backgroundColor: theme.colors.cardPastelYellow, borderColor: theme.colors.border }]}>
-                  <Ionicons name="hardware-chip-outline" size={14} color="#B45309" />
-                  <Text style={[styles.localBadgeText, { color: '#B45309', fontFamily: 'Nunito_700Bold' }]}>
-                    Banco de Dados Local (SQLite Offline)
-                  </Text>
-                </View>
-              )}
-              <Card variant="surface" style={styles.answerCard}>
+          {/* Error Banner */}
+          {errorMessage && (
+            <View style={[styles.errorBox, { backgroundColor: '#FEE2E2', borderColor: '#FECACA' }]}>
+              <Ionicons name="alert-circle" size={18} color="#D85A38" />
+              <Text style={[styles.errorText, { color: '#B91C1C', fontFamily: 'Nunito_600SemiBold' }]}>
+                {errorMessage}
+              </Text>
+            </View>
+          )}
+
+          {/* Loading */}
+          {isLoading && (
+            <View style={styles.loadingBox}>
+              <ActivityIndicator size="large" color={theme.colors.gold} />
+              <Text style={[styles.loadingText, { color: theme.colors.textMuted, fontFamily: 'Nunito_600SemiBold' }]}>
+                Consultando as Escrituras localmente...
+              </Text>
+            </View>
+          )}
+
+          {/* Response Card */}
+          {response && !isLoading && (
+            <View style={styles.responseContainer}>
+              <Card style={[styles.answerCard, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}>
                 <View style={styles.answerHeader}>
-                  <Ionicons
-                    name={response.mode === 'rag' ? 'sparkles-outline' : 'book-outline'}
-                    size={20}
-                    color={theme.colors.gold}
-                  />
-                  <Text style={[styles.answerHeaderTitle, { color: theme.colors.gold, fontFamily: 'Nunito_700Bold' }]}>
-                    {response.citations.length === 0
-                      ? 'Nenhuma Correspondência Encontrada'
-                      : response.mode === 'rag'
-                        ? 'Resposta Contextual (IA + Escrituras)'
-                        : 'Resultado da Busca por Tema'}
+                  <Ionicons name="library-outline" size={18} color={theme.colors.gold} />
+                  <Text style={[styles.answerHeaderLabel, { color: theme.colors.gold, fontFamily: 'Nunito_700Bold' }]}>
+                    {response.sourceLabel}
                   </Text>
                 </View>
-                <Text style={[styles.answerBody, { color: theme.colors.text, fontFamily: 'Nunito_400Regular' }]}>
+
+                <Text style={[styles.answerText, { color: theme.colors.text, fontFamily: 'Nunito_400Regular' }]}>
                   {response.answer}
                 </Text>
               </Card>
 
               {/* Citations */}
               {response.citations.length > 0 && (
-                <Text style={[styles.citationsTitle, { color: theme.colors.text, fontFamily: 'Nunito_700Bold' }]}>
-                  Versículos Encontrados
-                </Text>
+                <View style={styles.citationsSection}>
+                  <Text style={[styles.sectionLabel, { color: theme.colors.textMuted, fontFamily: 'Nunito_700Bold' }]}>
+                    Passagens Citadas (Toque para Ler):
+                  </Text>
+
+                  {response.citations.map((cit, idx) => (
+                    <TouchableOpacity
+                      key={`${cit.bookId}-${cit.chapter}-${cit.verse}-${idx}`}
+                      style={[styles.citationCard, { backgroundColor: theme.colors.cardPastelYellow, borderColor: theme.colors.border }]}
+                      onPress={() => handleOpenCitation(cit.bookId, cit.chapter, cit.verse)}
+                      accessibilityRole="button"
+                    >
+                      <View style={styles.citationHeader}>
+                        <Text style={[styles.citationRef, { color: theme.colors.gold, fontFamily: 'Nunito_800ExtraBold' }]}>
+                          {cit.bookName} {cit.chapter}:{cit.verse}
+                        </Text>
+                        <Ionicons name="open-outline" size={16} color={theme.colors.gold} />
+                      </View>
+                      <Text style={[styles.citationText, { color: theme.colors.text, fontFamily: 'Nunito_400Regular' }]}>
+                        &ldquo;{cit.text}&rdquo;
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
               )}
 
-              {response.citations.map((c, idx) => (
-                <Card key={idx} variant="surface" style={styles.citationCard}>
-                  <View style={styles.citationHeader}>
-                    <Text style={[styles.citationRef, { color: theme.colors.gold, fontFamily: 'Nunito_800ExtraBold' }]}>
-                      {c.bookName} {c.chapter}:{c.verse}
-                    </Text>
-                    <TouchableOpacity
-                      style={[styles.openCitationBtn, { backgroundColor: theme.colors.gold }]}
-                      onPress={() => handleOpenCitation(c.bookId, c.chapter, c.verse)}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Ler ${c.bookName} ${c.chapter}:${c.verse} no leitor`}
-                    >
-                      <Text style={[styles.openCitationText, { color: '#FFFFFF', fontFamily: 'Nunito_700Bold' }]}>
-                        Ver no Leitor
-                      </Text>
-                      <Ionicons name="arrow-forward" size={14} color="#FFFFFF" />
-                    </TouchableOpacity>
-                  </View>
-                  <Text style={[styles.citationText, { color: theme.colors.text, fontFamily: 'Nunito_400Regular' }]}>
-                    {`"${c.text}"`}
-                  </Text>
-                </Card>
-              ))}
+              <TouchableOpacity
+                style={[styles.newQuestionBtn, { borderColor: theme.colors.border }]}
+                onPress={() => {
+                  setResponse(null);
+                  setQuestion('');
+                }}
+                accessibilityRole="button"
+              >
+                <Text style={[styles.newQuestionText, { color: theme.colors.textSecondary, fontFamily: 'Nunito_600SemiBold' }]}>
+                  Fazer Nova Consulta
+                </Text>
+              </TouchableOpacity>
             </View>
           )}
         </ScrollView>
+
+        {/* Input Bar */}
+        <View style={[styles.inputBar, { backgroundColor: theme.colors.surface, borderTopColor: theme.colors.border }]}>
+          <TextInput
+            value={question}
+            onChangeText={setQuestion}
+            placeholder="Digite um tema ou pergunta bíblica..."
+            placeholderTextColor={theme.colors.textMuted}
+            style={[styles.textInput, { color: theme.colors.text, backgroundColor: theme.colors.background, borderColor: theme.colors.border }]}
+            onSubmitEditing={() => void handleAsk()}
+            returnKeyType="send"
+          />
+          <TouchableOpacity
+            style={[
+              styles.sendBtn,
+              {
+                backgroundColor: question.trim() ? theme.colors.gold : theme.colors.surfaceMuted,
+              },
+            ]}
+            onPress={() => void handleAsk()}
+            disabled={!question.trim() || isLoading}
+            accessibilityRole="button"
+            accessibilityLabel="Consultar guia bíblico"
+          >
+            <Ionicons
+              name="send"
+              size={18}
+              color={question.trim() ? '#FFFFFF' : theme.colors.textMuted}
+            />
+          </TouchableOpacity>
+        </View>
       </SafeAreaView>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
+  container: { flex: 1 },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
+    paddingHorizontal: 20,
     paddingVertical: 14,
     borderBottomWidth: 1,
   },
-  headerInfo: {
-    flex: 1,
-  },
-  badgeRow: {
+  headerTitleGroup: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 8,
   },
-  headerTitle: {
-    fontSize: 18,
-    flexShrink: 1,
-  },
-  headerSub: {
-    fontSize: 12,
-    marginTop: 2,
-  },
+  title: { fontSize: 19 },
   closeBtn: {
     minWidth: 44,
     minHeight: 44,
@@ -320,74 +350,49 @@ const styles = StyleSheet.create({
   content: {
     padding: 16,
     gap: 16,
-    paddingBottom: 40,
+    paddingBottom: 28,
   },
-  inputContainer: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
+  introCard: {
+    padding: 16,
     borderRadius: 16,
+    gap: 6,
+  },
+  introTitle: { fontSize: 16 },
+  introDesc: { fontSize: 13, lineHeight: 19 },
+  suggestionsSection: { gap: 10 },
+  sectionLabel: { fontSize: 13 },
+  suggestionsList: { gap: 8 },
+  suggestionChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    padding: 14,
+    borderRadius: 14,
     borderWidth: 1,
-    padding: 12,
-    minHeight: 80,
     gap: 10,
   },
-  input: {
-    flex: 1,
-    fontSize: 15,
-    minHeight: 56,
-    textAlignVertical: 'top',
-  },
-  sendBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  suggestionsGroup: {
-    gap: 8,
-  },
-  suggestionsLabel: {
-    fontSize: 13,
-  },
-  suggestionsRow: {
-    gap: 8,
-  },
-  suggestionChip: {
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: 12,
-  },
-  suggestionText: {
-    fontSize: 13,
-  },
-  errorCard: {
-    padding: 14,
-    borderRadius: 12,
-  },
-  errorText: {
-    fontSize: 14,
-  },
-  responseSection: {
-    gap: 14,
-    marginTop: 6,
-  },
-  localBadge: {
+  suggestionText: { fontSize: 14, flex: 1 },
+  errorBox: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 8,
+    gap: 8,
+    padding: 12,
+    borderRadius: 12,
     borderWidth: 1,
-    alignSelf: 'flex-start',
   },
-  localBadgeText: {
-    fontSize: 12,
+  errorText: { fontSize: 13, flex: 1 },
+  loadingBox: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 32,
+    gap: 12,
   },
+  loadingText: { fontSize: 14 },
+  responseContainer: { gap: 14 },
   answerCard: {
-    padding: 18,
+    padding: 16,
     borderRadius: 16,
+    borderWidth: 1,
     gap: 10,
   },
   answerHeader: {
@@ -395,44 +400,51 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
   },
-  answerHeaderTitle: {
-    fontSize: 15,
-  },
-  answerBody: {
-    fontSize: 15,
-    lineHeight: 24,
-  },
-  citationsTitle: {
-    fontSize: 16,
-    marginTop: 4,
-  },
+  answerHeaderLabel: { fontSize: 13 },
+  answerText: { fontSize: 15, lineHeight: 23 },
+  citationsSection: { gap: 10 },
   citationCard: {
-    padding: 16,
+    padding: 14,
     borderRadius: 14,
-    gap: 8,
+    borderWidth: 1,
+    gap: 6,
   },
   citationHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  citationRef: {
-    fontSize: 15,
+  citationRef: { fontSize: 14 },
+  citationText: { fontSize: 14, lineHeight: 21 },
+  newQuestionBtn: {
+    minHeight: 44,
+    borderRadius: 12,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  openCitationBtn: {
+  newQuestionText: { fontSize: 14 },
+  inputBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 10,
-    minHeight: 34,
-    borderRadius: 17,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderTopWidth: 1,
+    gap: 10,
   },
-  openCitationText: {
-    fontSize: 12,
-  },
-  citationText: {
+  textInput: {
+    flex: 1,
+    minHeight: 44,
+    borderRadius: 22,
+    borderWidth: 1,
+    paddingHorizontal: 16,
     fontSize: 14,
-    lineHeight: 22,
-    fontStyle: 'italic',
+  },
+  sendBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

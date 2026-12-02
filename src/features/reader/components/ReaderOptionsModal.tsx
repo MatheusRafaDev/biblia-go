@@ -375,7 +375,7 @@ export function ReaderOptionsModal({
             </TouchableOpacity>
           )}
 
-          {/* AI Assistant */}
+          {/* Local Biblical Guide */}
           <TouchableOpacity
             style={[styles.optionRow, { borderBottomColor: theme.colors.border }]}
             onPress={() => {
@@ -383,22 +383,22 @@ export function ReaderOptionsModal({
               onOpenAi();
             }}
             accessibilityRole="button"
-            accessibilityLabel="Abrir Assistente Bíblico"
+            accessibilityLabel="Abrir Guia Bíblico Local"
           >
             <View style={styles.rowLabelGroup}>
-              <Ionicons name="sparkles" size={20} color={theme.colors.gold} />
+              <Ionicons name="book-outline" size={20} color={theme.colors.gold} />
               <Text style={[styles.rowLabel, { color: theme.colors.text, fontFamily: 'Nunito_700Bold' }]}>
-                Assistente de Dúvidas Bíblicas
+                Guia Bíblico Local (Temas)
               </Text>
             </View>
             <View style={[styles.badge, { backgroundColor: theme.colors.cardPastelYellow }]}>
               <Text style={[styles.badgeText, { color: theme.colors.gold, fontFamily: 'Nunito_700Bold' }]}>
-                Estudo
+                Offline
               </Text>
             </View>
           </TouchableOpacity>
 
-          {/* Cloud Sync & Backup */}
+          {/* Local Backup (.json) */}
           <TouchableOpacity
             style={styles.optionRow}
             onPress={() => {
@@ -406,12 +406,12 @@ export function ReaderOptionsModal({
               onOpenCloud();
             }}
             accessibilityRole="button"
-            accessibilityLabel="Abrir Sincronização em Nuvem e Backup"
+            accessibilityLabel="Abrir Backup e Restauração Local"
           >
             <View style={styles.rowLabelGroup}>
-              <Ionicons name="cloud-done-outline" size={20} color={theme.colors.gold} />
+              <Ionicons name="file-tray-full-outline" size={20} color={theme.colors.gold} />
               <Text style={[styles.rowLabel, { color: theme.colors.text, fontFamily: 'Nunito_700Bold' }]}>
-                Sincronização & Backup em Nuvem
+                Backup & Restauração (.json)
               </Text>
             </View>
             <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} />
@@ -421,7 +421,7 @@ export function ReaderOptionsModal({
           <View style={styles.brandFooter}>
             <BibleGoLogo size="sm" variant="horizontal" showSubtitle />
             <Text style={[styles.brandVersion, { color: theme.colors.textMuted, fontFamily: 'Nunito_600SemiBold' }]}>
-              v1.1.0 • 100% Offline • Lâmpada para os meus pés
+              v2.0.0 • 100% Local & Offline • Lâmpada para os meus pés
             </Text>
           </View>
         </ScrollView>

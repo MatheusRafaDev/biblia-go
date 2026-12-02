@@ -84,3 +84,19 @@ export function useCreateCustomPlan() {
   });
 }
 
+export function useDeleteCustomPlan() {
+  const repo = useReadingPlanRepository();
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (planId: string) => {
+      await repo.deleteCustomPlan(planId);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['reading-plans'] });
+      queryClient.invalidateQueries({ queryKey: ['reading-plan-progress'] });
+      queryClient.invalidateQueries({ queryKey: ['plan-day-readings'] });
+    },
+  });
+}
+

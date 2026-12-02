@@ -8,6 +8,7 @@ import { ReadingPlanRepository } from '@/src/shared/db/repositories/readingPlanR
 import { ReadingHistoryRepository } from '@/src/shared/db/repositories/readingHistoryRepository';
 import { BibleRepository } from '@/src/shared/db/repositories/bibleRepository';
 import { BibleSyncService } from '@/src/features/reader/services/bibleSyncService';
+import { setBundledLoaderForTest } from '@/src/features/reader/services/bundledBibles';
 import { OfflineRequestQueue } from '@/src/shared/api/offlineQueue';
 import { performFullCloudSync } from '@/src/shared/api/syncOrchestrator';
 import { IApiClient } from '@/src/shared/api/client';
@@ -92,32 +93,26 @@ describe('App End-to-End Local & Sync Flows', () => {
     expect(stats.recentEntries).toHaveLength(3);
   });
 
-  it('BibleSyncService tenta espelho próprio Fastify primeiro e cai para bolls.life em falha do espelho', async () => {
+  it('BibleSyncService instala tradução embutida 100% local sem tocar na rede', async () => {
     const db = new MockSqliteDb();
     const bibleRepo = new BibleRepository(db);
     await db.runAsync('INSERT OR IGNORE INTO translations', 'ARA', 'Almeida Revista e Atualizada', 'pt-BR');
 
-    const service = new BibleSyncService(bibleRepo, {
-      mirrorBaseUrl: 'http://mirror.local/api',
-    });
-
-    const fetchSpy = vi
-      .spyOn(globalThis, 'fetch')
-      .mockRejectedValueOnce(new Error('Mirror offline'))
-      .mockResolvedValueOnce(
-        new Response(
-          JSON.stringify([{ book: 1, chapter: 1, verse: 1, text: 'No princípio criou Deus os céus e a terra.' }]),
-          { status: 200 }
-        )
-      );
+    setBundledLoaderForTest((id) =>
+      id === 'ARA'
+        ? [{ book: 1, chapter: 1, verse: 1, text: 'No princípio, criou Deus os céus e a terra.' }]
+        : null
+    );
+    const fetchSpy = vi.spyOn(globalThis, 'fetch');
 
     try {
-      const count = await service.downloadAndStoreTranslation('ARA');
+      const service = new BibleSyncService(bibleRepo);
+      const count = await service.installBundledTranslation('ARA');
       expect(count).toBe(1);
-      expect(fetchSpy).toHaveBeenCalledTimes(2);
-      expect(String(fetchSpy.mock.calls[0][0])).toContain('http://mirror.local/api/translations/ARA');
-      expect(String(fetchSpy.mock.calls[1][0])).toContain('https://bolls.life/static/translations/ARA.json');
+      expect(fetchSpy).not.toHaveBeenCalled();
+      expect(await bibleRepo.isTranslationDownloaded('ARA')).toBe(true);
     } finally {
+      setBundledLoaderForTest(null);
       fetchSpy.mockRestore();
     }
   });

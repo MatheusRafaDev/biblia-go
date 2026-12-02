@@ -1,12 +1,12 @@
 # Bíblia Go 📖
 
-Aplicativo móvel, web e desktop de estudo e leitura da Bíblia Sagrada em português (`pt-BR`), projetado sob o sistema visual **Edição Sagrada v2.0**, com operação offline-first em SQLite, busca textual **FTS5**, áudio nativo, concordância de traduções, guia temático com RAG opcional e sincronização em nuvem autenticada.
+Aplicativo móvel, web e desktop de estudo e leitura da Bíblia Sagrada em português (`pt-BR`), projetado sob o sistema visual **Edição Sagrada v2.0** com filosofia **100% local e autossuficiente**: a Bíblia completa já vem embutida no pacote do aplicativo e todos os recursos funcionam offline no dispositivo, sem precisar de conta, e-mail, internet ou API externa.
 
 ---
 
 ## 🎨 Design System — Edição Sagrada v2.0
 
-- **Tipografia editorial**: `Newsreader` para escrituras e títulos de exibição, combinada com `Nunito` para interface e controles.
+- **Tipografia editorial embutida**: `Newsreader` para escrituras e títulos, combinada com `Nunito` para controles e interface.
 - **Paletas WCAG AA**:
   - **Papel (Claro)**: fundo `#FAF7F0`, texto `#1C1917`, texto secundário `#6F665A`, ouro litúrgico `#8A5A1B` e vinho red-letter `#7A2E3A`.
   - **Vigília (Escuro)**: fundo `#131211`, texto `#F2ECE1`, texto secundário `#968D80`, ouro `#D9B554` e vinho `#E08A93`.
@@ -14,46 +14,41 @@ Aplicativo móvel, web e desktop de estudo e leitura da Bíblia Sagrada em portu
 
 ---
 
-## 📱 Principais Recursos
+## 📱 Principais Recursos (100% Locais)
 
-### 1. Hoje (Devocional Diário)
-- Versículo do dia com reprodução em áudio, compartilhamento em cartão e atalho direto para o capítulo completo.
-- Retomada rápida da última leitura, acompanhamento de sequência (**streak** por dias consecutivos) e acesso ao plano ativo.
+### 1. Bíblia Completa Embutida no Pacote
+- Traduções completas **ACF11** (31.102 versículos) e **ARA** (31.097 versículos) empacotadas localmente em `assets/bibles/` — todos os 66 livros e 1.189 capítulos disponíveis imediatamente sem internet.
+- Suporte para importar traduções extras a partir de arquivos `.json` locais diretamente do aparelho.
 
-### 2. Leitor Bíblico Sagrado & Modo Focado (Zen)
-- Tipografia clássica com ajuste de tamanho e espaçamento, **Modo Focado (Tela Limpa)** e **Leitor de Áudio Contínuo** versículo a versículo usando `expo-speech` nativo (com fallback para Web Speech).
-- **Auto-scroll sincronizado**: rola suavemente até o versículo-alvo (busca, favoritos, referências cruzadas) e acompanha o versículo em narração durante o áudio.
-- **Palavras de Jesus (Red-Letter)**: mapa estruturado de referências nos quatro Evangelhos (Mateus, Marcos, Lucas e João).
-- **Salto Rápido em 1 Toque** (`Jo 3:16`, `Sl 23`, `Gn 1`, `Rm 8:28`), 4 tons litúrgicos de marcação, anotações locais e download confiável de traduções para uso offline.
+### 2. Leitor Bíblico Sagrado & Áudio Nativo
+- Lista virtualizada (`FlatList`) preparada para capítulos extensos (como Salmo 119), com navegação por **gesto lateral (swipe)** entre capítulos.
+- **Leitor de Áudio Contínuo** versículo a versículo usando `expo-speech` nativo (com fallback para Web Speech) e **auto-scroll sincronizado**.
+- **Seleção múltipla de versículos** (toque longo) para copiar trechos completos, destacar em lote ou gerar links `bibliago://bible/...`.
+- **Palavras de Jesus (Red-Letter)** nos quatro Evangelhos, **Modo Focado (Zen)**, 4 tons litúrgicos de marcação, anotações e **tags de estudo** (`#Estudo`, `#Oração`, `#Promessa`, `#Sermão`, `#Devocional`).
 
-### 3. Concordância & Comparação de Traduções
-- Comparação simultânea entre 2 ou 3 traduções (`ACF11`, `ARA`, `ARC09`, `TB10`, `KJV`).
-- Algoritmo de **diff léxico por palavra** (Longest Common Subsequence — LCS) e índice de similaridade.
+### 3. Busca Textual FTS5 & Guia Bíblico Local
+- Busca instantânea 100% offline via **SQLite FTS5** com filtro por **Toda a Bíblia / Antigo Testamento / Novo Testamento**, **destaque visual (highlight)** do termo encontrado, **salto direto por referência** (`Jo 3:16`, `Sl 23`, `Gn 1`) e **histórico local de buscas recentes**.
+- **Guia Bíblico Local** e **Temas & Momentos** com 20 temas bíblicos curados, filtro de stopwords em português e consulta integrada ao índice FTS5 local.
 
-### 4. Planos Devocionais, Quiz & Linhagens
-- Planos pré-configurados e gerador de planos personalizados sincronizados na nuvem.
-- Quiz bíblico por categoria com histórico deduplicado e métricas de desempenho.
-- Grafo interativo de personagens e linhagens bíblicas em SVG com filtros e galeria.
+### 4. Concordância, Planos, Quiz & Linhagens
+- **Comparar Versões**: comparação lado a lado entre traduções locais (`ACF11` e `ARA` já prontas offline) com diff léxico por palavra (LCS) e índice de similaridade.
+- **Planos Devocionais**: planos pré-configurados, gerador e exclusão de planos personalizados, contagem de constância (**streak** consecutivo) e lembrete diário local.
+- **Quiz Bíblico & Linhagens**: quiz por categoria com histórico local e grafo interativo de personagens bíblicos em SVG.
 
-### 5. Busca Textual (FTS5) & Guia Bíblico (RAG / Temático)
-- Busca instantânea offline via **FTS5** no SQLite do aplicativo e busca **FTS5** no servidor (`GET /api/search/fts`) com fallback automático em `GET /api/search/semantic`.
-- **Guia Bíblico** (`POST /api/ai/chat`) que combina os 12 temas curados com recuperação FTS5: quando configurado com `GEMINI_API_KEY`, gera respostas fundamentadas exclusivamente nos versículos recuperados (**RAG**); sem chave configurada, opera em modo transparente de busca temática com filtro de stopwords e resposta honesta fora do tema.
-
-### 6. Sincronização em Nuvem, Backup & Gestão de Conta
-- **Sincronização autenticada via JWT** (`POST /api/sync`) com resolução Last-Write-Wins pelo `updatedAt` do cliente, propagação de exclusões (tombstones), sincronização incremental (`lastSyncedAt`) e cobertura completa de favoritos, progresso de leitura, planos personalizados e histórico do quiz.
-- **Fila offline persistida em SQLite** (`offline_queue`) drenada automaticamente ao abrir o app, retornar ao foreground ou reconectar à rede, com renovação silenciosa de sessão (`POST /api/auth/refresh`).
-- **Segurança da Conta no Perfil**: alteração de senha (`PATCH /api/auth/password`), exclusão permanente de conta com cascata (`DELETE /api/auth/me`) e backup/restauração JSON validado com Zod e idempotente.
+### 5. Perfil Local, Atividade Mensal & Backup v2 por Arquivo `.json`
+- **Perfil Local**: nome editável e preferências salvas no SQLite do aparelho, sem criação de conta ou envio de dados para terceiros.
+- **Atividade do Mês**: acompanha capítulos lidos, livros visitados e dias ativos no mês.
+- **Backup & Restauração v2 (`.json`)**: exportação e importação em 1 toque via seletor de arquivos do dispositivo (compatível com backups v1 e v2), preservando favoritos, notas, tags, planos personalizados, progresso, quiz, histórico mensal e configurações.
 
 ---
 
 ## 🛠️ Stack Tecnológica
 
-- **Mobile & Web**: [Expo (SDK 58)](https://expo.dev) com [Expo Router](https://docs.expo.dev/router/introduction/), React Native e TypeScript (`strict: true`).
-- **Desktop**: [Electron](https://www.electronjs.org/) (`electron/main.js`) com trava de instância única.
-- **Persistência & Áudio Local**: `expo-sqlite` (migrações versionadas `v1`–`v4`, FTS5 e fila offline), `expo-secure-store` (persistência segura do JWT), `expo-speech` e `expo-notifications`.
+- **Mobile & Web**: [Expo (SDK 58)](https://expo.dev) com [Expo Router](https://docs.expo.dev/router/introduction/), React Native, TypeScript (`strict: true`) e configuração de empacotamento nativo (`eas.json`).
+- **Desktop**: [Electron](https://www.electronjs.org/) (`electron/main.js`) com suporte a bundle estático de produção e trava de instância única.
+- **Persistência & Recursos Nativos**: `expo-sqlite` (migrações versionadas `v1`–`v5`, FTS5), `expo-speech`, `expo-notifications`, `expo-file-system`, `expo-sharing` e `expo-document-picker`.
 - **Estado & Cache**: [TanStack Query v5](https://tanstack.com/query/latest) e [Zustand](https://zustand-demo.pmnd.rs/).
-- **Back-end**: [Fastify 5](https://fastify.dev/) + TypeScript + `node:sqlite` com migrações versionadas (`schema_version` `v1`–`v3`), FTS5, autenticação JWT (`@fastify/jwt` + `bcryptjs`), CORS por lista explícita, `TRUST_PROXY`, headers de segurança e rate limiting com limite reforçado em autenticação.
-- **Qualidade & CI**: [Vitest](https://vitest.dev/) com **168 testes automatizados** (42 arquivos entre app e servidor, sendo 45 testes de integração/segurança da API), verificação estrita de tipos, lint e pipeline GitHub Actions.
+- **Qualidade**: [Vitest](https://vitest.dev/), verificação estrita de tipos (`tsc`) e lint (`expo lint`).
 
 ---
 
@@ -61,38 +56,15 @@ Aplicativo móvel, web e desktop de estudo e leitura da Bíblia Sagrada em portu
 
 ```text
 biblia-go/
-├── app/                        # Rotas do Expo Router
-│   ├── _layout.tsx             # Root Layout (QueryClient, SQLite, Auth refresh, auto-sync, fontes)
-│   └── (tabs)/                 # Abas (index/Hoje, read, plan, explore, profile) + telas secundárias
-├── electron/                   # Wrapper desktop Electron
-├── server/                     # Back-end Fastify + TypeScript + node:sqlite + Docker
-│   ├── Dockerfile              # Build multi-stage não-root com HEALTHCHECK
-│   ├── src/
-│   │   ├── app.ts              # Fastify, CORS allowlist, trustProxy, JWT, rate limit, /api/health
-│   │   ├── config/env.ts       # Validação de ambiente (JWT_SECRET, CORS_ORIGINS, GEMINI_API_KEY)
-│   │   ├── db/                 # client.ts e migrations.ts (v1–v3, FTS5, planos, quiz, temas)
-│   │   ├── modules/            # auth, sync, search, ai
-│   │   ├── plugins/            # auditLogger, securityHeaders, rateLimit
-│   │   └── utils/              # biblicalMatcher, geminiRag, databaseSnapshot, gracefulShutdown
-│   └── test/                   # Testes de integração e segurança da API (45 testes)
+├── app/                        # Rotas Expo Router (abas + deep links bibliago://bible/...)
+│   ├── _layout.tsx             # Root Layout (QueryClient, SQLite, instalação local da Bíblia)
+│   ├── (tabs)/                 # Abas (Hoje, Bíblia, Planos, Explorar, Perfil) + ferramentas
+│   └── bible/                  # Rotas de deep link por livro/capítulo/versículo
+├── assets/
+│   └── bibles/                 # Traduções completas embutidas offline (ACF11.json e ARA.json)
+├── electron/                   # Wrapper desktop Electron (produção estática + splash v2.0)
 ├── src/
 │   ├── features/               # home, reader, plan, explore, profile, compare, quiz, graph, daily
-│   └── shared/                 # api (client, offlineQueue, syncOrchestrator), db, stores, constants, utils
-└── test/                       # Testes unitários e de componentes do app com Vitest
+│   └── shared/                 # db (migrations v1–v5 + repos), stores, constants, utils (backup v2, local matcher, deep links, speech, file helper)
+└── test/                       # Testes automatizados com Vitest
 ```
-
----
-
-## 🔌 Endpoints da API
-
-- `GET    /api/health` — Diagnóstico da API, versão do schema e status do banco SQLite
-- `POST   /api/auth/register` — Cadastro de usuário com hash `bcryptjs`, tratamento de conflito `409` e emissão de JWT
-- `POST   /api/auth/login` — Autenticação e emissão de JWT
-- `POST   /api/auth/refresh` — Renovação silenciosa de sessão (**requer JWT**)
-- `GET    /api/auth/me` — Dados do perfil autenticado (**requer JWT**)
-- `PATCH  /api/auth/password` — Alteração de senha com validação da senha atual (**requer JWT**)
-- `DELETE /api/auth/me` — Exclusão permanente da conta e dos dados vinculados (**requer JWT**)
-- `POST   /api/sync` — Sincronização bidirecional de favoritos (com tombstones), progresso de leitura, planos personalizados e histórico do quiz (**requer JWT**)
-- `GET    /api/search/semantic` — Busca temática por relevância com fallback FTS5
-- `GET    /api/search/fts` — Busca textual direta no índice FTS5 do servidor
-- `POST   /api/ai/chat` — Guia bíblico com RAG via Gemini (quando configurado) ou fallback temático com citações exatas

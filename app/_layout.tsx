@@ -1,5 +1,5 @@
-import React, { useEffect } from 'react';
-import { AppState, View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import {
@@ -23,10 +23,6 @@ import { useAppTheme } from '@/src/shared/hooks/useTheme';
 import { LoadingState, ErrorState } from '@/src/shared/components/FeedbackStates';
 import { ErrorBoundary } from '@/src/shared/components/ErrorBoundary';
 import { BibleSyncService } from '@/src/features/reader/services/bibleSyncService';
-import { useAuthStore } from '@/src/shared/stores/useAuthStore';
-import { api } from '@/src/shared/api/client';
-import { offlineQueue } from '@/src/shared/api/offlineQueue';
-import { drainOfflineSyncQueue } from '@/src/shared/api/syncOrchestrator';
 
 // Prevent splash screen from auto-hiding
 SplashScreen.preventAutoHideAsync();
@@ -34,7 +30,7 @@ SplashScreen.preventAutoHideAsync();
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      retry: 2,
+      retry: 1,
       staleTime: 1000 * 60 * 5,
     },
   },
@@ -42,77 +38,37 @@ const queryClient = new QueryClient({
 
 function AppContent() {
   const theme = useAppTheme();
-  const {
-    isReady,
-    isMemoryFallback,
-    error,
-    bibleRepository,
-    favoritesRepository,
-    readingPlanRepository,
-    quizRepository,
-    retry,
-  } = useDatabase();
-  const hydrateAuth = useAuthStore((s) => s.hydrateAuth);
-  const refreshSession = useAuthStore((s) => s.refreshSession);
-  const setLastSyncedAt = useAuthStore((s) => s.setLastSyncedAt);
-  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
-  const userId = useAuthStore((s) => s.user?.id ?? null);
+  const { isReady, isMemoryFallback, error, bibleRepository, retry } = useDatabase();
+  const [indexingMessage, setIndexingMessage] = useState<string | null>(null);
 
   useEffect(() => {
-    void hydrateAuth().then(() => {
-      if (useAuthStore.getState().isAuthenticated) {
-        void refreshSession();
-      }
-    });
-  }, [hydrateAuth, refreshSession]);
+    if (!isReady || !bibleRepository) return;
+    let active = true;
 
-  // Auto-drain offline queue when returning to foreground or coming back online
-  useEffect(() => {
-    if (!isReady || !isAuthenticated || !userId || !favoritesRepository || !readingPlanRepository) {
-      return;
-    }
-
-    const triggerAutoDrain = () => {
-      if (offlineQueue.length === 0) return;
-      void drainOfflineSyncQueue(userId, {
-        apiClient: api,
-        queue: offlineQueue,
-        favoritesRepo: favoritesRepository,
-        readingPlanRepo: readingPlanRepository,
-        quizRepo: quizRepository,
-        onSyncedAt: setLastSyncedAt,
-      }).catch(() => {});
-    };
-
-    triggerAutoDrain();
-
-    const appStateSub = AppState.addEventListener('change', (nextState) => {
-      if (nextState === 'active') {
-        triggerAutoDrain();
-      }
-    });
-
-    const handleOnline = () => triggerAutoDrain();
-    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
-      window.addEventListener('online', handleOnline);
-    }
+    const syncService = new BibleSyncService(bibleRepository);
+    void syncService
+      .ensureStarterContent('ACF11', (progress) => {
+        if (!active) return;
+        if (progress.status === 'downloading' || progress.status === 'saving') {
+          setIndexingMessage(progress.message);
+        } else {
+          setIndexingMessage(null);
+        }
+      })
+      .then(() => {
+        if (active) {
+          setIndexingMessage(null);
+          void queryClient.invalidateQueries({ queryKey: ['chapter-verses'] });
+          void queryClient.invalidateQueries({ queryKey: ['db-translations'] });
+        }
+      })
+      .catch(() => {
+        if (active) setIndexingMessage(null);
+      });
 
     return () => {
-      appStateSub.remove();
-      if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
-        window.removeEventListener('online', handleOnline);
-      }
+      active = false;
     };
-  }, [isReady, isAuthenticated, userId, favoritesRepository, readingPlanRepository, quizRepository, setLastSyncedAt]);
-
-  useEffect(() => {
-    if (isReady && bibleRepository) {
-      // Ensure initial offline starter content is seeded (without marking full translation downloaded)
-      const syncService = new BibleSyncService(bibleRepository);
-      syncService.ensureStarterContent('ACF11').catch(() => {
-        // Ignored; reader handles offline graceful fallback
-      });
-    }
   }, [isReady, bibleRepository]);
 
   if (error) {
@@ -138,6 +94,18 @@ function AppContent() {
   return (
     <>
       <StatusBar style={theme.isDark ? 'light' : 'dark'} />
+      {indexingMessage && (
+        <View
+          style={[
+            styles.indexingBanner,
+            { backgroundColor: theme.colors.goldBg, borderBottomColor: theme.colors.border },
+          ]}
+        >
+          <Text style={[styles.indexingText, { color: theme.colors.goldText }]}>
+            {indexingMessage}
+          </Text>
+        </View>
+      )}
       {isMemoryFallback && (
         <View style={styles.memoryWarningBanner} accessibilityRole="alert">
           <Text style={styles.memoryWarningText}>
@@ -162,6 +130,16 @@ function AppContent() {
 }
 
 const styles = StyleSheet.create({
+  indexingBanner: {
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderBottomWidth: 1,
+    alignItems: 'center',
+  },
+  indexingText: {
+    fontSize: 12,
+    fontWeight: '700',
+  },
   memoryWarningBanner: {
     backgroundColor: '#991B1B',
     paddingHorizontal: 14,
@@ -175,18 +153,18 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 12,
     flex: 1,
-    fontFamily: 'Nunito_600SemiBold',
+    fontWeight: '600',
   },
   memoryRetryBtn: {
     backgroundColor: '#FFFFFF',
     paddingHorizontal: 10,
     paddingVertical: 6,
-    borderRadius: 6,
+    borderRadius: 8,
   },
   memoryRetryText: {
     color: '#991B1B',
     fontSize: 12,
-    fontFamily: 'Nunito_700Bold',
+    fontWeight: '700',
   },
 });
 
@@ -213,14 +191,14 @@ export default function RootLayout() {
   }
 
   return (
-    <SafeAreaProvider>
-      <ErrorBoundary>
+    <ErrorBoundary>
+      <SafeAreaProvider>
         <QueryClientProvider client={queryClient}>
           <DatabaseProvider>
             <AppContent />
           </DatabaseProvider>
         </QueryClientProvider>
-      </ErrorBoundary>
-    </SafeAreaProvider>
+      </SafeAreaProvider>
+    </ErrorBoundary>
   );
 }
