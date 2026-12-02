@@ -92,7 +92,17 @@ export interface IApiClient {
   login(email: string, password: string): Promise<AuthResponse>;
   register(name: string, email: string, password: string): Promise<AuthResponse>;
   refreshToken(): Promise<AuthResponse>;
-  changePassword(currentPassword: string, newPassword: string): Promise<{ success: boolean; message: string }>;
+  changePassword(
+    currentPassword: string,
+    newPassword: string
+  ): Promise<{ success: boolean; message: string; token?: string }>;
+  logoutAll(keepCurrentSession?: boolean): Promise<{ success: boolean; message: string; token?: string }>;
+  forgotPassword(email: string): Promise<{ success: boolean; message: string; devResetCode?: string }>;
+  resetPassword(
+    email: string,
+    resetCode: string,
+    newPassword: string
+  ): Promise<{ success: boolean; message: string }>;
   deleteAccount(password: string): Promise<{ deleted: boolean; message: string }>;
   semanticSearch(query: string, limit?: number): Promise<SemanticSearchResult[]>;
   askAiAssistant(question: string, contextPassage?: string): Promise<RagChatResponse>;
@@ -224,7 +234,7 @@ export class ApiClient implements IApiClient {
   async changePassword(
     currentPassword: string,
     newPassword: string
-  ): Promise<{ success: boolean; message: string }> {
+  ): Promise<{ success: boolean; message: string; token?: string }> {
     const url = `${this.baseUrl}/auth/password`;
     const res = await this.fetchWithTimeout(
       url,
@@ -238,12 +248,106 @@ export class ApiClient implements IApiClient {
     const data = (await res.json().catch(() => ({}))) as {
       success?: boolean;
       message?: string;
+      token?: string;
       error?: string;
     };
     if (!res.ok) {
       throw new Error(data.error || 'Erro ao alterar senha');
     }
-    return { success: Boolean(data.success), message: data.message ?? 'Senha alterada com sucesso.' };
+    if (data.token) {
+      this.authToken = data.token;
+    }
+    return {
+      success: Boolean(data.success),
+      message: data.message ?? 'Senha alterada com sucesso.',
+      token: data.token,
+    };
+  }
+
+  async logoutAll(
+    keepCurrentSession = true
+  ): Promise<{ success: boolean; message: string; token?: string }> {
+    const url = `${this.baseUrl}/auth/logout-all`;
+    const res = await this.fetchWithTimeout(url, {
+      method: 'POST',
+      headers: this.getHeaders(true),
+      body: JSON.stringify({ keepCurrentSession }),
+    });
+    const data = (await res.json().catch(() => ({}))) as {
+      success?: boolean;
+      message?: string;
+      token?: string;
+      error?: string;
+    };
+    if (!res.ok) {
+      throw new Error(data.error || 'Erro ao encerrar sessões');
+    }
+    if (data.token) {
+      this.authToken = data.token;
+    }
+    return {
+      success: Boolean(data.success),
+      message: data.message ?? 'Outras sessões encerradas.',
+      token: data.token,
+    };
+  }
+
+  async forgotPassword(
+    email: string
+  ): Promise<{ success: boolean; message: string; devResetCode?: string }> {
+    const url = `${this.baseUrl}/auth/forgot-password`;
+    const res = await this.fetchWithTimeout(
+      url,
+      {
+        method: 'POST',
+        headers: this.getHeaders(false),
+        body: JSON.stringify({ email }),
+      },
+      { handleUnauthorized: false }
+    );
+    const data = (await res.json().catch(() => ({}))) as {
+      success?: boolean;
+      message?: string;
+      devResetCode?: string;
+      error?: string;
+    };
+    if (!res.ok) {
+      throw new Error(data.error || 'Não foi possível solicitar o código');
+    }
+    return {
+      success: Boolean(data.success),
+      message: data.message ?? 'Verifique seu e-mail para o código temporário.',
+      devResetCode: data.devResetCode,
+    };
+  }
+
+  async resetPassword(
+    email: string,
+    resetCode: string,
+    newPassword: string
+  ): Promise<{ success: boolean; message: string }> {
+    const url = `${this.baseUrl}/auth/reset-password`;
+    const res = await this.fetchWithTimeout(
+      url,
+      {
+        method: 'POST',
+        headers: this.getHeaders(false),
+        body: JSON.stringify({ email, resetCode, newPassword }),
+      },
+      { handleUnauthorized: false }
+    );
+    const data = (await res.json().catch(() => ({}))) as {
+      success?: boolean;
+      message?: string;
+      error?: string;
+    };
+    if (!res.ok) {
+      throw new Error(data.error || 'Código inválido ou expirado');
+    }
+    return {
+      success: Boolean(data.success),
+      message: data.message ?? 'Senha redefinida com sucesso.',
+    };
   }
 
   async deleteAccount(password: string): Promise<{ deleted: boolean; message: string }> {

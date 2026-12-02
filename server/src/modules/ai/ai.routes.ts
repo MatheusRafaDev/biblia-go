@@ -69,6 +69,7 @@ export async function aiRoutes(app: FastifyInstance) {
     }
 
     if (citations.length === 0) {
+      app.metrics?.recordAiCall('no_match');
       return reply.send({
         answer:
           `Não encontrei passagens diretamente relacionadas a "${question}" na base bíblica atual. ` +
@@ -91,6 +92,7 @@ export async function aiRoutes(app: FastifyInstance) {
       });
 
       if (ragResult) {
+        app.metrics?.recordAiCall('rag');
         return reply.send({
           answer: ragResult.answer,
           citations,
@@ -99,6 +101,8 @@ export async function aiRoutes(app: FastifyInstance) {
         });
       }
     }
+
+    app.metrics?.recordAiCall('thematic');
 
     // Honest deterministic fallback (no fake AI claim)
     const primary = citations[0];

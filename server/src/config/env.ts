@@ -31,6 +31,8 @@ const rawEnvSchema = z.object({
   TRUST_PROXY: booleanEnvSchema,
   GEMINI_API_KEY: z.string().optional(),
   GEMINI_MODEL: z.string().default('gemini-2.5-flash'),
+  BACKUP_INTERVAL_MINUTES: z.coerce.number().min(0).default(0),
+  BACKUP_DIR: z.string().default('backups'),
 });
 
 export interface ServerEnv {
@@ -43,6 +45,8 @@ export interface ServerEnv {
   TRUST_PROXY: boolean;
   GEMINI_API_KEY: string | null;
   GEMINI_MODEL: string;
+  BACKUP_INTERVAL_MINUTES: number;
+  BACKUP_DIR: string;
 }
 
 export function parseEnv(raw: NodeJS.ProcessEnv = process.env): ServerEnv {
@@ -80,6 +84,8 @@ export function parseEnv(raw: NodeJS.ProcessEnv = process.env): ServerEnv {
     TRUST_PROXY: parsed.TRUST_PROXY,
     GEMINI_API_KEY: parsed.GEMINI_API_KEY?.trim() || null,
     GEMINI_MODEL: parsed.GEMINI_MODEL.trim() || 'gemini-2.5-flash',
+    BACKUP_INTERVAL_MINUTES: parsed.BACKUP_INTERVAL_MINUTES,
+    BACKUP_DIR: parsed.BACKUP_DIR.trim() || 'backups',
   };
 }
 

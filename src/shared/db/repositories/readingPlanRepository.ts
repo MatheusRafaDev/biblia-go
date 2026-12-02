@@ -1,4 +1,4 @@
-import { ISqliteDb } from '../types';
+import { ISqliteDb, DbDeletedPlan } from '../types';
 import { DEFAULT_PLANS } from '@/src/features/plan/data/defaultPlans';
 
 export interface DbReadingPlan {
@@ -47,6 +47,10 @@ export interface IReadingPlanRepository {
     updatedAt?: string
   ): Promise<void>;
   createCustomPlan(plan: CreateCustomPlanInput): Promise<void>;
+  deleteCustomPlan(planId: string): Promise<void>;
+  applyCloudCustomPlanDeletion(planId: string): Promise<void>;
+  getDeletedCustomPlans(): Promise<DbDeletedPlan[]>;
+  clearDeletedCustomPlans(): Promise<void>;
 }
 
 /**
@@ -245,5 +249,61 @@ export class ReadingPlanRepository implements IReadingPlanRepository {
         );
       }
     });
+
+    try {
+      await this.db.runAsync(`DELETE FROM sync_deleted_plans WHERE plan_id = ?;`, plan.id);
+    } catch {
+      // Ignore if table unavailable
+    }
+  }
+
+  async deleteCustomPlan(planId: string): Promise<void> {
+    await this.ensurePlansSeeded();
+    const deletedAt = new Date().toISOString();
+    await this.db.withTransactionAsync(async () => {
+      await this.db.runAsync(`DELETE FROM reading_progress WHERE plan_id = ?;`, planId);
+      await this.db.runAsync(`DELETE FROM reading_plans WHERE id = ?;`, planId);
+      try {
+        await this.db.runAsync(
+          `INSERT INTO sync_deleted_plans (plan_id, deleted_at) VALUES (?, ?)
+           ON CONFLICT(plan_id) DO UPDATE SET deleted_at = excluded.deleted_at;`,
+          planId,
+          deletedAt
+        );
+      } catch {
+        // Ignore if table unavailable in minimal test mocks
+      }
+    });
+  }
+
+  async applyCloudCustomPlanDeletion(planId: string): Promise<void> {
+    await this.ensurePlansSeeded();
+    await this.db.withTransactionAsync(async () => {
+      await this.db.runAsync(`DELETE FROM reading_progress WHERE plan_id = ?;`, planId);
+      await this.db.runAsync(`DELETE FROM reading_plans WHERE id = ?;`, planId);
+      try {
+        await this.db.runAsync(`DELETE FROM sync_deleted_plans WHERE plan_id = ?;`, planId);
+      } catch {
+        // Ignore if table unavailable
+      }
+    });
+  }
+
+  async getDeletedCustomPlans(): Promise<DbDeletedPlan[]> {
+    try {
+      return await this.db.getAllAsync<DbDeletedPlan>(
+        `SELECT plan_id, deleted_at FROM sync_deleted_plans;`
+      );
+    } catch {
+      return [];
+    }
+  }
+
+  async clearDeletedCustomPlans(): Promise<void> {
+    try {
+      await this.db.runAsync(`DELETE FROM sync_deleted_plans;`);
+    } catch {
+      // Ignore if table unavailable
+    }
   }
 }

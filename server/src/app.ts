@@ -5,11 +5,14 @@ import { env } from './config/env.js';
 import { auditLoggerPlugin } from './plugins/auditLogger.js';
 import { securityHeadersPlugin } from './plugins/securityHeaders.js';
 import { rateLimitPlugin, RateLimitOptions } from './plugins/rateLimit.js';
+import { metricsPlugin } from './plugins/metrics.js';
 import { authRoutes } from './modules/auth/auth.routes.js';
 import { syncRoutes } from './modules/sync/sync.routes.js';
 import { searchRoutes } from './modules/search/search.routes.js';
 import { aiRoutes } from './modules/ai/ai.routes.js';
+import { translationsRoutes } from './modules/translations/translations.routes.js';
 import { getDatabase, getSchemaVersion } from './db/client.js';
+import { buildOpenApiSpec } from './utils/openApiSpec.js';
 
 declare module 'fastify' {
   interface FastifyInstance {
@@ -34,8 +37,9 @@ export function buildApp(options: AppOptions = {}): FastifyInstance {
     trustProxy: options.trustProxy ?? env.TRUST_PROXY,
   });
 
-  // 1. Audit logger & Request ID tracking
+  // 1. Audit logger, Request ID tracking & Metrics
   app.register(auditLoggerPlugin);
+  app.register(metricsPlugin);
 
   // 2. Security Headers (Helmet equivalents)
   app.register(securityHeadersPlugin, {
@@ -45,7 +49,6 @@ export function buildApp(options: AppOptions = {}): FastifyInstance {
   // 3. CORS with explicit allowlist (no wildcard reflection with credentials)
   app.register(cors, {
     origin: (origin, callback) => {
-      // Allow requests without Origin header (native mobile apps, server-to-server, tests)
       if (!origin) {
         callback(null, true);
         return;
@@ -58,11 +61,11 @@ export function buildApp(options: AppOptions = {}): FastifyInstance {
     },
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'X-Request-Id'],
-    exposedHeaders: ['X-Request-Id', 'X-RateLimit-Limit', 'X-RateLimit-Remaining', 'X-RateLimit-Reset'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-Request-Id', 'If-None-Match'],
+    exposedHeaders: ['X-Request-Id', 'X-RateLimit-Limit', 'X-RateLimit-Remaining', 'X-RateLimit-Reset', 'ETag'],
   });
 
-  // 4. Rate Limiting (with stricter per-route limits for authentication endpoints)
+  // 4. Rate Limiting (with stricter per-route limits for auth & AI endpoints)
   const shouldEnableRateLimit = options.enableRateLimit ?? true;
   if (shouldEnableRateLimit) {
     const defaultRouteLimits = isTest
@@ -70,6 +73,10 @@ export function buildApp(options: AppOptions = {}): FastifyInstance {
       : {
           '/api/auth/login': { maxRequests: 10, windowMs: 60_000 },
           '/api/auth/register': { maxRequests: 10, windowMs: 60_000 },
+          '/api/auth/password': { maxRequests: 10, windowMs: 60_000 },
+          '/api/auth/forgot-password': { maxRequests: 5, windowMs: 60_000 },
+          '/api/auth/reset-password': { maxRequests: 5, windowMs: 60_000 },
+          '/api/ai/chat': { maxRequests: 20, windowMs: 60_000 },
           ...(options.rateLimitOptions?.routeLimits ?? {}),
         };
 
@@ -81,15 +88,29 @@ export function buildApp(options: AppOptions = {}): FastifyInstance {
     });
   }
 
-  // 5. JWT Authentication
+  // 5. JWT Authentication with token_version revocation check
   app.register(jwt, {
     secret: env.JWT_SECRET,
   });
 
-  // Auth decorator
   app.decorate('authenticate', async (request: FastifyRequest, reply: FastifyReply) => {
     try {
       await request.jwtVerify();
+      const payload = request.user as { sub?: string; tv?: number } | undefined;
+      if (!payload?.sub) {
+        return reply.status(401).send({ error: 'Token de autenticação inválido ou expirado' });
+      }
+      if (typeof payload.tv === 'number') {
+        const db = getDatabase();
+        const row = db
+          .prepare('SELECT token_version FROM users WHERE id = ?')
+          .get(payload.sub) as { token_version: number } | undefined;
+        if (row && row.token_version !== payload.tv) {
+          return reply.status(401).send({
+            error: 'Sessão revogada. Faça login novamente.',
+          });
+        }
+      }
     } catch {
       return reply.status(401).send({ error: 'Token de autenticação inválido ou expirado' });
     }
@@ -106,9 +127,10 @@ export function buildApp(options: AppOptions = {}): FastifyInstance {
       });
     }
 
-    const statusCode = error.statusCode && error.statusCode >= 400 && error.statusCode < 600
-      ? error.statusCode
-      : 500;
+    const statusCode =
+      error.statusCode && error.statusCode >= 400 && error.statusCode < 600
+        ? error.statusCode
+        : 500;
 
     if (statusCode >= 500) {
       return reply.status(500).send({
@@ -118,49 +140,55 @@ export function buildApp(options: AppOptions = {}): FastifyInstance {
     }
 
     return reply.status(statusCode).send({
-      error: error.name || 'Bad Request',
+      error: error.name || 'Request Error',
       message: error.message,
     });
   });
 
-  // Centralized 404 Handler
+  // 404 Not Found Handler
   app.setNotFoundHandler((request, reply) => {
-    reply.status(404).send({
+    return reply.status(404).send({
       error: 'Not Found',
       message: `Rota ${request.method} ${request.url} não encontrada.`,
     });
   });
 
-  // Ensure DB initialized with pragmas and schema
-  getDatabase();
-
-  // Health check endpoint with diagnostics
+  // Healthcheck
   app.get('/api/health', async () => {
-    let dbStatus = 'ok';
-    try {
-      const db = getDatabase();
-      db.prepare('SELECT 1').get();
-    } catch {
-      dbStatus = 'degraded';
-    }
-
+    const db = getDatabase();
+    const dbCheck = db.prepare('SELECT 1 as ok').get() as { ok: number };
+    const ftsCountRow = db
+      .prepare('SELECT COUNT(*) as count FROM bible_verses')
+      .get() as { count: number };
     return {
-      status: dbStatus === 'ok' ? 'ok' : 'degraded',
+      status: 'ok',
       service: 'biblia-go-server',
-      version: '2.0.0',
-      schemaVersion: dbStatus === 'ok' ? getSchemaVersion() : 0,
-      database: dbStatus,
+      version: '2.1.0',
+      database: dbCheck?.ok === 1 ? 'ok' : 'error',
       environment: env.NODE_ENV,
-      timestamp: new Date().toISOString(),
       uptimeSeconds: Math.floor(process.uptime()),
+      schemaVersion: getSchemaVersion(),
+      indexedVerses: ftsCountRow?.count ?? 0,
+      timestamp: new Date().toISOString(),
     };
   });
 
-  // Feature modules registration
+  // Metrics endpoint
+  app.get('/api/metrics', async () => {
+    return app.metrics.getSnapshot();
+  });
+
+  // OpenAPI 3.1 JSON spec (available in dev/test or when requested)
+  if (env.NODE_ENV !== 'production') {
+    app.get('/api/openapi.json', async () => buildOpenApiSpec());
+  }
+
+  // Register domain modules
   app.register(authRoutes, { prefix: '/api/auth' });
   app.register(syncRoutes, { prefix: '/api/sync' });
   app.register(searchRoutes, { prefix: '/api/search' });
   app.register(aiRoutes, { prefix: '/api/ai' });
+  app.register(translationsRoutes, { prefix: '/api/translations' });
 
   return app;
 }

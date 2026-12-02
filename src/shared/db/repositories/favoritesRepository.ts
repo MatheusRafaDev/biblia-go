@@ -1,5 +1,29 @@
 import { ISqliteDb, DbFavorite, DbDeletedFavorite } from '../types';
 
+export const PRESET_STUDY_TAGS = ['Estudo', 'Oração', 'Promessa', 'Sermão', 'Devocional'] as const;
+
+export function parseFavoriteTags(raw?: string | null): string[] {
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed)) {
+      return parsed.filter((t): t is string => typeof t === 'string' && t.trim().length > 0);
+    }
+  } catch {
+    // Fallback for comma-separated tags
+  }
+  return raw
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+export function serializeFavoriteTags(tags?: string[] | null): string | null {
+  if (!tags || tags.length === 0) return null;
+  const unique = Array.from(new Set(tags.map((t) => t.trim()).filter(Boolean)));
+  return unique.length > 0 ? JSON.stringify(unique) : null;
+}
+
 export interface CloudFavoriteRecord {
   translationId: string;
   bookId: number;
@@ -7,6 +31,7 @@ export interface CloudFavoriteRecord {
   verse: number;
   highlightColor: string | null;
   note: string | null;
+  tags?: string[];
   deleted?: boolean;
   updatedAt?: string;
 }
@@ -38,9 +63,18 @@ export interface IFavoritesRepository {
     verse: number,
     note: string
   ): Promise<void>;
+  updateFavoriteTags(
+    translationId: string,
+    bookId: number,
+    chapter: number,
+    verse: number,
+    tags: string[]
+  ): Promise<void>;
   removeFavorite(id: number): Promise<void>;
   getDeletedFavorites(): Promise<DbDeletedFavorite[]>;
-  clearDeletedFavorites(keys?: Pick<DbDeletedFavorite, 'translation_id' | 'book_id' | 'chapter' | 'verse'>[]): Promise<void>;
+  clearDeletedFavorites(
+    keys?: Pick<DbDeletedFavorite, 'translation_id' | 'book_id' | 'chapter' | 'verse'>[]
+  ): Promise<void>;
   applyCloudFavorite(fav: CloudFavoriteRecord): Promise<void>;
 }
 
@@ -50,13 +84,13 @@ export class FavoritesRepository implements IFavoritesRepository {
   async getFavorites(translationId?: string): Promise<DbFavorite[]> {
     if (translationId) {
       return this.db.getAllAsync<DbFavorite>(
-        `SELECT id, translation_id, book_id, chapter, verse, highlight_color, note, created_at, updated_at 
+        `SELECT id, translation_id, book_id, chapter, verse, highlight_color, note, tags, created_at, updated_at 
          FROM favorites WHERE translation_id = ? ORDER BY id DESC;`,
         translationId
       );
     }
     return this.db.getAllAsync<DbFavorite>(
-      `SELECT id, translation_id, book_id, chapter, verse, highlight_color, note, created_at, updated_at 
+      `SELECT id, translation_id, book_id, chapter, verse, highlight_color, note, tags, created_at, updated_at 
        FROM favorites ORDER BY id DESC;`
     );
   }
@@ -67,7 +101,7 @@ export class FavoritesRepository implements IFavoritesRepository {
     chapter: number
   ): Promise<DbFavorite[]> {
     return this.db.getAllAsync<DbFavorite>(
-      `SELECT id, translation_id, book_id, chapter, verse, highlight_color, note, created_at, updated_at 
+      `SELECT id, translation_id, book_id, chapter, verse, highlight_color, note, tags, created_at, updated_at 
        FROM favorites 
        WHERE translation_id = ? AND book_id = ? AND chapter = ?;`,
       translationId,
@@ -174,6 +208,27 @@ export class FavoritesRepository implements IFavoritesRepository {
     );
   }
 
+  async updateFavoriteTags(
+    translationId: string,
+    bookId: number,
+    chapter: number,
+    verse: number,
+    tags: string[]
+  ): Promise<void> {
+    const nowIso = new Date().toISOString();
+    const serialized = serializeFavoriteTags(tags);
+    await this.db.runAsync(
+      `UPDATE favorites SET tags = ?, updated_at = ? 
+       WHERE translation_id = ? AND book_id = ? AND chapter = ? AND verse = ?;`,
+      serialized,
+      nowIso,
+      translationId,
+      bookId,
+      chapter,
+      verse
+    );
+  }
+
   async getDeletedFavorites(): Promise<DbDeletedFavorite[]> {
     try {
       return await this.db.getAllAsync<DbDeletedFavorite>(
@@ -215,11 +270,12 @@ export class FavoritesRepository implements IFavoritesRepository {
     }
 
     await this.db.runAsync(
-      `INSERT INTO favorites (translation_id, book_id, chapter, verse, highlight_color, note, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO favorites (translation_id, book_id, chapter, verse, highlight_color, note, tags, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(translation_id, book_id, chapter, verse) DO UPDATE SET
          highlight_color = excluded.highlight_color,
          note = excluded.note,
+         tags = excluded.tags,
          updated_at = excluded.updated_at;`,
       fav.translationId,
       fav.bookId,
@@ -227,6 +283,7 @@ export class FavoritesRepository implements IFavoritesRepository {
       fav.verse,
       fav.highlightColor ?? '#FFF59D',
       fav.note ?? null,
+      serializeFavoriteTags(fav.tags),
       updatedAt,
       updatedAt
     );
@@ -253,7 +310,7 @@ export class FavoritesRepository implements IFavoritesRepository {
         deletedAt
       );
     } catch {
-      // Safe no-op if table doesn't exist in older mocks
+      // Ignore if tombstones table is unavailable in minimal test mocks
     }
   }
 
@@ -265,15 +322,14 @@ export class FavoritesRepository implements IFavoritesRepository {
   ): Promise<void> {
     try {
       await this.db.runAsync(
-        `DELETE FROM sync_deleted_favorites
-         WHERE translation_id = ? AND book_id = ? AND chapter = ? AND verse = ?;`,
+        `DELETE FROM sync_deleted_favorites WHERE translation_id = ? AND book_id = ? AND chapter = ? AND verse = ?;`,
         translationId,
         bookId,
         chapter,
         verse
       );
     } catch {
-      // Safe no-op if table doesn't exist in older mocks
+      // Ignore if tombstones table is unavailable in minimal test mocks
     }
   }
 }

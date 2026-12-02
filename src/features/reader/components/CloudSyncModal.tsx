@@ -11,8 +11,9 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { useAppTheme } from '@/src/shared/hooks/useTheme';
+import { useAppTheme, useThemeStore } from '@/src/shared/hooks/useTheme';
 import { useAuthStore } from '@/src/shared/stores/useAuthStore';
+import { useReaderStore } from '@/src/shared/stores/useReaderStore';
 import {
   useDatabase,
   useFavoritesRepository,
@@ -48,10 +49,12 @@ export function CloudSyncModal({ visible, onClose }: CloudSyncModalProps) {
   const [activeSection, setActiveSection] = useState<'cloud' | 'local'>('cloud');
 
   // Cloud Auth & Sync state
-  const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
+  const [authMode, setAuthMode] = useState<'login' | 'register' | 'reset'>('login');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [resetCode, setResetCode] = useState('');
+  const [resetCodeRequested, setResetCodeRequested] = useState(false);
 
   const [isLoading, setIsLoading] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
@@ -79,6 +82,23 @@ export function CloudSyncModal({ visible, onClose }: CloudSyncModalProps) {
         const data = await api.register(name, email, password);
         setUser(data.user, data.token);
         setSuccessMessage('Conta criada com sucesso!');
+      } else if (authMode === 'reset') {
+        if (!resetCodeRequested) {
+          const res = await api.forgotPassword(email);
+          setResetCodeRequested(true);
+          setSuccessMessage(
+            res.devResetCode
+              ? `${res.message} (Código dev: ${res.devResetCode})`
+              : res.message
+          );
+        } else {
+          const res = await api.resetPassword(email, resetCode, password);
+          setResetCode('');
+          setPassword('');
+          setResetCodeRequested(false);
+          setAuthMode('login');
+          setSuccessMessage(res.message);
+        }
       } else {
         const data = await api.login(email, password);
         setUser(data.user, data.token);
@@ -98,15 +118,33 @@ export function CloudSyncModal({ visible, onClose }: CloudSyncModalProps) {
     setSuccessMessage(null);
 
     try {
+      const readerState = useReaderStore.getState();
+      const themePref = useThemeStore.getState().preference;
       await performFullCloudSync(user.id, lastSyncedAt, {
         apiClient: api,
         queue: offlineQueue,
         favoritesRepo: favRepo,
         readingPlanRepo: planRepo,
         quizRepo,
+        getPreferences: () => ({
+          themeMode: themePref,
+          translationId: readerState.currentTranslation,
+          fontSize: readerState.fontSize,
+          lastBookId: readerState.currentBookId,
+          lastChapter: readerState.currentChapter,
+          updatedAt: new Date().toISOString(),
+        }),
+        applyPreferences: (prefs) => {
+          if (prefs.themeMode) useThemeStore.getState().setPreference(prefs.themeMode);
+          if (prefs.translationId) useReaderStore.getState().setTranslation(prefs.translationId);
+          if (typeof prefs.fontSize === 'number') useReaderStore.getState().setFontSize(prefs.fontSize);
+          if (typeof prefs.lastBookId === 'number' && typeof prefs.lastChapter === 'number') {
+            useReaderStore.getState().goToPassage(prefs.lastBookId, prefs.lastChapter);
+          }
+        },
         onSyncedAt: setLastSyncedAt,
       });
-      setSuccessMessage('Favoritos, planos e histórico de quiz sincronizados com sucesso na nuvem!');
+      setSuccessMessage('Favoritos, planos, quiz e preferências sincronizados com sucesso!');
     } catch (err) {
       setErrorMessage(
         err instanceof Error
@@ -468,34 +506,79 @@ export function CloudSyncModal({ visible, onClose }: CloudSyncModalProps) {
                   />
                 </View>
 
-                <View style={styles.inputGroup}>
-                  <Text style={[styles.inputLabel, { color: theme.colors.text, fontFamily: 'Nunito_700Bold' }]}>
-                    Senha
-                  </Text>
-                  <TextInput
-                    placeholder="Mínimo 6 caracteres"
-                    placeholderTextColor={theme.colors.textMuted}
-                    value={password}
-                    onChangeText={setPassword}
-                    secureTextEntry
-                    style={[styles.input, { color: theme.colors.text, borderColor: theme.colors.border }]}
-                  />
-                </View>
+                {authMode === 'reset' && resetCodeRequested && (
+                  <View style={styles.inputGroup}>
+                    <Text style={[styles.inputLabel, { color: theme.colors.text, fontFamily: 'Nunito_700Bold' }]}>
+                      Código de Redefinição
+                    </Text>
+                    <TextInput
+                      placeholder="Código recebido por e-mail"
+                      placeholderTextColor={theme.colors.textMuted}
+                      value={resetCode}
+                      onChangeText={setResetCode}
+                      autoCapitalize="characters"
+                      style={[styles.input, { color: theme.colors.text, borderColor: theme.colors.border }]}
+                    />
+                  </View>
+                )}
+
+                {(authMode !== 'reset' || resetCodeRequested) && (
+                  <View style={styles.inputGroup}>
+                    <Text style={[styles.inputLabel, { color: theme.colors.text, fontFamily: 'Nunito_700Bold' }]}>
+                      {authMode === 'reset' ? 'Nova Senha' : 'Senha'}
+                    </Text>
+                    <TextInput
+                      placeholder="Mínimo 6 caracteres"
+                      placeholderTextColor={theme.colors.textMuted}
+                      value={password}
+                      onChangeText={setPassword}
+                      secureTextEntry
+                      style={[styles.input, { color: theme.colors.text, borderColor: theme.colors.border }]}
+                    />
+                  </View>
+                )}
 
                 <TouchableOpacity
                   style={[styles.submitBtn, { backgroundColor: theme.colors.gold }]}
                   onPress={handleAuth}
                   disabled={isLoading}
                   accessibilityRole="button"
-                  accessibilityLabel={authMode === 'login' ? 'Entrar' : 'Criar conta'}
+                  accessibilityLabel={
+                    authMode === 'login'
+                      ? 'Entrar'
+                      : authMode === 'register'
+                        ? 'Criar conta'
+                        : 'Redefinir senha'
+                  }
                 >
                   {isLoading ? (
                     <ActivityIndicator size="small" color="#FFFFFF" />
                   ) : (
                     <Text style={[styles.submitText, { color: '#FFFFFF', fontFamily: 'Nunito_700Bold' }]}>
-                      {authMode === 'login' ? 'Entrar na Conta' : 'Cadastrar Conta'}
+                      {authMode === 'login'
+                        ? 'Entrar na Conta'
+                        : authMode === 'register'
+                          ? 'Cadastrar Conta'
+                          : resetCodeRequested
+                            ? 'Confirmar Nova Senha'
+                            : 'Enviar Código de Redefinição'}
                     </Text>
                   )}
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={{ alignSelf: 'center', paddingVertical: 8 }}
+                  onPress={() => {
+                    setErrorMessage(null);
+                    setSuccessMessage(null);
+                    setResetCodeRequested(false);
+                    setAuthMode(authMode === 'reset' ? 'login' : 'reset');
+                  }}
+                  accessibilityRole="button"
+                >
+                  <Text style={{ color: theme.colors.gold, fontFamily: 'Nunito_700Bold', fontSize: 13 }}>
+                    {authMode === 'reset' ? 'Voltar para o login' : 'Esqueci minha senha'}
+                  </Text>
                 </TouchableOpacity>
               </View>
             )

@@ -36,6 +36,7 @@ export const SyncFavoriteSchema = z.object({
   verse: z.number(),
   highlightColor: z.string().nullable(),
   note: z.string().nullable(),
+  tags: z.array(z.string()).optional(),
   deleted: z.boolean().optional(),
   updatedAt: z.string().optional(),
 });
@@ -53,6 +54,7 @@ export const SyncCustomPlanSchema = z.object({
   description: z.string().default(''),
   totalDays: z.number(),
   readings: z.array(z.object({ day: z.number(), passage: z.string() })).default([]),
+  deleted: z.boolean().optional(),
   updatedAt: z.string().optional(),
 });
 
@@ -63,6 +65,18 @@ export const SyncQuizScoreSchema = z.object({
   playedAt: z.string(),
 });
 
+export const SyncPreferencesSchema = z.object({
+  themeMode: z.enum(['light', 'dark', 'system']).optional(),
+  translationId: z.string().optional(),
+  fontSize: z.number().optional(),
+  lineHeightMultiplier: z.number().optional(),
+  lastBookId: z.number().optional(),
+  lastChapter: z.number().optional(),
+  updatedAt: z.string().optional(),
+});
+
+export type SyncPreferences = z.infer<typeof SyncPreferencesSchema>;
+
 export const SyncPayloadSchema = z.object({
   userId: z.string().optional(),
   lastSyncedAt: z.string().optional(),
@@ -70,6 +84,7 @@ export const SyncPayloadSchema = z.object({
   readingProgress: z.array(SyncReadingProgressSchema),
   customPlans: z.array(SyncCustomPlanSchema).optional(),
   quizScores: z.array(SyncQuizScoreSchema).optional(),
+  preferences: SyncPreferencesSchema.optional(),
 });
 
 export type SyncPayload = z.infer<typeof SyncPayloadSchema>;
@@ -83,6 +98,7 @@ export const SyncResponseSchema = z.object({
       readingProgress: z.array(SyncReadingProgressSchema),
       customPlans: z.array(SyncCustomPlanSchema).optional(),
       quizScores: z.array(SyncQuizScoreSchema).optional(),
+      preferences: SyncPreferencesSchema.optional(),
     })
     .optional(),
 });

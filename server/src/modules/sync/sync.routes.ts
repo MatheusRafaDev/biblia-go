@@ -14,6 +14,7 @@ const syncFavoriteItemSchema = z.object({
   verse: z.number().int().positive(),
   highlightColor: z.string().nullable().optional(),
   note: z.string().nullable().optional(),
+  tags: z.array(z.string().trim().min(1).max(40)).max(12).optional(),
   deleted: z.boolean().optional(),
   updatedAt: isoDateString.optional(),
 });
@@ -27,10 +28,11 @@ const syncProgressItemSchema = z.object({
 
 const syncCustomPlanSchema = z.object({
   id: z.string().min(1),
-  title: z.string().min(1),
+  title: z.string().default(''),
   description: z.string().default(''),
-  totalDays: z.number().int().positive(),
+  totalDays: z.number().int().nonnegative().default(0),
   readings: z.array(z.object({ day: z.number().int().positive(), passage: z.string().min(1) })).default([]),
+  deleted: z.boolean().optional(),
   updatedAt: isoDateString.optional(),
 });
 
@@ -41,6 +43,16 @@ const syncQuizScoreSchema = z.object({
   playedAt: isoDateString,
 });
 
+const syncPreferencesSchema = z.object({
+  themeMode: z.enum(['light', 'dark', 'system']).optional(),
+  translationId: z.string().min(1).max(20).optional(),
+  fontSize: z.number().int().min(12).max(36).optional(),
+  lineHeightMultiplier: z.number().min(1.2).max(2.6).optional(),
+  lastBookId: z.number().int().min(1).max(66).optional(),
+  lastChapter: z.number().int().min(1).max(150).optional(),
+  updatedAt: isoDateString.optional(),
+});
+
 const syncPayloadSchema = z.object({
   userId: z.string().min(1).optional(),
   lastSyncedAt: isoDateString.optional(),
@@ -48,12 +60,32 @@ const syncPayloadSchema = z.object({
   readingProgress: z.array(syncProgressItemSchema).default([]),
   customPlans: z.array(syncCustomPlanSchema).default([]),
   quizScores: z.array(syncQuizScoreSchema).default([]),
+  preferences: syncPreferencesSchema.optional(),
 });
 
 function toIsoTimestamp(value?: string): string {
   if (!value) return new Date().toISOString();
   const parsed = Date.parse(value);
   return Number.isNaN(parsed) ? new Date().toISOString() : new Date(parsed).toISOString();
+}
+
+function serializeTags(tags?: string[]): string | null {
+  if (!tags || tags.length === 0) return null;
+  const normalized = Array.from(new Set(tags.map((t) => t.trim()).filter(Boolean)));
+  return normalized.length > 0 ? JSON.stringify(normalized) : null;
+}
+
+function parseTags(raw: string | null): string[] {
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter((t): t is string => typeof t === 'string') : [];
+  } catch {
+    return raw
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+  }
 }
 
 export async function syncRoutes(app: FastifyInstance) {
@@ -83,7 +115,6 @@ export async function syncRoutes(app: FastifyInstance) {
 
     const userId = authUser.sub;
 
-    // Verify user still exists in database before attempting foreign-key writes
     const existingUser = db.prepare('SELECT id FROM users WHERE id = ?').get(userId);
     if (!existingUser) {
       return reply.status(404).send({
@@ -92,19 +123,19 @@ export async function syncRoutes(app: FastifyInstance) {
       });
     }
 
-    const { lastSyncedAt, favorites, readingProgress, customPlans, quizScores } = parsed.data;
+    const { lastSyncedAt, favorites, readingProgress, customPlans, quizScores, preferences } = parsed.data;
     const syncTimestamp = new Date().toISOString();
 
-    // Execute atomic transaction for bulk sync using client-timestamp Last-Write-Wins
     db.exec('BEGIN TRANSACTION;');
     try {
-      // 1. Upsert incoming favorites (including tombstones for deletions)
+      // 1. Upsert incoming favorites (with tags and tombstones)
       const upsertFavStmt = db.prepare(`
-        INSERT INTO user_favorites (id, user_id, translation_id, book_id, chapter, verse, highlight_color, note, deleted, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO user_favorites (id, user_id, translation_id, book_id, chapter, verse, highlight_color, note, tags, deleted, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(user_id, translation_id, book_id, chapter, verse) DO UPDATE SET
           highlight_color = excluded.highlight_color,
           note = excluded.note,
+          tags = excluded.tags,
           deleted = excluded.deleted,
           updated_at = excluded.updated_at
         WHERE excluded.updated_at >= user_favorites.updated_at
@@ -122,6 +153,7 @@ export async function syncRoutes(app: FastifyInstance) {
           f.verse,
           f.highlightColor ?? null,
           f.note ?? null,
+          serializeTags(f.tags),
           f.deleted ? 1 : 0,
           itemUpdatedAt
         );
@@ -143,15 +175,16 @@ export async function syncRoutes(app: FastifyInstance) {
         upsertProgressStmt.run(progressId, userId, p.planId, p.dayNumber, p.isCompleted ? 1 : 0, itemUpdatedAt);
       }
 
-      // 3. Upsert custom reading plans
+      // 3. Upsert custom reading plans (with deletion tombstones)
       const upsertCustomPlanStmt = db.prepare(`
-        INSERT INTO user_custom_plans (id, user_id, title, description, total_days, readings_json, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO user_custom_plans (id, user_id, title, description, total_days, readings_json, deleted, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(user_id, id) DO UPDATE SET
           title = excluded.title,
           description = excluded.description,
           total_days = excluded.total_days,
           readings_json = excluded.readings_json,
+          deleted = excluded.deleted,
           updated_at = excluded.updated_at
         WHERE excluded.updated_at >= user_custom_plans.updated_at
       `);
@@ -160,10 +193,11 @@ export async function syncRoutes(app: FastifyInstance) {
         upsertCustomPlanStmt.run(
           plan.id,
           userId,
-          plan.title,
+          plan.title || (plan.deleted ? 'Removido' : plan.id),
           plan.description,
           plan.totalDays,
           JSON.stringify(plan.readings),
+          plan.deleted ? 1 : 0,
           toIsoTimestamp(plan.updatedAt)
         );
       }
@@ -187,6 +221,35 @@ export async function syncRoutes(app: FastifyInstance) {
         );
       }
 
+      // 5. Upsert user reader preferences (LWW by updatedAt)
+      if (preferences) {
+        const prefUpdatedAt = toIsoTimestamp(preferences.updatedAt);
+        db.prepare(`
+          INSERT INTO user_preferences (
+            user_id, theme_mode, translation_id, font_size, line_height_multiplier, last_book_id, last_chapter, updated_at
+          )
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+          ON CONFLICT(user_id) DO UPDATE SET
+            theme_mode = COALESCE(excluded.theme_mode, user_preferences.theme_mode),
+            translation_id = COALESCE(excluded.translation_id, user_preferences.translation_id),
+            font_size = COALESCE(excluded.font_size, user_preferences.font_size),
+            line_height_multiplier = COALESCE(excluded.line_height_multiplier, user_preferences.line_height_multiplier),
+            last_book_id = COALESCE(excluded.last_book_id, user_preferences.last_book_id),
+            last_chapter = COALESCE(excluded.last_chapter, user_preferences.last_chapter),
+            updated_at = excluded.updated_at
+          WHERE excluded.updated_at >= user_preferences.updated_at
+        `).run(
+          userId,
+          preferences.themeMode ?? null,
+          preferences.translationId ?? null,
+          preferences.fontSize ?? null,
+          preferences.lineHeightMultiplier ?? null,
+          preferences.lastBookId ?? null,
+          preferences.lastChapter ?? null,
+          prefUpdatedAt
+        );
+      }
+
       db.exec('COMMIT;');
     } catch (err) {
       db.exec('ROLLBACK;');
@@ -202,7 +265,7 @@ export async function syncRoutes(app: FastifyInstance) {
       });
     }
 
-    // 5. Query consolidated cloud state (incremental when lastSyncedAt is provided)
+    // 6. Query consolidated cloud state (incremental when lastSyncedAt is provided)
     interface CloudFavRow {
       translation_id: string;
       book_id: number;
@@ -210,6 +273,7 @@ export async function syncRoutes(app: FastifyInstance) {
       verse: number;
       highlight_color: string | null;
       note: string | null;
+      tags: string | null;
       deleted: number;
       updated_at: string;
     }
@@ -220,12 +284,12 @@ export async function syncRoutes(app: FastifyInstance) {
       normalizedSince
         ? db
             .prepare(
-              'SELECT translation_id, book_id, chapter, verse, highlight_color, note, deleted, updated_at FROM user_favorites WHERE user_id = ? AND updated_at > ?'
+              'SELECT translation_id, book_id, chapter, verse, highlight_color, note, tags, deleted, updated_at FROM user_favorites WHERE user_id = ? AND updated_at > ?'
             )
             .all(userId, normalizedSince)
         : db
             .prepare(
-              'SELECT translation_id, book_id, chapter, verse, highlight_color, note, deleted, updated_at FROM user_favorites WHERE user_id = ?'
+              'SELECT translation_id, book_id, chapter, verse, highlight_color, note, tags, deleted, updated_at FROM user_favorites WHERE user_id = ?'
             )
             .all(userId)
     ) as unknown as CloudFavRow[];
@@ -257,6 +321,7 @@ export async function syncRoutes(app: FastifyInstance) {
       description: string;
       total_days: number;
       readings_json: string;
+      deleted: number;
       updated_at: string;
     }
 
@@ -264,12 +329,12 @@ export async function syncRoutes(app: FastifyInstance) {
       normalizedSince
         ? db
             .prepare(
-              'SELECT id, title, description, total_days, readings_json, updated_at FROM user_custom_plans WHERE user_id = ? AND updated_at > ?'
+              'SELECT id, title, description, total_days, readings_json, deleted, updated_at FROM user_custom_plans WHERE user_id = ? AND updated_at > ?'
             )
             .all(userId, normalizedSince)
         : db
             .prepare(
-              'SELECT id, title, description, total_days, readings_json, updated_at FROM user_custom_plans WHERE user_id = ?'
+              'SELECT id, title, description, total_days, readings_json, deleted, updated_at FROM user_custom_plans WHERE user_id = ?'
             )
             .all(userId)
     ) as unknown as CloudCustomPlanRow[];
@@ -295,6 +360,30 @@ export async function syncRoutes(app: FastifyInstance) {
             .all(userId)
     ) as unknown as CloudQuizRow[];
 
+    interface CloudPreferencesRow {
+      theme_mode: 'light' | 'dark' | 'system' | null;
+      translation_id: string | null;
+      font_size: number | null;
+      line_height_multiplier: number | null;
+      last_book_id: number | null;
+      last_chapter: number | null;
+      updated_at: string;
+    }
+
+    const cloudPrefRow = (
+      normalizedSince
+        ? db
+            .prepare(
+              'SELECT theme_mode, translation_id, font_size, line_height_multiplier, last_book_id, last_chapter, updated_at FROM user_preferences WHERE user_id = ? AND updated_at > ?'
+            )
+            .get(userId, normalizedSince)
+        : db
+            .prepare(
+              'SELECT theme_mode, translation_id, font_size, line_height_multiplier, last_book_id, last_chapter, updated_at FROM user_preferences WHERE user_id = ?'
+            )
+            .get(userId)
+    ) as CloudPreferencesRow | undefined;
+
     return reply.send({
       success: true,
       syncedAt: syncTimestamp,
@@ -306,6 +395,7 @@ export async function syncRoutes(app: FastifyInstance) {
           verse: f.verse,
           highlightColor: f.highlight_color,
           note: f.note,
+          tags: parseTags(f.tags),
           deleted: f.deleted === 1,
           updatedAt: f.updated_at,
         })),
@@ -328,6 +418,7 @@ export async function syncRoutes(app: FastifyInstance) {
             description: plan.description,
             totalDays: plan.total_days,
             readings,
+            deleted: plan.deleted === 1,
             updatedAt: plan.updated_at,
           };
         }),
@@ -337,6 +428,21 @@ export async function syncRoutes(app: FastifyInstance) {
           totalQuestions: q.total_questions,
           playedAt: q.played_at,
         })),
+        ...(cloudPrefRow
+          ? {
+              preferences: {
+                ...(cloudPrefRow.theme_mode ? { themeMode: cloudPrefRow.theme_mode } : {}),
+                ...(cloudPrefRow.translation_id ? { translationId: cloudPrefRow.translation_id } : {}),
+                ...(cloudPrefRow.font_size !== null ? { fontSize: cloudPrefRow.font_size } : {}),
+                ...(cloudPrefRow.line_height_multiplier !== null
+                  ? { lineHeightMultiplier: cloudPrefRow.line_height_multiplier }
+                  : {}),
+                ...(cloudPrefRow.last_book_id !== null ? { lastBookId: cloudPrefRow.last_book_id } : {}),
+                ...(cloudPrefRow.last_chapter !== null ? { lastChapter: cloudPrefRow.last_chapter } : {}),
+                updatedAt: cloudPrefRow.updated_at,
+              },
+            }
+          : {}),
       },
     });
   });

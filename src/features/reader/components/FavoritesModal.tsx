@@ -14,7 +14,15 @@ import { router } from 'expo-router';
 import { useAppTheme } from '@/src/shared/hooks/useTheme';
 import { BOOKS_BY_ID } from '@/src/shared/constants/books';
 import { useReaderStore } from '@/src/shared/stores/useReaderStore';
-import { useAllFavorites, useUpdateFavoriteNote } from '../hooks/useBibleReader';
+import {
+  useAllFavorites,
+  useUpdateFavoriteNote,
+  useUpdateFavoriteTags,
+} from '../hooks/useBibleReader';
+import {
+  PRESET_STUDY_TAGS,
+  parseFavoriteTags,
+} from '@/src/shared/db/repositories/favoritesRepository';
 import { DbFavorite } from '@/src/shared/db/types';
 import { copyOrShareText } from '@/src/shared/utils/clipboardHelper';
 
@@ -28,8 +36,10 @@ export function FavoritesModal({ visible, onClose }: FavoritesModalProps) {
   const goToPassage = useReaderStore((s) => s.goToPassage);
   const { data: favorites } = useAllFavorites();
   const updateNoteMutation = useUpdateFavoriteNote();
+  const updateTagsMutation = useUpdateFavoriteTags();
 
   const [activeColorFilter, setActiveColorFilter] = useState<string>('todos');
+  const [activeTagFilter, setActiveTagFilter] = useState<string>('todas');
   const [editingFavId, setEditingFavId] = useState<number | null>(null);
   const [noteText, setNoteText] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
@@ -38,13 +48,28 @@ export function FavoritesModal({ visible, onClose }: FavoritesModalProps) {
   const filtered = favorites?.filter((f) => {
     const matchesColor = activeColorFilter === 'todos' || f.highlight_color === activeColorFilter;
     if (!matchesColor) return false;
+    const favTags = parseFavoriteTags(f.tags);
+    const matchesTag = activeTagFilter === 'todas' || favTags.includes(activeTagFilter);
+    if (!matchesTag) return false;
     if (searchQuery.trim().length === 0) return true;
     const book = BOOKS_BY_ID.get(f.book_id);
     const bookName = book?.name.toLowerCase() ?? '';
     const note = f.note?.toLowerCase() ?? '';
+    const tagsStr = favTags.join(' ').toLowerCase();
     const q = searchQuery.toLowerCase().trim();
-    return note.includes(q) || bookName.includes(q);
+    return note.includes(q) || bookName.includes(q) || tagsStr.includes(q);
   });
+
+  const handleToggleItemTag = (item: DbFavorite, tag: string) => {
+    const current = parseFavoriteTags(item.tags);
+    const next = current.includes(tag) ? current.filter((t) => t !== tag) : [...current, tag];
+    updateTagsMutation.mutate({
+      bookId: item.book_id,
+      chapter: item.chapter,
+      verse: item.verse,
+      tags: next,
+    });
+  };
 
   const handleExportNotes = async () => {
     if (!favorites || favorites.length === 0) return;
@@ -177,6 +202,43 @@ export function FavoritesModal({ visible, onClose }: FavoritesModalProps) {
           ))}
         </View>
 
+        {/* Study Tags Filter Row */}
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.tagFilterRow}
+        >
+          {(['todas', ...PRESET_STUDY_TAGS] as const).map((tag) => {
+            const active = activeTagFilter === tag;
+            return (
+              <TouchableOpacity
+                key={tag}
+                style={[
+                  styles.filterChip,
+                  {
+                    backgroundColor: active ? theme.colors.gold : theme.colors.surface,
+                    borderColor: active ? theme.colors.gold : theme.colors.border,
+                  },
+                ]}
+                onPress={() => setActiveTagFilter(tag)}
+                accessibilityRole="button"
+              >
+                <Text
+                  style={[
+                    styles.filterChipText,
+                    {
+                      color: active ? '#FFFFFF' : theme.colors.textSecondary,
+                      fontFamily: 'Nunito_700Bold',
+                    },
+                  ]}
+                >
+                  {tag === 'todas' ? 'Todas as tags' : `#${tag}`}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
+
         {/* Search Input Box */}
         <View style={[styles.searchBox, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}>
           <Ionicons name="search" size={18} color={theme.colors.textMuted} style={styles.searchIcon} />
@@ -221,6 +283,39 @@ export function FavoritesModal({ visible, onClose }: FavoritesModalProps) {
                     </Text>
                     <Ionicons name="arrow-forward" size={16} color={theme.colors.textMuted} />
                   </TouchableOpacity>
+
+                  {/* Study Tags */}
+                  <View style={styles.cardTagsRow}>
+                    {PRESET_STUDY_TAGS.map((tag) => {
+                      const hasTag = parseFavoriteTags(item.tags).includes(tag);
+                      return (
+                        <TouchableOpacity
+                          key={tag}
+                          style={[
+                            styles.cardTagPill,
+                            {
+                              backgroundColor: hasTag ? theme.colors.goldBg : theme.colors.surfaceMuted,
+                              borderColor: hasTag ? theme.colors.gold : theme.colors.border,
+                            },
+                          ]}
+                          onPress={() => handleToggleItemTag(item, tag)}
+                          accessibilityRole="button"
+                        >
+                          <Text
+                            style={[
+                              styles.cardTagText,
+                              {
+                                color: hasTag ? theme.colors.goldText : theme.colors.textMuted,
+                                fontFamily: 'Nunito_700Bold',
+                              },
+                            ]}
+                          >
+                            #{tag}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
 
                   {/* Note preview or editor */}
                   {isEditing ? (
@@ -469,6 +564,28 @@ const styles = StyleSheet.create({
     fontSize: 14,
     textAlign: 'center',
     lineHeight: 20,
+  },
+  tagFilterRow: {
+    paddingHorizontal: 16,
+    paddingBottom: 8,
+    gap: 8,
+    alignItems: 'center',
+  },
+  cardTagsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginTop: 8,
+    marginBottom: 4,
+  },
+  cardTagPill: {
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
+  cardTagText: {
+    fontSize: 11,
   },
 });
 

@@ -1,4 +1,4 @@
-import React, { useState, useSyncExternalStore } from 'react';
+import React, { useState, useEffect, useSyncExternalStore } from 'react';
 import {
   View,
   Text,
@@ -14,6 +14,8 @@ import { useAppTheme, useThemeStore, ColorModePreference } from '@/src/shared/ho
 import { fonts } from '@/src/shared/constants/typography';
 import { useAuthStore } from '@/src/shared/stores/useAuthStore';
 import { useReaderStore } from '@/src/shared/stores/useReaderStore';
+import { useDatabase } from '@/src/shared/db/client';
+import { MonthlyReadingStats } from '@/src/shared/db/repositories/readingHistoryRepository';
 import { api } from '@/src/shared/api/client';
 import { offlineQueue } from '@/src/shared/api/offlineQueue';
 import { BibleGoLogo } from '@/src/shared/components/BibleGoLogo';
@@ -32,7 +34,25 @@ export function ProfileScreen() {
   const themePreference = useThemeStore((s) => s.preference);
   const setThemePreference = useThemeStore((s) => s.setPreference);
 
-  const { user, isAuthenticated, lastSyncedAt, logout } = useAuthStore();
+  const { user, isAuthenticated, lastSyncedAt, setUser, logout } = useAuthStore();
+  const { readingHistoryRepository } = useDatabase();
+  const [monthlyStats, setMonthlyStats] = useState<MonthlyReadingStats>({
+    chaptersThisMonth: 0,
+    uniqueBooksThisMonth: 0,
+    activeDaysThisMonth: 0,
+    recentEntries: [],
+  });
+
+  useEffect(() => {
+    if (!readingHistoryRepository) return;
+    let active = true;
+    void readingHistoryRepository.getMonthlyStats().then((stats) => {
+      if (active) setMonthlyStats(stats);
+    });
+    return () => {
+      active = false;
+    };
+  }, [readingHistoryRepository]);
   const fontSize = useReaderStore((s) => s.fontSize);
   const setFontSize = useReaderStore((s) => s.setFontSize);
   const fontFamilyPreference = useReaderStore((s) => s.fontFamilyPreference);
@@ -56,6 +76,9 @@ export function ProfileScreen() {
     setAccountFeedback(null);
     try {
       const res = await api.changePassword(currentPassword, newPassword);
+      if (res.token && user) {
+        setUser(user, res.token);
+      }
       setCurrentPassword('');
       setNewPassword('');
       setAccountAction('none');
@@ -64,6 +87,25 @@ export function ProfileScreen() {
       setAccountFeedback({
         type: 'err',
         text: err instanceof Error ? err.message : 'Erro ao alterar senha.',
+      });
+    } finally {
+      setAccountBusy(false);
+    }
+  };
+
+  const handleLogoutOtherSessions = async () => {
+    setAccountBusy(true);
+    setAccountFeedback(null);
+    try {
+      const res = await api.logoutAll(true);
+      if (res.token && user) {
+        setUser(user, res.token);
+      }
+      setAccountFeedback({ type: 'ok', text: res.message });
+    } catch (err) {
+      setAccountFeedback({
+        type: 'err',
+        text: err instanceof Error ? err.message : 'Erro ao encerrar outras sessões.',
       });
     } finally {
       setAccountBusy(false);
@@ -354,6 +396,42 @@ export function ProfileScreen() {
           </View>
         </View>
 
+        {/* Monthly Reading Activity Card */}
+        <View style={styles.sectionBlock}>
+          <Text style={[styles.sectionEyebrow, { color: theme.colors.textMuted }]}>
+            ATIVIDADE DO MÊS
+          </Text>
+          <View
+            style={[
+              styles.card,
+              { backgroundColor: theme.colors.surface, borderColor: theme.colors.border },
+            ]}
+          >
+            <View style={styles.statsGrid}>
+              <View style={styles.statCell}>
+                <Text style={[styles.statValue, { color: theme.colors.gold }]}>
+                  {monthlyStats.chaptersThisMonth}
+                </Text>
+                <Text style={[styles.statLabel, { color: theme.colors.textMuted }]}>Capítulos</Text>
+              </View>
+              <View style={[styles.statDivider, { backgroundColor: theme.colors.border }]} />
+              <View style={styles.statCell}>
+                <Text style={[styles.statValue, { color: theme.colors.gold }]}>
+                  {monthlyStats.uniqueBooksThisMonth}
+                </Text>
+                <Text style={[styles.statLabel, { color: theme.colors.textMuted }]}>Livros</Text>
+              </View>
+              <View style={[styles.statDivider, { backgroundColor: theme.colors.border }]} />
+              <View style={styles.statCell}>
+                <Text style={[styles.statValue, { color: theme.colors.gold }]}>
+                  {monthlyStats.activeDaysThisMonth}
+                </Text>
+                <Text style={[styles.statLabel, { color: theme.colors.textMuted }]}>Dias ativos</Text>
+              </View>
+            </View>
+          </View>
+        </View>
+
         {/* Data & Offline Management */}
         <View style={styles.sectionBlock}>
           <Text style={[styles.sectionEyebrow, { color: theme.colors.textMuted }]}>
@@ -538,6 +616,29 @@ export function ProfileScreen() {
                   </TouchableOpacity>
                 </View>
               )}
+
+              <View style={[styles.rowDivider, { backgroundColor: theme.colors.border }]} />
+
+              <TouchableOpacity
+                style={styles.prefRow}
+                onPress={handleLogoutOtherSessions}
+                disabled={accountBusy}
+                accessibilityRole="button"
+                accessibilityLabel="Encerrar todas as outras sessões ativas"
+              >
+                <View style={styles.listRowLeft}>
+                  <Ionicons name="shield-checkmark-outline" size={20} color={theme.colors.gold} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.prefLabel, { color: theme.colors.text }]}>
+                      Encerrar outras sessões
+                    </Text>
+                    <Text style={[styles.prefSub, { color: theme.colors.textMuted }]}>
+                      Revoga tokens antigos em outros aparelhos
+                    </Text>
+                  </View>
+                </View>
+                <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} />
+              </TouchableOpacity>
 
               <View style={[styles.rowDivider, { backgroundColor: theme.colors.border }]} />
 
@@ -867,5 +968,28 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     fontFamily: fonts.uiRegular,
     fontSize: 14,
+  },
+  statsGrid: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 4,
+  },
+  statCell: {
+    flex: 1,
+    alignItems: 'center',
+    gap: 2,
+  },
+  statValue: {
+    fontFamily: fonts.displaySemiBold,
+    fontSize: 26,
+  },
+  statLabel: {
+    fontFamily: fonts.uiBold,
+    fontSize: 12,
+  },
+  statDivider: {
+    width: 1,
+    height: 32,
   },
 });

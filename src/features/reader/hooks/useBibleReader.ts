@@ -130,6 +130,42 @@ export function useUpdateFavoriteNote() {
   });
 }
 
+export function useUpdateFavoriteTags() {
+  const favRepo = useFavoritesRepository();
+  const queryClient = useQueryClient();
+  const currentTranslation = useReaderStore((s) => s.currentTranslation);
+
+  return useMutation({
+    mutationFn: async ({
+      bookId,
+      chapter,
+      verse,
+      tags,
+    }: {
+      bookId: number;
+      chapter: number;
+      verse: number;
+      tags: string[];
+    }) => {
+      await favRepo.updateFavoriteTags(currentTranslation, bookId, chapter, verse, tags);
+      if (useAuthStore.getState().isAuthenticated) {
+        offlineQueue.enqueue('NOTE_SYNC', {
+          translationId: currentTranslation,
+          bookId,
+          chapter,
+          verse,
+          tags,
+          updatedAt: new Date().toISOString(),
+        });
+      }
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['all-favorites'] });
+      queryClient.invalidateQueries({ queryKey: ['chapter-favorites'] });
+    },
+  });
+}
+
 export function useVerseSearch(query: string) {
   const repo = useBibleRepository();
   const currentTranslation = useReaderStore((s) => s.currentTranslation);

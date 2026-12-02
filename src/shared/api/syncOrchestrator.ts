@@ -1,7 +1,7 @@
 import { IApiClient } from './client';
 import { OfflineRequestQueue, QueuedRequest, DrainResult } from './offlineQueue';
-import { SyncPayload, SyncResponse } from './types';
-import { IFavoritesRepository } from '../db/repositories/favoritesRepository';
+import { SyncPayload, SyncPreferences, SyncResponse } from './types';
+import { IFavoritesRepository, parseFavoriteTags } from '../db/repositories/favoritesRepository';
 import { IReadingPlanRepository } from '../db/repositories/readingPlanRepository';
 import { IQuizRepository } from '../db/repositories/quizRepository';
 import { DEFAULT_PLANS } from '@/src/features/plan/data/defaultPlans';
@@ -14,24 +14,30 @@ export interface SyncDependencies {
   favoritesRepo: IFavoritesRepository;
   readingPlanRepo: IReadingPlanRepository;
   quizRepo?: IQuizRepository | null;
+  getPreferences?: () => SyncPreferences | undefined;
+  applyPreferences?: (prefs: SyncPreferences) => void;
   onSyncedAt?: (timestamp: string) => void;
 }
 
 export async function applyCloudState(
   cloudState: SyncResponse['cloudState'],
-  deps: Pick<SyncDependencies, 'favoritesRepo' | 'readingPlanRepo' | 'quizRepo'>
+  deps: Pick<SyncDependencies, 'favoritesRepo' | 'readingPlanRepo' | 'quizRepo' | 'applyPreferences'>
 ): Promise<void> {
   if (!cloudState) return;
 
   if (cloudState.customPlans && cloudState.customPlans.length > 0) {
     for (const plan of cloudState.customPlans) {
-      await deps.readingPlanRepo.createCustomPlan({
-        id: plan.id,
-        title: plan.title,
-        description: plan.description,
-        totalDays: plan.totalDays,
-        readings: plan.readings,
-      });
+      if (plan.deleted) {
+        await deps.readingPlanRepo.applyCloudCustomPlanDeletion(plan.id);
+      } else {
+        await deps.readingPlanRepo.createCustomPlan({
+          id: plan.id,
+          title: plan.title,
+          description: plan.description,
+          totalDays: plan.totalDays,
+          readings: plan.readings,
+        });
+      }
     }
   }
 
@@ -58,22 +64,27 @@ export async function applyCloudState(
       );
     }
   }
+
+  if (cloudState.preferences && deps.applyPreferences) {
+    deps.applyPreferences(cloudState.preferences);
+  }
 }
 
 export async function buildFullSyncPayload(
   userId: string,
   lastSyncedAt: string | null,
-  deps: Pick<SyncDependencies, 'favoritesRepo' | 'readingPlanRepo' | 'quizRepo'>
+  deps: Pick<SyncDependencies, 'favoritesRepo' | 'readingPlanRepo' | 'quizRepo' | 'getPreferences'>
 ): Promise<SyncPayload> {
-  const [localFavs, deletedFavs, allPlans, allPlanDays, allQuizScores] = await Promise.all([
+  const [localFavs, deletedFavs, allPlans, deletedPlans, allPlanDays, allQuizScores] = await Promise.all([
     deps.favoritesRepo.getFavorites(),
     deps.favoritesRepo.getDeletedFavorites(),
     deps.readingPlanRepo.getPlans(),
+    deps.readingPlanRepo.getDeletedCustomPlans(),
     deps.readingPlanRepo.getAllProgress(),
     deps.quizRepo ? deps.quizRepo.getAllResults() : Promise.resolve([]),
   ]);
 
-  const customPlans = allPlans
+  const activeCustomPlans = allPlans
     .filter((p) => !DEFAULT_PLAN_IDS.has(p.id))
     .map((p) => ({
       id: p.id,
@@ -83,8 +94,21 @@ export async function buildFullSyncPayload(
       readings: allPlanDays
         .filter((d) => d.plan_id === p.id)
         .map((d) => ({ day: d.day_number, passage: d.passage_reference })),
+      deleted: false,
       updatedAt: new Date().toISOString(),
     }));
+
+  const deletedCustomPlanPayloads = deletedPlans.map((dp) => ({
+    id: dp.plan_id,
+    title: '',
+    description: '',
+    totalDays: 0,
+    readings: [],
+    deleted: true,
+    updatedAt: dp.deleted_at,
+  }));
+
+  const preferences = deps.getPreferences?.();
 
   return {
     userId,
@@ -97,6 +121,7 @@ export async function buildFullSyncPayload(
         verse: f.verse,
         highlightColor: f.highlight_color,
         note: f.note,
+        tags: parseFavoriteTags(f.tags),
         deleted: false,
         updatedAt: f.updated_at ?? f.created_at ?? new Date().toISOString(),
       })),
@@ -107,6 +132,7 @@ export async function buildFullSyncPayload(
         verse: d.verse,
         highlightColor: null,
         note: null,
+        tags: [],
         deleted: true,
         updatedAt: d.deleted_at,
       })),
@@ -117,13 +143,14 @@ export async function buildFullSyncPayload(
       isCompleted: d.is_completed === 1,
       updatedAt: d.completed_at ?? new Date().toISOString(),
     })),
-    customPlans,
+    customPlans: [...activeCustomPlans, ...deletedCustomPlanPayloads],
     quizScores: allQuizScores.map((q) => ({
       category: q.category,
       score: q.score,
       totalQuestions: q.total_questions,
       playedAt: q.played_at,
     })),
+    ...(preferences ? { preferences } : {}),
   };
 }
 
@@ -137,6 +164,7 @@ export async function performFullCloudSync(
     const result = await deps.apiClient.syncCloudProgress(payload);
     await applyCloudState(result.cloudState, deps);
     await deps.favoritesRepo.clearDeletedFavorites();
+    await deps.readingPlanRepo.clearDeletedCustomPlans();
     if (deps.queue.length > 0) {
       deps.queue.clear();
     }
@@ -171,6 +199,7 @@ export async function drainOfflineSyncQueue(
             verse: Number(raw.verse ?? 1),
             highlightColor: (raw.highlightColor as string | null | undefined) ?? null,
             note: (raw.note as string | null | undefined) ?? null,
+            tags: Array.isArray(raw.tags) ? (raw.tags as string[]) : undefined,
             deleted: Boolean(raw.deleted),
             updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : new Date().toISOString(),
           },
@@ -190,6 +219,7 @@ export async function drainOfflineSyncQueue(
         quizScores: Array.isArray(raw.quizScores)
           ? (raw.quizScores as SyncPayload['quizScores'])
           : undefined,
+        preferences: raw.preferences as SyncPreferences | undefined,
       };
     }
 
@@ -202,6 +232,7 @@ export async function drainOfflineSyncQueue(
   const drainResult = await deps.queue.drain(processItem);
   if (drainResult.succeeded > 0 && drainResult.remaining === 0) {
     await deps.favoritesRepo.clearDeletedFavorites();
+    await deps.readingPlanRepo.clearDeletedCustomPlans();
   }
   return drainResult;
 }

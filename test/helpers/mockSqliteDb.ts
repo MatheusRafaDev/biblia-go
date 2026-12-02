@@ -6,6 +6,8 @@ export class MockSqliteDb implements ISqliteDb {
   verses: DbVerse[] = [];
   favorites: DbFavorite[] = [];
   deletedFavorites: { translation_id: string; book_id: number; chapter: number; verse: number; deleted_at: string }[] = [];
+  deletedPlans: { plan_id: string; deleted_at: string }[] = [];
+  readingHistory: { id: number; book_id: number; chapter: number; read_at: string }[] = [];
   offlineQueueItems: { id: string; type: string; payload: string; enqueued_at: number; retry_count: number; max_retries: number }[] = [];
   plans: { id: string; title: string; description: string; total_days: number }[] = [];
   readingProgress: { id: number; plan_id: string; day_number: number; passage_reference: string; completed_at: string | null; is_completed: number }[] = [];
@@ -16,6 +18,7 @@ export class MockSqliteDb implements ISqliteDb {
   private nextFavId = 1;
   private nextProgressId = 1;
   private nextQuizId = 1;
+  private nextHistoryId = 1;
 
   async execAsync(_sql: string): Promise<void> {
     // Simulated table creation
@@ -170,9 +173,19 @@ export class MockSqliteDb implements ISqliteDb {
         number,
         string | null,
       ];
+      const hasTagsParam = params.length >= 9;
       const note = params.length >= 8 ? (params[5] as string | null) : null;
-      const created_at = params.length >= 8 ? (params[6] as string) : new Date().toISOString();
-      const updated_at = params.length >= 8 ? (params[7] as string) : (params[5] as string | undefined) ?? created_at;
+      const tags = hasTagsParam ? (params[6] as string | null) : null;
+      const created_at = hasTagsParam
+        ? (params[7] as string)
+        : params.length >= 8
+          ? (params[6] as string)
+          : new Date().toISOString();
+      const updated_at = hasTagsParam
+        ? (params[8] as string)
+        : params.length >= 8
+          ? (params[7] as string)
+          : (params[5] as string | undefined) ?? created_at;
 
       const existing = this.favorites.find(
         (f) =>
@@ -186,6 +199,9 @@ export class MockSqliteDb implements ISqliteDb {
         if (params.length >= 8) {
           existing.note = note;
         }
+        if (hasTagsParam) {
+          existing.tags = tags;
+        }
         existing.updated_at = updated_at;
         return { changes: 1, lastInsertRowId: existing.id };
       }
@@ -198,11 +214,68 @@ export class MockSqliteDb implements ISqliteDb {
         verse,
         highlight_color: highlight_color ?? null,
         note,
+        tags,
         created_at,
         updated_at,
       };
       this.favorites.push(newFav);
       return { changes: 1, lastInsertRowId: newFav.id };
+    }
+
+    if (s.startsWith('UPDATE favorites SET tags = ?')) {
+      const [tags, updated_at, translation_id, book_id, chapter, verse] = params as [
+        string | null,
+        string,
+        string,
+        number,
+        number,
+        number,
+      ];
+      const fav = this.favorites.find(
+        (f) =>
+          f.translation_id === translation_id &&
+          f.book_id === book_id &&
+          f.chapter === chapter &&
+          f.verse === verse
+      );
+      if (fav) {
+        fav.tags = tags;
+        fav.updated_at = updated_at;
+      }
+      return { changes: fav ? 1 : 0, lastInsertRowId: 0 };
+    }
+
+    if (s.startsWith('INSERT INTO sync_deleted_plans')) {
+      const [plan_id, deleted_at] = params as [string, string];
+      const existing = this.deletedPlans.find((d) => d.plan_id === plan_id);
+      if (existing) existing.deleted_at = deleted_at;
+      else this.deletedPlans.push({ plan_id, deleted_at });
+      return { changes: 1, lastInsertRowId: 1 };
+    }
+
+    if (s.startsWith('DELETE FROM sync_deleted_plans WHERE plan_id')) {
+      const [plan_id] = params as [string];
+      this.deletedPlans = this.deletedPlans.filter((d) => d.plan_id !== plan_id);
+      return { changes: 1, lastInsertRowId: 0 };
+    }
+
+    if (s.startsWith('DELETE FROM sync_deleted_plans')) {
+      const count = this.deletedPlans.length;
+      this.deletedPlans = [];
+      return { changes: count, lastInsertRowId: 0 };
+    }
+
+    if (s.startsWith('DELETE FROM reading_plans WHERE id')) {
+      const [id] = params as [string];
+      this.plans = this.plans.filter((p) => p.id !== id);
+      return { changes: 1, lastInsertRowId: 0 };
+    }
+
+    if (s.startsWith('INSERT INTO reading_history')) {
+      const [book_id, chapter, read_at] = params as [number, number, string];
+      const entry = { id: this.nextHistoryId++, book_id, chapter, read_at };
+      this.readingHistory.push(entry);
+      return { changes: 1, lastInsertRowId: entry.id };
     }
 
     if (s.startsWith('UPDATE favorites SET note = ?')) {
@@ -385,6 +458,18 @@ export class MockSqliteDb implements ISqliteDb {
 
     if (s.includes('FROM sync_deleted_favorites')) {
       return [...this.deletedFavorites] as unknown as T[];
+    }
+
+    if (s.includes('FROM sync_deleted_plans')) {
+      return [...this.deletedPlans] as unknown as T[];
+    }
+
+    if (s.includes('FROM reading_history')) {
+      const [likePattern] = params as [string | undefined];
+      const prefix = likePattern ? likePattern.replace(/%$/, '') : '';
+      return [...this.readingHistory]
+        .filter((h) => !prefix || h.read_at.startsWith(prefix))
+        .reverse() as unknown as T[];
     }
 
     if (s.includes('FROM offline_queue')) {

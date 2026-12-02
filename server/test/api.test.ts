@@ -244,7 +244,7 @@ describe('Fastify Backend API Integration Tests', () => {
       });
       expect(wrongPass.statusCode).toBe(401);
 
-      // Altera senha com sucesso
+      // Altera senha com sucesso e recebe token rotacionado
       const okPass = await app.inject({
         method: 'PATCH',
         url: '/api/auth/password',
@@ -252,12 +252,14 @@ describe('Fastify Backend API Integration Tests', () => {
         payload: { currentPassword: 'senhaInicial123', newPassword: 'novaSenha456' },
       });
       expect(okPass.statusCode).toBe(200);
+      const rotatedToken = JSON.parse(okPass.payload).token as string;
+      expect(rotatedToken).toBeTruthy();
 
-      // Exclui conta confirmando a nova senha
+      // Exclui conta confirmando a nova senha com o token atualizado
       const delRes = await app.inject({
         method: 'DELETE',
         url: '/api/auth/me',
-        headers: { authorization: `Bearer ${token}` },
+        headers: { authorization: `Bearer ${rotatedToken}` },
         payload: { password: 'novaSenha456' },
       });
       expect(delRes.statusCode).toBe(200);
@@ -267,7 +269,7 @@ describe('Fastify Backend API Integration Tests', () => {
       const afterDel = await app.inject({
         method: 'GET',
         url: '/api/auth/me',
-        headers: { authorization: `Bearer ${token}` },
+        headers: { authorization: `Bearer ${rotatedToken}` },
       });
       expect(afterDel.statusCode).toBe(404);
     });
@@ -765,6 +767,265 @@ describe('Fastify Backend API Integration Tests', () => {
           process.env.GEMINI_API_KEY = previousKey;
         }
       }
+    });
+  });
+
+  describe('Security v2.1: Token Revocation, Password Reset, Sync Extensions & Observability', () => {
+    it('PATCH /api/auth/password e POST /api/auth/logout-all devem revogar tokens antigos via token_version', async () => {
+      const reg = await app.inject({
+        method: 'POST',
+        url: '/api/auth/register',
+        payload: {
+          name: 'Revogação Teste',
+          email: 'revogacao@bibliago.com',
+          password: 'password123',
+        },
+      });
+      expect(reg.statusCode).toBe(201);
+      const tokenDeviceA = JSON.parse(reg.payload).token as string;
+
+      // Segundo dispositivo faz login
+      const loginB = await app.inject({
+        method: 'POST',
+        url: '/api/auth/login',
+        payload: { email: 'revogacao@bibliago.com', password: 'password123' },
+      });
+      const tokenDeviceB = JSON.parse(loginB.payload).token as string;
+
+      // Dispositivo A troca a senha -> recebe novo token e revoga B
+      const pwdRes = await app.inject({
+        method: 'PATCH',
+        url: '/api/auth/password',
+        headers: { authorization: `Bearer ${tokenDeviceA}` },
+        payload: { currentPassword: 'password123', newPassword: 'newpassword456' },
+      });
+      expect(pwdRes.statusCode).toBe(200);
+      const freshTokenA = JSON.parse(pwdRes.payload).token as string;
+      expect(freshTokenA).toBeTruthy();
+
+      // Token antigo do dispositivo B agora deve retornar 401
+      const staleCheck = await app.inject({
+        method: 'GET',
+        url: '/api/auth/me',
+        headers: { authorization: `Bearer ${tokenDeviceB}` },
+      });
+      expect(staleCheck.statusCode).toBe(401);
+
+      // Token novo do dispositivo A continua válido
+      const freshCheck = await app.inject({
+        method: 'GET',
+        url: '/api/auth/me',
+        headers: { authorization: `Bearer ${freshTokenA}` },
+      });
+      expect(freshCheck.statusCode).toBe(200);
+
+      // POST /api/auth/logout-all sem keepCurrentSession revoga inclusive o token atual
+      const logoutAll = await app.inject({
+        method: 'POST',
+        url: '/api/auth/logout-all',
+        headers: { authorization: `Bearer ${freshTokenA}` },
+        payload: { keepCurrentSession: false },
+      });
+      expect(logoutAll.statusCode).toBe(200);
+
+      const revokedCheck = await app.inject({
+        method: 'GET',
+        url: '/api/auth/me',
+        headers: { authorization: `Bearer ${freshTokenA}` },
+      });
+      expect(revokedCheck.statusCode).toBe(401);
+    });
+
+    it('POST /api/auth/forgot-password e /reset-password devem redefinir senha com código temporário de uso único', async () => {
+      await app.inject({
+        method: 'POST',
+        url: '/api/auth/register',
+        payload: {
+          name: 'Reset Teste',
+          email: 'reset@bibliago.com',
+          password: 'oldpassword1',
+        },
+      });
+
+      const forgot = await app.inject({
+        method: 'POST',
+        url: '/api/auth/forgot-password',
+        payload: { email: 'reset@bibliago.com' },
+      });
+      expect(forgot.statusCode).toBe(200);
+      const devResetCode = JSON.parse(forgot.payload).devResetCode as string;
+      expect(devResetCode).toBeTruthy();
+
+      const resetRes = await app.inject({
+        method: 'POST',
+        url: '/api/auth/reset-password',
+        payload: {
+          email: 'reset@bibliago.com',
+          resetCode: devResetCode,
+          newPassword: 'resetpassword2',
+        },
+      });
+      expect(resetRes.statusCode).toBe(200);
+
+      // Reuso do mesmo código deve falhar com 400
+      const reuseRes = await app.inject({
+        method: 'POST',
+        url: '/api/auth/reset-password',
+        payload: {
+          email: 'reset@bibliago.com',
+          resetCode: devResetCode,
+          newPassword: 'anotherpassword3',
+        },
+      });
+      expect(reuseRes.statusCode).toBe(400);
+
+      // Login com nova senha funciona
+      const loginOk = await app.inject({
+        method: 'POST',
+        url: '/api/auth/login',
+        payload: { email: 'reset@bibliago.com', password: 'resetpassword2' },
+      });
+      expect(loginOk.statusCode).toBe(200);
+    });
+
+    it('POST /api/sync - deve sincronizar tags de favoritos, preferências LWW e tombstones de planos customizados', async () => {
+      const reg = await app.inject({
+        method: 'POST',
+        url: '/api/auth/register',
+        payload: {
+          name: 'Sync Full',
+          email: 'syncfull@bibliago.com',
+          password: 'password123',
+        },
+      });
+      const token = JSON.parse(reg.payload).token as string;
+      const t1 = new Date(Date.now() + 60_000).toISOString();
+      const t2 = new Date(Date.now() + 120_000).toISOString();
+
+      const sync1 = await app.inject({
+        method: 'POST',
+        url: '/api/sync',
+        headers: { authorization: `Bearer ${token}` },
+        payload: {
+          favorites: [
+            {
+              translationId: 'ACF11',
+              bookId: 19,
+              chapter: 23,
+              verse: 1,
+              highlightColor: '#FDEBB8',
+              note: 'Confiança',
+              tags: ['Estudo', 'Oração'],
+              updatedAt: t1,
+            },
+          ],
+          readingProgress: [],
+          customPlans: [
+            {
+              id: 'custom_temp_plan',
+              title: 'Plano Temporário',
+              description: 'Teste',
+              totalDays: 3,
+              readings: [{ day: 1, passage: 'Salmos 1' }],
+              deleted: false,
+              updatedAt: t1,
+            },
+          ],
+          preferences: {
+            themeMode: 'dark',
+            translationId: 'ARA',
+            fontSize: 22,
+            lastBookId: 19,
+            lastChapter: 23,
+            updatedAt: t1,
+          },
+        },
+      });
+      expect(sync1.statusCode).toBe(200);
+      const body1 = JSON.parse(sync1.payload);
+      expect(body1.cloudState.favorites[0].tags).toEqual(['Estudo', 'Oração']);
+      expect(body1.cloudState.preferences.themeMode).toBe('dark');
+      expect(body1.cloudState.preferences.fontSize).toBe(22);
+
+      // Deletar plano customizado via tombstone
+      const sync2 = await app.inject({
+        method: 'POST',
+        url: '/api/sync',
+        headers: { authorization: `Bearer ${token}` },
+        payload: {
+          favorites: [],
+          readingProgress: [],
+          customPlans: [
+            {
+              id: 'custom_temp_plan',
+              deleted: true,
+              updatedAt: t2,
+            },
+          ],
+        },
+      });
+      expect(sync2.statusCode).toBe(200);
+      const body2 = JSON.parse(sync2.payload);
+      expect(body2.cloudState.customPlans[0].deleted).toBe(true);
+    });
+
+    it('GET /api/translations/:id - deve espelhar com ETag/304 e indexar no FTS5 do servidor', async () => {
+      const mockVerses = [
+        {
+          book: 23,
+          chapter: 53,
+          verse: 5,
+          text: 'Mas ele foi ferido pelas nossas transgressões e moído pelas nossas iniquidades.',
+        },
+      ];
+      const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+        new Response(JSON.stringify(mockVerses), { status: 200 })
+      );
+
+      try {
+        const res1 = await app.inject({ method: 'GET', url: '/api/translations/ACF11' });
+        expect(res1.statusCode).toBe(200);
+        const etag = res1.headers['etag'] as string;
+        expect(etag).toBeTruthy();
+        expect(JSON.parse(res1.payload)).toHaveLength(1);
+
+        // Segunda chamada com If-None-Match retorna 304 sem tocar na rede externa
+        const res304 = await app.inject({
+          method: 'GET',
+          url: '/api/translations/ACF11',
+          headers: { 'if-none-match': etag },
+        });
+        expect(res304.statusCode).toBe(304);
+        expect(fetchSpy).toHaveBeenCalledTimes(1);
+
+        // Versículo ingerido agora é encontrado no FTS5 do servidor
+        const ftsRes = await app.inject({
+          method: 'GET',
+          url: '/api/search/fts?q=transgressoes',
+        });
+        expect(ftsRes.statusCode).toBe(200);
+        const ftsHits = JSON.parse(ftsRes.payload);
+        expect(ftsHits.some((h: { bookId: number; chapter: number }) => h.bookId === 23 && h.chapter === 53)).toBe(
+          true
+        );
+      } finally {
+        fetchSpy.mockRestore();
+      }
+    });
+
+    it('GET /api/metrics e GET /api/openapi.json devem retornar observabilidade e especificação OpenAPI 3.1', async () => {
+      const metricsRes = await app.inject({ method: 'GET', url: '/api/metrics' });
+      expect(metricsRes.statusCode).toBe(200);
+      const metrics = JSON.parse(metricsRes.payload);
+      expect(metrics.requests.total).toBeGreaterThan(0);
+      expect(typeof metrics.ai.ragCalls).toBe('number');
+
+      const openApiRes = await app.inject({ method: 'GET', url: '/api/openapi.json' });
+      expect(openApiRes.statusCode).toBe(200);
+      const spec = JSON.parse(openApiRes.payload);
+      expect(spec.openapi).toBe('3.1.0');
+      expect(spec.paths['/api/auth/logout-all']).toBeDefined();
+      expect(spec.paths['/api/translations/{id}']).toBeDefined();
     });
   });
 });

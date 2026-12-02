@@ -7,7 +7,13 @@ import { VERSE_HIGHLIGHTS } from '@/src/shared/constants/theme';
 import { fonts } from '@/src/shared/constants/typography';
 import { useReaderStore } from '@/src/shared/stores/useReaderStore';
 import { copyToClipboard } from '@/src/shared/utils/clipboardHelper';
-import { useCurrentBook, useToggleFavorite, useUpdateFavoriteNote } from '../hooks/useBibleReader';
+import {
+  useCurrentBook,
+  useToggleFavorite,
+  useUpdateFavoriteNote,
+  useUpdateFavoriteTags,
+} from '../hooks/useBibleReader';
+import { PRESET_STUDY_TAGS } from '@/src/shared/db/repositories/favoritesRepository';
 import { getCrossReferences } from '../data/crossReferences';
 import { isRedLetterVerse } from '../data/redLetterVerses';
 import { VerseShareCardModal } from './VerseShareCardModal';
@@ -18,7 +24,12 @@ interface VerseItemProps {
   isFavorited?: boolean;
   highlightColor?: string | null;
   note?: string | null;
+  tags?: string[];
   isTarget?: boolean;
+  selectionMode?: boolean;
+  isMultiSelected?: boolean;
+  onToggleMultiSelect?: (verseNumber: number) => void;
+  onStartMultiSelect?: (verseNumber: number) => void;
 }
 
 // Map legacy/saved highlight colors to the Edição Sagrada palette (Papel & Vigília)
@@ -51,7 +62,12 @@ function VerseItemComponent({
   isFavorited = false,
   highlightColor,
   note,
+  tags = [],
   isTarget = false,
+  selectionMode = false,
+  isMultiSelected = false,
+  onToggleMultiSelect,
+  onStartMultiSelect,
 }: VerseItemProps) {
   const theme = useAppTheme();
   const fontSize = useReaderStore((s) => s.fontSize);
@@ -64,6 +80,7 @@ function VerseItemComponent({
 
   const toggleFavoriteMutation = useToggleFavorite();
   const updateNoteMutation = useUpdateFavoriteNote();
+  const updateTagsMutation = useUpdateFavoriteTags();
   const [showActions, setShowActions] = useState(false);
   const [showNoteInput, setShowNoteInput] = useState(false);
   const [noteDraft, setNoteDraft] = useState(note || '');
@@ -82,9 +99,36 @@ function VerseItemComponent({
   };
 
   const handleToggle = () => {
+    if (selectionMode && onToggleMultiSelect) {
+      onToggleMultiSelect(verseNumber);
+      return;
+    }
     setShowActions((prev) => !prev);
     setShowNoteInput(false);
     setShowCrossRefs(false);
+  };
+
+  const handleLongPress = () => {
+    if (onStartMultiSelect) {
+      setShowActions(false);
+      onStartMultiSelect(verseNumber);
+    }
+  };
+
+  const handleToggleTag = (tag: string) => {
+    if (!isFavorited) {
+      toggleFavoriteMutation.mutate({
+        verse: verseNumber,
+        color: activeColor || VERSE_HIGHLIGHTS[0].color,
+      });
+    }
+    const nextTags = tags.includes(tag) ? tags.filter((t) => t !== tag) : [...tags, tag];
+    updateTagsMutation.mutate({
+      bookId: currentBook.id,
+      chapter: currentChapter,
+      verse: verseNumber,
+      tags: nextTags,
+    });
   };
 
   const handleSaveNote = () => {
@@ -137,12 +181,21 @@ function VerseItemComponent({
       <TouchableOpacity
         activeOpacity={0.7}
         onPress={handleToggle}
+        onLongPress={handleLongPress}
+        delayLongPress={320}
         accessibilityRole="button"
         accessibilityLabel={`Versículo ${verseNumber}: ${text}${note ? `. Anotação: ${note}` : ''}`}
-        accessibilityHint="Toque para marcar, favoritar, anotar, compartilhar ou comparar"
+        accessibilityHint="Toque para ações ou pressione e segure para selecionar múltiplos versículos"
         style={[
           styles.verseRow,
           resolvedHighlightBg && { backgroundColor: resolvedHighlightBg },
+          isMultiSelected && [
+            styles.targetVerseRow,
+            {
+              borderLeftColor: theme.colors.gold,
+              backgroundColor: theme.colors.goldBg,
+            },
+          ],
           isTarget && [
             styles.targetVerseRow,
             {
@@ -304,6 +357,37 @@ function VerseItemComponent({
               </Text>
             </View>
           )}
+
+          {/* Study Tags Quick Selector */}
+          <View style={styles.tagRow}>
+            {PRESET_STUDY_TAGS.map((tag) => {
+              const active = tags.includes(tag);
+              return (
+                <TouchableOpacity
+                  key={tag}
+                  style={[
+                    styles.tagPill,
+                    {
+                      backgroundColor: active ? theme.colors.gold : theme.colors.surfaceMuted,
+                      borderColor: active ? theme.colors.gold : theme.colors.border,
+                    },
+                  ]}
+                  onPress={() => handleToggleTag(tag)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Tag ${tag}`}
+                >
+                  <Text
+                    style={[
+                      styles.tagPillText,
+                      { color: active ? theme.colors.onGold : theme.colors.textSecondary },
+                    ]}
+                  >
+                    #{tag}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
 
           {/* Cross References */}
           {crossRefs.length > 0 && (
@@ -634,5 +718,21 @@ const styles = StyleSheet.create({
     fontFamily: fonts.scriptureRegular,
     fontSize: 14,
     lineHeight: 20,
+  },
+  tagRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginTop: 8,
+  },
+  tagPill: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
+  tagPillText: {
+    fontFamily: fonts.uiBold,
+    fontSize: 11,
   },
 });

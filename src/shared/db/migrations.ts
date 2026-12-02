@@ -382,6 +382,33 @@ export const migrations: Migration[] = [
       `);
     },
   },
+  {
+    version: 5,
+    name: 'favorite_tags_plan_tombstones_and_reading_history',
+    up: async (db: ISqliteDb) => {
+      try {
+        await db.execAsync(`ALTER TABLE favorites ADD COLUMN tags TEXT;`);
+      } catch {
+        // Column may already exist
+      }
+
+      await db.execAsync(`
+        CREATE TABLE IF NOT EXISTS sync_deleted_plans (
+          plan_id TEXT PRIMARY KEY,
+          deleted_at TEXT NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS reading_history (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          book_id INTEGER NOT NULL,
+          chapter INTEGER NOT NULL,
+          read_at TEXT NOT NULL
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_reading_history_date ON reading_history(read_at);
+      `);
+    },
+  },
 ];
 
 export async function runMigrations(db: ISqliteDb): Promise<void> {

@@ -320,6 +320,60 @@ export const serverMigrations: ServerMigration[] = [
       }
     },
   },
+  {
+    version: 4,
+    name: 'token_revocation_reset_preferences_tags_and_translations_cache',
+    up: (db) => {
+      const userCols = db.prepare('PRAGMA table_info(users)').all() as Array<{ name: string }>;
+      if (!userCols.some((c) => c.name === 'token_version')) {
+        db.exec('ALTER TABLE users ADD COLUMN token_version INTEGER NOT NULL DEFAULT 1;');
+      }
+
+      const favCols = db.prepare('PRAGMA table_info(user_favorites)').all() as Array<{ name: string }>;
+      if (!favCols.some((c) => c.name === 'tags')) {
+        db.exec('ALTER TABLE user_favorites ADD COLUMN tags TEXT;');
+      }
+
+      const planCols = db.prepare('PRAGMA table_info(user_custom_plans)').all() as Array<{ name: string }>;
+      if (!planCols.some((c) => c.name === 'deleted')) {
+        db.exec('ALTER TABLE user_custom_plans ADD COLUMN deleted INTEGER NOT NULL DEFAULT 0;');
+      }
+
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS password_reset_tokens (
+          id TEXT PRIMARY KEY,
+          user_id TEXT NOT NULL,
+          token_hash TEXT NOT NULL UNIQUE,
+          expires_at TEXT NOT NULL,
+          used_at TEXT,
+          created_at TEXT DEFAULT (datetime('now')),
+          FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_reset_tokens_user ON password_reset_tokens(user_id);
+
+        CREATE TABLE IF NOT EXISTS user_preferences (
+          user_id TEXT PRIMARY KEY,
+          theme_mode TEXT,
+          translation_id TEXT,
+          font_size INTEGER,
+          line_height_multiplier REAL,
+          last_book_id INTEGER,
+          last_chapter INTEGER,
+          updated_at TEXT NOT NULL,
+          FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+        );
+
+        CREATE TABLE IF NOT EXISTS translations_cache (
+          translation_id TEXT PRIMARY KEY,
+          etag TEXT NOT NULL,
+          content_json TEXT NOT NULL,
+          verse_count INTEGER NOT NULL,
+          updated_at TEXT NOT NULL
+        );
+      `);
+    },
+  },
 ];
 
 export function runServerMigrations(db: DatabaseSync): number {
