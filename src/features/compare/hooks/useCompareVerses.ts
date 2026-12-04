@@ -1,5 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
 import { useBibleRepository } from '@/src/shared/db/client';
+import {
+  isBundledTranslation,
+  loadBundledTranslation,
+} from '@/src/features/reader/services/bundledBibles';
 
 export interface TranslationVerseData {
   translationId: string;
@@ -21,7 +25,7 @@ export function useCompareVerses(
       const results: TranslationVerseData[] = [];
 
       for (const tId of translations) {
-        // 1. Try SQLite local database
+        // 1. Try SQLite local database first
         const localVerse = await repo.getSingleVerse(tId, bookId, chapter, verse);
         if (localVerse && localVerse.text) {
           results.push({
@@ -32,38 +36,28 @@ export function useCompareVerses(
           continue;
         }
 
-        // 2. Fallback to on-demand API fetch for chapter
-        try {
-          const res = await fetch(`https://bolls.life/get-chapter/${tId}/${bookId}/${chapter}/`);
-          if (res.ok) {
-            const chapterData = (await res.json()) as { verse: number; text: string }[];
-            const found = chapterData.find((v) => v.verse === verse);
-            if (found) {
-              const cleanedText = found.text.replace(/<[^>]*>/g, '').trim();
+        // 2. Fallback to bundled offline translation package (ACF11 / ARA — 100% local, zero network)
+        if (isBundledTranslation(tId)) {
+          const bundled = loadBundledTranslation(tId);
+          if (bundled) {
+            const match = bundled.find(
+              (v) => v.book === bookId && v.chapter === chapter && v.verse === verse
+            );
+            if (match && match.text) {
+              const cleanedText = match.text.replace(/<[^>]*>/g, '').trim();
               results.push({
                 translationId: tId,
                 text: cleanedText,
                 isAvailable: true,
               });
-
-              // Cache this chapter into SQLite in the background without marking full translation as downloaded
-              const versesToInsert = chapterData.map((v) => ({
-                book: bookId,
-                chapter,
-                verse: v.verse,
-                text: v.text.replace(/<[^>]*>/g, '').trim(),
-              }));
-              repo.bulkInsertVerses(tId, versesToInsert, { markAsDownloaded: false }).catch(() => {});
               continue;
             }
           }
-        } catch {
-          // Offline and not yet downloaded
         }
 
         results.push({
           translationId: tId,
-          text: 'Versículo não disponível nesta tradução. Baixe a tradução para uso offline.',
+          text: 'Versículo não disponível nesta tradução. Importe o arquivo JSON em Traduções Offline para comparar.',
           isAvailable: false,
         });
       }
@@ -73,4 +67,3 @@ export function useCompareVerses(
     staleTime: 1000 * 60 * 10,
   });
 }
-

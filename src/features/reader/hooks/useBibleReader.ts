@@ -101,20 +101,23 @@ export function useUpdateFavoriteNote() {
 
   return useMutation({
     mutationFn: async ({
+      translationId,
       bookId,
       chapter,
       verse,
       note,
     }: {
+      translationId?: string;
       bookId: number;
       chapter: number;
       verse: number;
       note: string;
     }) => {
-      await favRepo.updateFavoriteNote(currentTranslation, bookId, chapter, verse, note);
+      const targetTranslation = translationId ?? currentTranslation;
+      await favRepo.updateFavoriteNote(targetTranslation, bookId, chapter, verse, note);
       if (useAuthStore.getState().isAuthenticated) {
         offlineQueue.enqueue('NOTE_SYNC', {
-          translationId: currentTranslation,
+          translationId: targetTranslation,
           bookId,
           chapter,
           verse,
@@ -137,20 +140,23 @@ export function useUpdateFavoriteTags() {
 
   return useMutation({
     mutationFn: async ({
+      translationId,
       bookId,
       chapter,
       verse,
       tags,
     }: {
+      translationId?: string;
       bookId: number;
       chapter: number;
       verse: number;
       tags: string[];
     }) => {
-      await favRepo.updateFavoriteTags(currentTranslation, bookId, chapter, verse, tags);
+      const targetTranslation = translationId ?? currentTranslation;
+      await favRepo.updateFavoriteTags(targetTranslation, bookId, chapter, verse, tags);
       if (useAuthStore.getState().isAuthenticated) {
         offlineQueue.enqueue('NOTE_SYNC', {
-          translationId: currentTranslation,
+          translationId: targetTranslation,
           bookId,
           chapter,
           verse,

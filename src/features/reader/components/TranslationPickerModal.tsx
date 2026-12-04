@@ -50,33 +50,41 @@ export function TranslationPickerModal({ visible, onClose }: TranslationPickerMo
 
   const handleSelect = async (id: string) => {
     const isInstalled = downloadedMap.get(id) ?? false;
-    if (!isInstalled && isBundledTranslation(id)) {
-      await handleInstallBundled(id);
+    if (!isInstalled) {
+      if (isBundledTranslation(id)) {
+        const installedOk = await handleInstallBundled(id);
+        if (!installedOk) return;
+      } else {
+        const importedOk = await handleImportLocalFile(id);
+        if (!importedOk) return;
+      }
     }
     setTranslation(id);
     onClose();
   };
 
-  const handleInstallBundled = async (id: string) => {
+  const handleInstallBundled = async (id: string): Promise<boolean> => {
     setFeedback(null);
     try {
       await downloadTranslation(id);
       await refetch();
       setFeedback({ type: 'ok', text: `Tradução ${id} instalada localmente e pronta offline!` });
+      return true;
     } catch (err) {
       setFeedback({
         type: 'err',
         text: err instanceof Error ? err.message : `Não foi possível instalar ${id}.`,
       });
+      return false;
     }
   };
 
-  const handleImportLocalFile = async (translationId: string) => {
+  const handleImportLocalFile = async (translationId: string): Promise<boolean> => {
     setFeedback(null);
     setImportBusy(true);
     try {
       const picked = await pickLocalJsonFile();
-      if (!picked) return;
+      if (!picked) return false;
       const parsed = JSON.parse(picked.content);
       const service = new BibleSyncService(repo);
       const count = await service.importTranslationFromJson(translationId, parsed);
@@ -86,11 +94,13 @@ export function TranslationPickerModal({ visible, onClose }: TranslationPickerMo
         type: 'ok',
         text: `${translationId} importada do arquivo "${picked.filename}" (${count.toLocaleString('pt-BR')} versículos)!`,
       });
+      return true;
     } catch (err) {
       setFeedback({
         type: 'err',
         text: err instanceof Error ? err.message : 'Arquivo JSON de tradução inválido.',
       });
+      return false;
     } finally {
       setImportBusy(false);
     }

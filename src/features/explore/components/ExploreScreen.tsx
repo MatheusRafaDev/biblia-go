@@ -33,8 +33,14 @@ export function ExploreScreen() {
   const theme = useAppTheme();
   const [searchModalVisible, setSearchModalVisible] = useState(false);
   const [aiModalVisible, setAiModalVisible] = useState(false);
+  const [selectedThemeQuery, setSelectedThemeQuery] = useState<string | undefined>(undefined);
   const [favoritesModalVisible, setFavoritesModalVisible] = useState(false);
   const [dailyModalVisible, setDailyModalVisible] = useState(false);
+
+  const handleOpenThemeGuide = (topic?: string) => {
+    setSelectedThemeQuery(topic);
+    setAiModalVisible(true);
+  };
 
   return (
     <SafeAreaView
@@ -131,7 +137,7 @@ export function ExploreScreen() {
               styles.toolCard,
               { backgroundColor: theme.colors.surface, borderColor: theme.colors.border },
             ]}
-            onPress={() => setAiModalVisible(true)}
+            onPress={() => handleOpenThemeGuide(undefined)}
             accessibilityRole="button"
             accessibilityLabel="Abrir Guia Temático das Escrituras"
           >
@@ -158,7 +164,7 @@ export function ExploreScreen() {
                   styles.themeChip,
                   { backgroundColor: theme.colors.surface, borderColor: theme.colors.border },
                 ]}
-                onPress={() => setAiModalVisible(true)}
+                onPress={() => handleOpenThemeGuide(item)}
                 accessibilityRole="button"
                 accessibilityLabel={`Explorar tema ${item}`}
               >
@@ -220,7 +226,11 @@ export function ExploreScreen() {
       </ScrollView>
 
       <SearchModal visible={searchModalVisible} onClose={() => setSearchModalVisible(false)} />
-      <AiAssistantModal visible={aiModalVisible} onClose={() => setAiModalVisible(false)} />
+      <AiAssistantModal
+        visible={aiModalVisible}
+        initialQuery={selectedThemeQuery}
+        onClose={() => setAiModalVisible(false)}
+      />
       <FavoritesModal
         visible={favoritesModalVisible}
         onClose={() => setFavoritesModalVisible(false)}

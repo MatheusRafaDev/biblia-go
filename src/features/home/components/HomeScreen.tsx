@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useState, useCallback } from 'react';
 import {
   View,
   Text,
@@ -8,11 +8,12 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { useAppTheme } from '@/src/shared/hooks/useTheme';
 import { fonts } from '@/src/shared/constants/typography';
 import { useReaderStore } from '@/src/shared/stores/useReaderStore';
 import { useAuthStore } from '@/src/shared/stores/useAuthStore';
+import { useDatabase } from '@/src/shared/db/client';
 import { useCurrentBook } from '@/src/features/reader/hooks/useBibleReader';
 import {
   useReadingPlans,
@@ -55,6 +56,7 @@ function formatPtBrDate(date: Date): string {
 
 export function HomeScreen() {
   const theme = useAppTheme();
+  const { settingsRepository } = useDatabase();
   const user = useAuthStore((s) => s.user);
   const currentBook = useCurrentBook();
   const currentChapter = useReaderStore((s) => s.currentChapter);
@@ -66,17 +68,50 @@ export function HomeScreen() {
   const [aiModalVisible, setAiModalVisible] = useState(false);
   const [speakingVerse, setSpeakingVerse] = useState(false);
   const [shareFeedback, setShareFeedback] = useState(false);
+  const [localProfileName, setLocalProfileName] = useState<string | null>(null);
+  const [savedActivePlanId, setSavedActivePlanId] = useState<string | null>(null);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!settingsRepository) return;
+      let active = true;
+      void Promise.all([
+        settingsRepository.get('local_profile_name'),
+        settingsRepository.get('active_plan_id'),
+      ])
+        .then(([name, planId]) => {
+          if (!active) return;
+          const cleanedName = name?.trim() ?? '';
+          setLocalProfileName(
+            cleanedName.length > 0 && cleanedName !== 'Leitor da Palavra' ? cleanedName : null
+          );
+          if (planId) setSavedActivePlanId(planId);
+        })
+        .catch(() => {});
+      return () => {
+        active = false;
+      };
+    }, [settingsRepository])
+  );
 
   const now = useMemo(() => new Date(), []);
   const dailyVerse = useMemo(() => getDailyVerse(now), [now]);
 
   const { data: plans } = useReadingPlans();
-  const activePlan = plans?.[0];
-  const activePlanId = activePlan?.id ?? 'nt_90_days';
+  const activePlan = useMemo(() => {
+    if (!plans || plans.length === 0) return undefined;
+    if (savedActivePlanId) {
+      const matched = plans.find((p) => p.id === savedActivePlanId);
+      if (matched) return matched;
+    }
+    return plans[0];
+  }, [plans, savedActivePlanId]);
+  const activePlanId = activePlan?.id ?? savedActivePlanId ?? 'nt_90_days';
   const { data: planProgress } = useReadingPlanProgress(activePlanId);
   const { data: planDays } = usePlanDayReadings(activePlanId);
 
-  const firstName = user?.name?.trim().split(/\s+/)[0];
+  const effectiveName = localProfileName ?? user?.name ?? null;
+  const firstName = effectiveName?.trim().split(/\s+/)[0];
   const greetingText = firstName ? `${getGreeting(now)}, ${firstName}` : getGreeting(now);
   const dateHeading = formatPtBrDate(now);
 

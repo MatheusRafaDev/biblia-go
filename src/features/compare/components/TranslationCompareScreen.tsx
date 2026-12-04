@@ -44,8 +44,8 @@ export function TranslationCompareScreen() {
     if (params.verse) setVerse(Number(params.verse));
   }
 
-  // Selected translations to compare (minimum 2, maximum 3)
-  const [selectedTranslations, setSelectedTranslations] = useState<string[]>(['ACF11', 'ARA', 'KJV']);
+  // Selected translations to compare (minimum 2, maximum 3) — default to both complete offline bundled translations
+  const [selectedTranslations, setSelectedTranslations] = useState<string[]>(['ACF11', 'ARA']);
   const [showDiffHighlights, setShowDiffHighlights] = useState(true);
   const [selectorVisible, setSelectorVisible] = useState(false);
   const [copied, setCopied] = useState(false);

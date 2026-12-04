@@ -9,6 +9,7 @@ vi.mock('@expo/vector-icons', () => ({
 vi.mock('expo-router', () => ({
   router: { push: vi.fn(), replace: vi.fn(), back: vi.fn() },
   useLocalSearchParams: () => ({}),
+  useFocusEffect: vi.fn(),
 }));
 vi.mock('expo-sqlite', () => ({
   openDatabaseAsync: vi.fn(),

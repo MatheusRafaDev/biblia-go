@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   Modal,
   View,
@@ -24,6 +24,7 @@ import {
 interface AiAssistantModalProps {
   visible: boolean;
   onClose: () => void;
+  initialQuery?: string;
 }
 
 interface LocalGuideCitation {
@@ -48,7 +49,7 @@ const SUGGESTIONS = [
   'O que a Bíblia ensina sobre família e proteção?',
 ];
 
-export function AiAssistantModal({ visible, onClose }: AiAssistantModalProps) {
+export function AiAssistantModal({ visible, onClose, initialQuery }: AiAssistantModalProps) {
   const theme = useAppTheme();
   const bibleRepo = useBibleRepository();
   const currentTranslation = useReaderStore((s) => s.currentTranslation);
@@ -59,8 +60,8 @@ export function AiAssistantModal({ visible, onClose }: AiAssistantModalProps) {
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  const handleAsk = async (queryText = question) => {
-    const trimmed = queryText.trim();
+  const handleAsk = useCallback(async (queryText?: string) => {
+    const trimmed = (queryText ?? question).trim();
     if (!trimmed) return;
     setIsLoading(true);
     setErrorMessage(null);
@@ -143,7 +144,20 @@ export function AiAssistantModal({ visible, onClose }: AiAssistantModalProps) {
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [bibleRepo, currentTranslation, question]);
+
+  useEffect(() => {
+    if (!visible) return;
+    const preset = initialQuery?.trim();
+    if (!preset) return;
+    const timer = setTimeout(() => {
+      setQuestion(preset);
+      void handleAsk(preset);
+    }, 0);
+    return () => clearTimeout(timer);
+    // Only auto-trigger when modal opens or initialQuery changes
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visible, initialQuery]);
 
   const handleOpenCitation = (bookId: number, chapter: number, verse: number) => {
     goToPassage(bookId, chapter, verse);

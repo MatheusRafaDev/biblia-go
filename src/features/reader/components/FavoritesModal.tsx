@@ -64,6 +64,7 @@ export function FavoritesModal({ visible, onClose }: FavoritesModalProps) {
     const current = parseFavoriteTags(item.tags);
     const next = current.includes(tag) ? current.filter((t) => t !== tag) : [...current, tag];
     updateTagsMutation.mutate({
+      translationId: item.translation_id,
       bookId: item.book_id,
       chapter: item.chapter,
       verse: item.verse,
@@ -102,6 +103,7 @@ export function FavoritesModal({ visible, onClose }: FavoritesModalProps) {
 
   const handleSaveNote = (item: DbFavorite) => {
     updateNoteMutation.mutate({
+      translationId: item.translation_id,
       bookId: item.book_id,
       chapter: item.chapter,
       verse: item.verse,

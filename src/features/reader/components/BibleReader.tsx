@@ -60,6 +60,8 @@ export function BibleReader() {
   const currentBook = useCurrentBook();
   const currentChapter = useReaderStore((s) => s.currentChapter);
   const currentTranslation = useReaderStore((s) => s.currentTranslation);
+  const fontSize = useReaderStore((s) => s.fontSize);
+  const setFontSize = useReaderStore((s) => s.setFontSize);
   const setChapter = useReaderStore((s) => s.setChapter);
   const goToPassage = useReaderStore((s) => s.goToPassage);
   const targetVerse = useReaderStore((s) => s.targetVerse);
@@ -178,6 +180,83 @@ export function BibleReader() {
       }
     }
   }, [currentChapter, currentBook.chaptersCount, currentBook.id, setChapter, goToPassage]);
+
+  // Desktop/Web keyboard shortcuts: ArrowLeft/Right (chapter), Ctrl+K/F (search), Ctrl+/-/= (font), Escape (zen/selection)
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return;
+
+    const anyModalOpen =
+      bookModalVisible ||
+      searchModalVisible ||
+      translationModalVisible ||
+      favoritesModalVisible ||
+      cloudSyncModalVisible ||
+      aiModalVisible ||
+      optionsModalVisible ||
+      dailyVerseModalVisible;
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as { tagName?: string; isContentEditable?: boolean } | null;
+      const tag = target?.tagName?.toUpperCase();
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || target?.isContentEditable) {
+        return;
+      }
+
+      if ((event.ctrlKey || event.metaKey) && (event.key.toLowerCase() === 'k' || event.key.toLowerCase() === 'f')) {
+        event.preventDefault();
+        setSearchModalVisible(true);
+        return;
+      }
+
+      if (anyModalOpen) return;
+
+      if ((event.ctrlKey || event.metaKey) && (event.key === '+' || event.key === '=')) {
+        event.preventDefault();
+        setFontSize(Math.min(28, fontSize + 1));
+        return;
+      }
+
+      if ((event.ctrlKey || event.metaKey) && event.key === '-') {
+        event.preventDefault();
+        setFontSize(Math.max(14, fontSize - 1));
+        return;
+      }
+
+      if (event.key === 'ArrowRight' && !event.altKey && !event.ctrlKey && !event.metaKey && !isLastChapter) {
+        event.preventDefault();
+        handleNextChapter();
+      } else if (event.key === 'ArrowLeft' && !event.altKey && !event.ctrlKey && !event.metaKey && !isFirstChapter) {
+        event.preventDefault();
+        handlePrevChapter();
+      } else if (event.key === 'Escape') {
+        if (selectedVerses.length > 0) {
+          setSelectedVerses([]);
+        } else if (distractionFreeMode) {
+          setDistractionFreeMode(false);
+        }
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [
+    bookModalVisible,
+    searchModalVisible,
+    translationModalVisible,
+    favoritesModalVisible,
+    cloudSyncModalVisible,
+    aiModalVisible,
+    optionsModalVisible,
+    dailyVerseModalVisible,
+    isFirstChapter,
+    isLastChapter,
+    handlePrevChapter,
+    handleNextChapter,
+    selectedVerses.length,
+    distractionFreeMode,
+    fontSize,
+    setFontSize,
+  ]);
 
   // Horizontal swipe gesture for previous/next chapter without interfering with vertical scroll
   const panResponder = useMemo(

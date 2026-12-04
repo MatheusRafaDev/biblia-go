@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useCallback } from 'react';
 import {
   View,
   Text,
@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import { useFocusEffect } from 'expo-router';
 import { useAppTheme, useThemeStore, ColorModePreference } from '@/src/shared/hooks/useTheme';
 import { fonts } from '@/src/shared/constants/typography';
 import { useReaderStore } from '@/src/shared/stores/useReaderStore';
@@ -59,29 +60,26 @@ export function ProfileScreen() {
     recentEntries: [],
   });
 
-  useEffect(() => {
-    if (!settingsRepository) return;
-    let active = true;
-    void settingsRepository.get(LOCAL_NAME_SETTING_KEY).then((saved) => {
-      if (active && saved && saved.trim().length > 0) {
-        setLocalName(saved.trim());
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      if (settingsRepository) {
+        void settingsRepository.get(LOCAL_NAME_SETTING_KEY).then((saved) => {
+          if (active && saved && saved.trim().length > 0) {
+            setLocalName(saved.trim());
+          }
+        });
       }
-    });
-    return () => {
-      active = false;
-    };
-  }, [settingsRepository]);
-
-  useEffect(() => {
-    if (!readingHistoryRepository) return;
-    let active = true;
-    void readingHistoryRepository.getMonthlyStats().then((stats) => {
-      if (active) setMonthlyStats(stats);
-    });
-    return () => {
-      active = false;
-    };
-  }, [readingHistoryRepository]);
+      if (readingHistoryRepository) {
+        void readingHistoryRepository.getMonthlyStats().then((stats) => {
+          if (active) setMonthlyStats(stats);
+        });
+      }
+      return () => {
+        active = false;
+      };
+    }, [settingsRepository, readingHistoryRepository])
+  );
 
   const handleSaveLocalName = async () => {
     const cleaned = nameDraft.trim() || 'Leitor da Palavra';
