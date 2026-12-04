@@ -40,7 +40,29 @@ export interface DbFavorite {
   verse: number;
   highlight_color: string | null;
   note: string | null;
+  tags?: string | null;
   created_at: string;
+  updated_at?: string | null;
+}
+
+export interface DbDeletedFavorite {
+  translation_id: string;
+  book_id: number;
+  chapter: number;
+  verse: number;
+  deleted_at: string;
+}
+
+export interface DbDeletedPlan {
+  plan_id: string;
+  deleted_at: string;
+}
+
+export interface DbReadingHistoryEntry {
+  id: number;
+  book_id: number;
+  chapter: number;
+  read_at: string;
 }
 
 export interface SearchVerseResult {

@@ -5,14 +5,20 @@ export class MockSqliteDb implements ISqliteDb {
   books: Map<number, DbBook> = new Map();
   verses: DbVerse[] = [];
   favorites: DbFavorite[] = [];
+  deletedFavorites: { translation_id: string; book_id: number; chapter: number; verse: number; deleted_at: string }[] = [];
+  deletedPlans: { plan_id: string; deleted_at: string }[] = [];
+  readingHistory: { id: number; book_id: number; chapter: number; read_at: string }[] = [];
+  offlineQueueItems: { id: string; type: string; payload: string; enqueued_at: number; retry_count: number; max_retries: number }[] = [];
   plans: { id: string; title: string; description: string; total_days: number }[] = [];
   readingProgress: { id: number; plan_id: string; day_number: number; passage_reference: string; completed_at: string | null; is_completed: number }[] = [];
   quizProgress: { id: number; category: string; score: number; total_questions: number; played_at: string }[] = [];
   settings: Map<string, string> = new Map();
+  public queryCount = 0;
   private nextVerseId = 1;
   private nextFavId = 1;
   private nextProgressId = 1;
   private nextQuizId = 1;
+  private nextHistoryId = 1;
 
   async execAsync(_sql: string): Promise<void> {
     // Simulated table creation
@@ -64,8 +70,8 @@ export class MockSqliteDb implements ISqliteDb {
       return { changes: 1, lastInsertRowId: id };
     }
 
-    if (s.includes('INSERT OR REPLACE INTO verses')) {
-      // Chunk insert
+    if (s.includes('INSERT OR REPLACE INTO verses') || s.includes('INSERT INTO verses')) {
+      // Chunk insert / upsert
       let changes = 0;
       for (let i = 0; i < params.length; i += 5) {
         const [translation_id, book_id, chapter, verse, text] = params.slice(i, i + 5) as [
@@ -75,17 +81,88 @@ export class MockSqliteDb implements ISqliteDb {
           number,
           string,
         ];
-        this.verses.push({
-          id: this.nextVerseId++,
-          translation_id,
-          book_id,
-          chapter,
-          verse,
-          text,
-        });
+        const existing = this.verses.find(
+          (v) =>
+            v.translation_id === translation_id &&
+            v.book_id === book_id &&
+            v.chapter === chapter &&
+            v.verse === verse
+        );
+        if (existing) {
+          existing.text = text;
+        } else {
+          this.verses.push({
+            id: this.nextVerseId++,
+            translation_id,
+            book_id,
+            chapter,
+            verse,
+            text,
+          });
+        }
         changes++;
       }
       return { changes, lastInsertRowId: this.nextVerseId - 1 };
+    }
+
+    if (s.includes('INTO sync_deleted_favorites')) {
+      const [translation_id, book_id, chapter, verse, deleted_at] = params as [
+        string,
+        number,
+        number,
+        number,
+        string,
+      ];
+      const existing = this.deletedFavorites.find(
+        (d) =>
+          d.translation_id === translation_id &&
+          d.book_id === book_id &&
+          d.chapter === chapter &&
+          d.verse === verse
+      );
+      if (existing) {
+        existing.deleted_at = deleted_at;
+      } else {
+        this.deletedFavorites.push({ translation_id, book_id, chapter, verse, deleted_at });
+      }
+      return { changes: 1, lastInsertRowId: 1 };
+    }
+
+    if (s.startsWith('DELETE FROM sync_deleted_favorites WHERE')) {
+      const [translation_id, book_id, chapter, verse] = params as [string, number, number, number];
+      this.deletedFavorites = this.deletedFavorites.filter(
+        (d) =>
+          !(
+            d.translation_id === translation_id &&
+            d.book_id === book_id &&
+            d.chapter === chapter &&
+            d.verse === verse
+          )
+      );
+      return { changes: 1, lastInsertRowId: 0 };
+    }
+
+    if (s.startsWith('DELETE FROM sync_deleted_favorites')) {
+      this.deletedFavorites = [];
+      return { changes: 1, lastInsertRowId: 0 };
+    }
+
+    if (s.startsWith('DELETE FROM offline_queue')) {
+      this.offlineQueueItems = [];
+      return { changes: 1, lastInsertRowId: 0 };
+    }
+
+    if (s.startsWith('INSERT INTO offline_queue')) {
+      const [id, type, payload, enqueued_at, retry_count, max_retries] = params as [
+        string,
+        string,
+        string,
+        number,
+        number,
+        number,
+      ];
+      this.offlineQueueItems.push({ id, type, payload, enqueued_at, retry_count, max_retries });
+      return { changes: 1, lastInsertRowId: 1 };
     }
 
     if (s.startsWith('INSERT INTO favorites')) {
@@ -96,6 +173,39 @@ export class MockSqliteDb implements ISqliteDb {
         number,
         string | null,
       ];
+      const hasTagsParam = params.length >= 9;
+      const note = params.length >= 8 ? (params[5] as string | null) : null;
+      const tags = hasTagsParam ? (params[6] as string | null) : null;
+      const created_at = hasTagsParam
+        ? (params[7] as string)
+        : params.length >= 8
+          ? (params[6] as string)
+          : new Date().toISOString();
+      const updated_at = hasTagsParam
+        ? (params[8] as string)
+        : params.length >= 8
+          ? (params[7] as string)
+          : (params[5] as string | undefined) ?? created_at;
+
+      const existing = this.favorites.find(
+        (f) =>
+          f.translation_id === translation_id &&
+          f.book_id === book_id &&
+          f.chapter === chapter &&
+          f.verse === verse
+      );
+      if (existing) {
+        existing.highlight_color = highlight_color ?? null;
+        if (params.length >= 8) {
+          existing.note = note;
+        }
+        if (hasTagsParam) {
+          existing.tags = tags;
+        }
+        existing.updated_at = updated_at;
+        return { changes: 1, lastInsertRowId: existing.id };
+      }
+
       const newFav: DbFavorite = {
         id: this.nextFavId++,
         translation_id,
@@ -103,15 +213,82 @@ export class MockSqliteDb implements ISqliteDb {
         chapter,
         verse,
         highlight_color: highlight_color ?? null,
-        note: null,
-        created_at: new Date().toISOString(),
+        note,
+        tags,
+        created_at,
+        updated_at,
       };
       this.favorites.push(newFav);
       return { changes: 1, lastInsertRowId: newFav.id };
     }
 
+    if (s.startsWith('UPDATE favorites SET tags = ?')) {
+      const [tags, updated_at, translation_id, book_id, chapter, verse] = params as [
+        string | null,
+        string,
+        string,
+        number,
+        number,
+        number,
+      ];
+      const fav = this.favorites.find(
+        (f) =>
+          f.translation_id === translation_id &&
+          f.book_id === book_id &&
+          f.chapter === chapter &&
+          f.verse === verse
+      );
+      if (fav) {
+        fav.tags = tags;
+        fav.updated_at = updated_at;
+      }
+      return { changes: fav ? 1 : 0, lastInsertRowId: 0 };
+    }
+
+    if (s.startsWith('INSERT INTO sync_deleted_plans')) {
+      const [plan_id, deleted_at] = params as [string, string];
+      const existing = this.deletedPlans.find((d) => d.plan_id === plan_id);
+      if (existing) existing.deleted_at = deleted_at;
+      else this.deletedPlans.push({ plan_id, deleted_at });
+      return { changes: 1, lastInsertRowId: 1 };
+    }
+
+    if (s.startsWith('DELETE FROM sync_deleted_plans WHERE plan_id')) {
+      const [plan_id] = params as [string];
+      this.deletedPlans = this.deletedPlans.filter((d) => d.plan_id !== plan_id);
+      return { changes: 1, lastInsertRowId: 0 };
+    }
+
+    if (s.startsWith('DELETE FROM sync_deleted_plans')) {
+      const count = this.deletedPlans.length;
+      this.deletedPlans = [];
+      return { changes: count, lastInsertRowId: 0 };
+    }
+
+    if (s.startsWith('DELETE FROM reading_plans WHERE id')) {
+      const [id] = params as [string];
+      this.plans = this.plans.filter((p) => p.id !== id);
+      return { changes: 1, lastInsertRowId: 0 };
+    }
+
+    if (s.startsWith('INSERT INTO reading_history')) {
+      const [book_id, chapter, read_at] = params as [number, number, string];
+      const entry = { id: this.nextHistoryId++, book_id, chapter, read_at };
+      this.readingHistory.push(entry);
+      return { changes: 1, lastInsertRowId: entry.id };
+    }
+
     if (s.startsWith('UPDATE favorites SET note = ?')) {
-      const [note, translation_id, book_id, chapter, verse] = params as [string, string, number, number, number];
+      const hasUpdatedAt = s.includes('updated_at = ?');
+      const note = params[0] as string;
+      const updated_at = hasUpdatedAt ? (params[1] as string) : undefined;
+      const offset = hasUpdatedAt ? 2 : 1;
+      const [translation_id, book_id, chapter, verse] = params.slice(offset, offset + 4) as [
+        string,
+        number,
+        number,
+        number,
+      ];
       const fav = this.favorites.find(
         (f) =>
           f.translation_id === translation_id &&
@@ -121,6 +298,7 @@ export class MockSqliteDb implements ISqliteDb {
       );
       if (fav) {
         fav.note = note;
+        if (updated_at) fav.updated_at = updated_at;
       }
       return { changes: fav ? 1 : 0, lastInsertRowId: 0 };
     }
@@ -188,13 +366,18 @@ export class MockSqliteDb implements ISqliteDb {
     }
 
     if (s.startsWith('INSERT INTO quiz_progress')) {
-      const [category, score, total_questions] = params as [string, number, number];
+      const [category, score, total_questions, played_at] = params as [
+        string,
+        number,
+        number,
+        string | undefined,
+      ];
       const item = {
         id: this.nextQuizId++,
         category,
         score,
         total_questions,
-        played_at: new Date().toISOString(),
+        played_at: played_at ?? new Date().toISOString(),
       };
       this.quizProgress.push(item);
       return { changes: 1, lastInsertRowId: item.id };
@@ -273,10 +456,32 @@ export class MockSqliteDb implements ISqliteDb {
       return this.favorites.filter((f) => f.translation_id === translation_id) as unknown as T[];
     }
 
+    if (s.includes('FROM sync_deleted_favorites')) {
+      return [...this.deletedFavorites] as unknown as T[];
+    }
+
+    if (s.includes('FROM sync_deleted_plans')) {
+      return [...this.deletedPlans] as unknown as T[];
+    }
+
+    if (s.includes('FROM reading_history')) {
+      const [likePattern] = params as [string | undefined];
+      const prefix = likePattern ? likePattern.replace(/%$/, '') : '';
+      return [...this.readingHistory]
+        .filter((h) => !prefix || h.read_at.startsWith(prefix))
+        .reverse() as unknown as T[];
+    }
+
+    if (s.includes('FROM offline_queue')) {
+      return [...this.offlineQueueItems] as unknown as T[];
+    }
+
     if (s.includes('FROM semantic_themes')) {
       return [
         {
           id: 'sem_1',
+          theme: 'ansiedade',
+          keywords: 'ansiedade preocupacao medo aflicao paz descanso oracao',
           book_id: 50,
           book_name: 'Filipenses',
           chapter: 4,
@@ -302,6 +507,10 @@ export class MockSqliteDb implements ISqliteDb {
     if (s.includes('FROM reading_progress WHERE plan_id = ?')) {
       const [plan_id] = params as [string];
       return this.readingProgress.filter((p) => p.plan_id === plan_id) as unknown as T[];
+    }
+
+    if (s.includes('FROM reading_progress')) {
+      return [...this.readingProgress] as unknown as T[];
     }
 
     if (s.includes('FROM favorites')) {
@@ -385,6 +594,24 @@ export class MockSqliteDb implements ISqliteDb {
       const [translation_id] = params as [string];
       const count = this.verses.filter((v) => v.translation_id === translation_id).length;
       return { count } as unknown as T;
+    }
+
+    if (s.includes('SELECT translation_id, book_id, chapter, verse FROM favorites WHERE id = ?')) {
+      const [id] = params as [number];
+      const fav = this.favorites.find((f) => f.id === id);
+      return (fav ?? null) as unknown as T;
+    }
+
+    if (s.includes('SELECT id FROM quiz_progress WHERE category = ?')) {
+      const [category, score, total_questions, played_at] = params as [string, number, number, string];
+      const found = this.quizProgress.find(
+        (q) =>
+          q.category === category &&
+          q.score === score &&
+          q.total_questions === total_questions &&
+          q.played_at === played_at
+      );
+      return (found ? { id: found.id } : null) as unknown as T;
     }
 
     if (s.includes('SELECT id FROM favorites WHERE translation_id = ?')) {

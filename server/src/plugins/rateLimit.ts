@@ -1,10 +1,16 @@
 import { FastifyInstance, FastifyPluginAsync, FastifyRequest, FastifyReply } from 'fastify';
 import fp from 'fastify-plugin';
 
+export interface RouteRateLimitConfig {
+  maxRequests: number;
+  windowMs?: number;
+}
+
 export interface RateLimitOptions {
   maxRequests?: number;
   windowMs?: number;
   whitelist?: string[];
+  routeLimits?: Record<string, RouteRateLimitConfig>;
 }
 
 interface ClientBucket {
@@ -16,9 +22,10 @@ const rateLimitPluginAsync: FastifyPluginAsync<RateLimitOptions> = async (
   fastify: FastifyInstance,
   options: RateLimitOptions
 ) => {
-  const maxRequests = options.maxRequests ?? 100;
-  const windowMs = options.windowMs ?? 60_000;
+  const defaultMaxRequests = options.maxRequests ?? 100;
+  const defaultWindowMs = options.windowMs ?? 60_000;
   const whitelist = new Set(options.whitelist ?? ['/api/health', '/health']);
+  const routeLimits = options.routeLimits ?? {};
 
   const buckets = new Map<string, ClientBucket>();
 
@@ -44,19 +51,25 @@ const rateLimitPluginAsync: FastifyPluginAsync<RateLimitOptions> = async (
   });
 
   fastify.addHook('onRequest', async (req: FastifyRequest, reply: FastifyReply) => {
+    const rawPath = req.url.split('?')[0];
     const routeUrl = req.routeOptions?.url;
     // Check whitelist against raw url or configured route pattern
-    if (whitelist.has(req.url) || (routeUrl && whitelist.has(routeUrl))) {
+    if (whitelist.has(rawPath) || whitelist.has(req.url) || (routeUrl && whitelist.has(routeUrl))) {
       return;
     }
 
+    const routeConfig = (routeUrl && routeLimits[routeUrl]) || routeLimits[rawPath];
+    const maxRequests = routeConfig?.maxRequests ?? defaultMaxRequests;
+    const windowMs = routeConfig?.windowMs ?? defaultWindowMs;
+
     const ip = req.ip || req.socket.remoteAddress || 'unknown';
+    const bucketKey = routeConfig ? `${ip}::${routeUrl || rawPath}` : ip;
     const now = Date.now();
 
-    let bucket = buckets.get(ip);
+    let bucket = buckets.get(bucketKey);
     if (!bucket || now >= bucket.resetAt) {
       bucket = { count: 0, resetAt: now + windowMs };
-      buckets.set(ip, bucket);
+      buckets.set(bucketKey, bucket);
     }
 
     bucket.count++;

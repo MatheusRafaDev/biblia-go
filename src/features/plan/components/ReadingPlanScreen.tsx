@@ -12,15 +12,17 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useAppTheme } from '@/src/shared/hooks/useTheme';
+import { fonts } from '@/src/shared/constants/typography';
 import { Card } from '@/src/shared/components/Card';
-import { BibleGoLogo } from '@/src/shared/components/BibleGoLogo';
 import { useReaderStore } from '@/src/shared/stores/useReaderStore';
 import {
   useReadingPlans,
   useReadingPlanProgress,
   usePlanDayReadings,
   useToggleDayCompleted,
+  useDeleteCustomPlan,
 } from '../hooks/useReadingPlan';
+import { DEFAULT_PLANS } from '../data/defaultPlans';
 import { ReadingNotificationService } from '../services/notificationService';
 import { CANONICAL_BOOKS } from '@/src/shared/constants/books';
 import { getEarnedMilestones, getNextMilestone } from '../utils/streakMilestones';
@@ -38,7 +40,13 @@ export function ReadingPlanScreen() {
   const [createPlanModalVisible, setCreatePlanModalVisible] = useState(false);
   const [dailyModalVisible, setDailyModalVisible] = useState(false);
   const [dailyCardTab, setDailyCardTab] = useState<'verse' | 'quote'>('verse');
+  const [confirmDeletePlan, setConfirmDeletePlan] = useState(false);
   const goToPassage = useReaderStore((s) => s.goToPassage);
+  const deleteCustomPlanMutation = useDeleteCustomPlan();
+  const isCustomPlan = useMemo(
+    () => !DEFAULT_PLANS.some((p) => p.id === activePlanId),
+    [activePlanId]
+  );
 
   useEffect(() => {
     if (!settingsRepository) return;
@@ -51,7 +59,15 @@ export function ReadingPlanScreen() {
 
   const handleSelectPlan = (id: string) => {
     setActivePlanId(id);
+    setConfirmDeletePlan(false);
     settingsRepository?.set('active_plan_id', id).catch(() => {});
+  };
+
+  const handleConfirmDeleteCustomPlan = async () => {
+    const planToRemove = activePlanId;
+    setConfirmDeletePlan(false);
+    await deleteCustomPlanMutation.mutateAsync(planToRemove);
+    handleSelectPlan('nt_90_days');
   };
 
   const todayVerse = useMemo(() => getDailyVerse(), []);
@@ -92,25 +108,49 @@ export function ReadingPlanScreen() {
       );
       if (foundBook) {
         goToPassage(foundBook.id, chapter);
-        router.push('/(tabs)');
+        router.push('/(tabs)/bible');
       }
     }
   };
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={[styles.container, { backgroundColor: theme.colors.background }]}>
-      {/* Top Header */}
+      {/* Top Editorial Header */}
       <View style={[styles.header, { borderBottomColor: theme.colors.border }]}>
-        <BibleGoLogo size="sm" variant="horizontal" showSubtitle={false} />
+        <View>
+          <Text
+            style={{
+              fontFamily: fonts.uiExtraBold,
+              fontSize: 11,
+              letterSpacing: 1.6,
+              color: theme.colors.gold,
+            }}
+          >
+            JORNADA DIÁRIA
+          </Text>
+          <Text
+            style={{
+              fontFamily: fonts.displayMedium,
+              fontSize: 30,
+              color: theme.colors.text,
+              letterSpacing: -0.3,
+            }}
+          >
+            Planos
+          </Text>
+        </View>
         <TouchableOpacity
-          style={[styles.newPlanBtn, { backgroundColor: theme.colors.surfaceMuted, borderColor: theme.colors.gold }]}
+          style={[
+            styles.newPlanBtn,
+            { backgroundColor: theme.colors.goldBg, borderColor: theme.colors.goldBorder, borderRadius: 22, minHeight: 44, paddingHorizontal: 14 },
+          ]}
           onPress={() => setCreatePlanModalVisible(true)}
           accessibilityRole="button"
           accessibilityLabel="Criar novo plano de leitura personalizado"
         >
-          <Ionicons name="add" size={18} color={theme.colors.gold} />
-          <Text style={[styles.newPlanBtnText, { color: theme.colors.gold, fontFamily: 'Nunito_700Bold' }]}>
-            Novo Plano
+          <Ionicons name="add" size={18} color={theme.colors.goldText} />
+          <Text style={[styles.newPlanBtnText, { color: theme.colors.goldText, fontFamily: fonts.uiExtraBold }]}>
+            Novo plano
           </Text>
         </TouchableOpacity>
       </View>
@@ -179,6 +219,45 @@ export function ReadingPlanScreen() {
           <Text style={[styles.percentLabel, { color: theme.colors.textMuted, fontFamily: 'Nunito_700Bold' }]}>
             {progress?.percent ?? 0}% Concluído
           </Text>
+
+          {isCustomPlan && (
+            <View style={{ marginTop: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 8 }}>
+              {confirmDeletePlan ? (
+                <>
+                  <TouchableOpacity
+                    style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 10, backgroundColor: theme.colors.surface }}
+                    onPress={() => setConfirmDeletePlan(false)}
+                    accessibilityRole="button"
+                  >
+                    <Text style={{ color: theme.colors.textSecondary, fontFamily: 'Nunito_700Bold', fontSize: 12 }}>
+                      Cancelar
+                    </Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 10, backgroundColor: theme.colors.wine }}
+                    onPress={() => void handleConfirmDeleteCustomPlan()}
+                    accessibilityRole="button"
+                  >
+                    <Text style={{ color: '#FFFFFF', fontFamily: 'Nunito_700Bold', fontSize: 12 }}>
+                      Confirmar exclusão
+                    </Text>
+                  </TouchableOpacity>
+                </>
+              ) : (
+                <TouchableOpacity
+                  style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 4 }}
+                  onPress={() => setConfirmDeletePlan(true)}
+                  accessibilityRole="button"
+                  accessibilityLabel="Excluir plano personalizado"
+                >
+                  <Ionicons name="trash-outline" size={14} color={theme.colors.wine} />
+                  <Text style={{ color: theme.colors.wine, fontFamily: 'Nunito_700Bold', fontSize: 12 }}>
+                    Excluir plano personalizado
+                  </Text>
+                </TouchableOpacity>
+              )}
+            </View>
+          )}
 
           {/* Active Milestone & Next Target */}
           {latestMilestone && (

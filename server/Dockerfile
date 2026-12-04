@@ -22,13 +22,18 @@ ENV PORT=3333
 ENV HOST=0.0.0.0
 ENV DATABASE_PATH=/app/data/biblia_go_server.db
 
-# Create data directory for SQLite persistence
-RUN mkdir -p /app/data
+# Create data directory and transfer ownership to non-root node user
+RUN mkdir -p /app/data && chown -R node:node /app
 
-COPY --from=builder /app/package*.json ./
-COPY --from=builder /app/node_modules ./node_modules
-COPY --from=builder /app/dist ./dist
+COPY --from=builder --chown=node:node /app/package*.json ./
+COPY --from=builder --chown=node:node /app/node_modules ./node_modules
+COPY --from=builder --chown=node:node /app/dist ./dist
+
+USER node
 
 EXPOSE 3333
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+  CMD node -e "fetch('http://127.0.0.1:3333/api/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
 
 CMD ["node", "dist/server.js"]

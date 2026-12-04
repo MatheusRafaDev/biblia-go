@@ -1,9 +1,15 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 import {
   RagChatResponseSchema,
   SemanticSearchResultSchema,
   SyncPayloadSchema,
 } from '@/src/shared/api/types';
+import {
+  ApiClient,
+  ApiTimeoutError,
+  ApiUnauthorizedError,
+  resolveDefaultApiUrl,
+} from '@/src/shared/api/client';
 
 describe('Phase 2 API Contracts and Zod Validation', () => {
   it('deve validar contrato de resposta RAG com citações bíblicas', () => {
@@ -70,6 +76,62 @@ describe('Phase 2 API Contracts and Zod Validation', () => {
     expect(parsed.userId).toBe('usr_123456');
     expect(parsed.favorites).toHaveLength(1);
     expect(parsed.readingProgress[0].isCompleted).toBe(true);
+  });
+});
+
+describe('ApiClient URL resolution, 401 handling, and timeout', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('resolveDefaultApiUrl usa EXPO_PUBLIC_API_URL, hostUri do dispositivo ou fallback Android', () => {
+    expect(resolveDefaultApiUrl({ explicitUrl: 'https://api.bibliago.app/api/' })).toBe(
+      'https://api.bibliago.app/api'
+    );
+    expect(resolveDefaultApiUrl({ explicitUrl: '', expoHostUri: '192.168.0.42:8081' })).toBe(
+      'http://192.168.0.42:3333/api'
+    );
+    expect(resolveDefaultApiUrl({ explicitUrl: '', expoHostUri: null, platformOs: 'android' })).toBe(
+      'http://10.0.2.2:3333/api'
+    );
+    expect(resolveDefaultApiUrl({ explicitUrl: '', expoHostUri: null, platformOs: 'web' })).toBe(
+      'http://localhost:3333/api'
+    );
+  });
+
+  it('chama onUnauthorized e lança ApiUnauthorizedError ao receber HTTP 401', async () => {
+    const onUnauthorized = vi.fn();
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ error: 'Token expirado' }), { status: 401 })
+    );
+
+    const client = new ApiClient('http://localhost:3333/api', { onUnauthorized });
+    client.setAuthToken('expired-jwt');
+
+    await expect(
+      client.syncCloudProgress({
+        favorites: [],
+        readingProgress: [],
+      })
+    ).rejects.toThrow(ApiUnauthorizedError);
+
+    expect(onUnauthorized).toHaveBeenCalledTimes(1);
+  });
+
+  it('aborta requisição e lança ApiTimeoutError quando excede timeout', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(
+      (_input, init) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => {
+            const abortErr = new Error('Aborted');
+            abortErr.name = 'AbortError';
+            reject(abortErr);
+          });
+        })
+    );
+
+    const client = new ApiClient('http://localhost:3333/api', { timeoutMs: 25 });
+    await expect(client.semanticSearch('paz')).rejects.toThrow(ApiTimeoutError);
   });
 });
 

@@ -1,46 +1,77 @@
 export const palette = {
-  // Light mode colors - Papel Bíblico & Ouro Editorial Sagrado
-  creamBg: '#FAF7F0',
-  charcoalInk: '#1C1917',
-  sepiaSlate: '#57534E',
-  subtleInk: '#8C8275',
-  sacredGold: '#9A6726',
-  sacredGoldHover: '#84551E',
-  champagneGoldLight: '#FBF4E8',
-  borderParchment: '#E8E2D6',
-  cardBgLight: '#FFFFFF',
+  // Papel (Light) — Edição Sagrada v2.0 (WCAG AA compliant)
+  creamBg: '#FAF7F0',          // Papel
+  cardBgLight: '#FFFFFF',      // Superfície
+  parchment: '#F3ECDD',        // Pergaminho
+  borderParchment: '#E6DECF',  // Borda papel
+  charcoalInk: '#1C1917',      // Tinta
+  sepiaSlate: '#4A443D',       // Tinta secundária
+  subtleInk: '#6F665A',        // Tinta suave (5,3:1 AA sobre papel)
+  sacredGold: '#8A5A1B',       // Ouro (5,5:1 AA sobre papel)
+  sacredGoldHover: '#6B4510',  // Ouro escuro / texto sobre dourado suave
+  champagneGoldLight: '#F6EBD3', // Cartão ouro suave
+  goldBorderLight: '#E6D3A8',  // Borda cartão ouro
+  liturgicalWine: '#7A2E3A',   // Vinho / palavras de Jesus (8,6:1 AA)
 
-  // Liturgical & parchment subtle accents
-  pastelGold: '#FAF4E8',
+  // Quick-action pastel cards (Light)
+  pastelGold: '#F6EBD3',
   pastelGreen: '#F0F5ED',
+  pastelGreenText: '#2F4A2B',
   pastelBlue: '#EFF4F8',
+  pastelBlueText: '#1F3B52',
   pastelCoral: '#FAF0EB',
+  pastelCoralText: '#7A2E3A',
   pastelPurple: '#F4EFF7',
+  pastelPurpleText: '#44305A',
 
-  // Liturgical highlight marker colors for verses
-  highlightYellow: '#FDEBB8',
-  highlightGreen: '#DBE9D4',
-  highlightBlue: '#D5E6F5',
-  highlightCoral: '#F7D9D0',
+  // Marca-texto de versículos (Light)
+  highlightYellow: '#FDEBB8',  // Amarelo vela
+  highlightGreen: '#DBE9D4',   // Verde oliva
+  highlightBlue: '#D5E6F5',    // Azul céu
+  highlightCoral: '#F7D9D0',   // Coral rosa
 
-  // Dark mode colors - Vigília Noturna & Luz de Velas
-  darkBg: '#131211',
-  darkSurface: '#1D1B19',
-  darkSurfaceElevated: '#262320',
-  darkBorder: '#302C27',
-  darkTextPrimary: '#EDE8E0',
-  darkTextSecondary: '#B8B0A5',
-  darkTextMuted: '#7D756C',
-  darkGoldPrimary: '#D4AF37',
-  darkGoldLight: '#2A2316',
+  // Vigília (Dark) — Edição Sagrada v2.0 (WCAG AA compliant)
+  darkBg: '#131211',           // Noite
+  darkSurface: '#1C1A18',      // Superfície
+  darkSurfaceElevated: '#262320', // Elevada
+  darkTabBarBg: '#151413',     // Tab bar noite
+  darkBorder: '#34302B',       // Borda noite
+  darkTextPrimary: '#EDE8E0',  // Texto
+  darkTextSecondary: '#C4BCB0', // Texto secundário
+  darkTextMuted: '#968D80',    // Texto suave (5,7:1 AA)
+  darkGoldPrimary: '#D9B554',  // Ouro vela (9,5:1 AA)
+  darkGoldLight: '#2A2316',    // Cartão ouro vigília
+  darkGoldBorder: '#4A3C1C',   // Borda cartão ouro vigília
+  darkWine: '#E08A93',         // Vinho claro / palavras de Jesus (7,3:1 AA)
+
+  // Quick-action cards (Vigília)
+  darkPastelBlue: '#17222C',
+  darkPastelBlueText: '#A9C6DD',
+  darkPastelGreen: '#18241B',
+  darkPastelGreenText: '#B5D1AD',
+  darkPastelPurple: '#22192B',
+  darkPastelPurpleText: '#CDB6E0',
+
+  // Marca-texto de versículos (Vigília)
+  darkHighlightYellow: '#3B3117',
+  darkHighlightGreen: '#1F3021',
+  darkHighlightBlue: '#1B2C3B',
+  darkHighlightCoral: '#3B2320',
 };
+
+export const VERSE_HIGHLIGHTS = [
+  { id: 'yellow', label: 'Amarelo vela', color: palette.highlightYellow, darkColor: palette.darkHighlightYellow },
+  { id: 'green', label: 'Verde oliva', color: palette.highlightGreen, darkColor: palette.darkHighlightGreen },
+  { id: 'blue', label: 'Azul céu', color: palette.highlightBlue, darkColor: palette.darkHighlightBlue },
+  { id: 'coral', label: 'Coral rosa', color: palette.highlightCoral, darkColor: palette.darkHighlightCoral },
+] as const;
 
 export const themeLight = {
   isDark: false,
   colors: {
     background: palette.creamBg,
     surface: palette.cardBgLight,
-    surfaceMuted: '#F5EFE3',
+    surfaceMuted: palette.parchment,
     surfaceSubtle: '#EDE5D6',
     border: palette.borderParchment,
     text: palette.charcoalInk,
@@ -49,13 +80,25 @@ export const themeLight = {
     primary: palette.sacredGold,
     primaryLight: palette.champagneGoldLight,
     gold: palette.sacredGold,
-    verseNumber: '#A16207',
+    goldText: palette.sacredGoldHover,
+    goldBg: palette.champagneGoldLight,
+    goldBorder: palette.goldBorderLight,
+    onGold: '#FFFFFF',
+    wine: palette.liturgicalWine,
+    verseNumber: palette.sacredGold,
+    floatingBarBg: palette.charcoalInk,
+    floatingBarText: palette.creamBg,
+    floatingBarAccent: palette.darkGoldPrimary,
+    floatingBarOnAccent: palette.charcoalInk,
     cardPastelBlue: palette.pastelBlue,
+    cardPastelBlueText: palette.pastelBlueText,
     cardPastelYellow: palette.pastelGold,
     cardPastelGreen: palette.pastelGreen,
+    cardPastelGreenText: palette.pastelGreenText,
     cardPastelCoral: palette.pastelCoral,
     cardPastelPurple: palette.pastelPurple,
-    tabBarBg: '#FAF7F0',
+    cardPastelPurpleText: palette.pastelPurpleText,
+    tabBarBg: palette.creamBg,
     tabBarBorder: palette.borderParchment,
     tabBarActive: palette.sacredGold,
     tabBarInactive: palette.subtleInk,
@@ -78,13 +121,25 @@ export const themeDark = {
     primary: palette.darkGoldPrimary,
     primaryLight: palette.darkGoldLight,
     gold: palette.darkGoldPrimary,
+    goldText: palette.darkGoldPrimary,
+    goldBg: palette.darkGoldLight,
+    goldBorder: palette.darkGoldBorder,
+    onGold: palette.charcoalInk,
+    wine: palette.darkWine,
     verseNumber: palette.darkGoldPrimary,
-    cardPastelBlue: '#17222C',
-    cardPastelYellow: '#262116',
-    cardPastelGreen: '#18241B',
+    floatingBarBg: palette.darkSurfaceElevated,
+    floatingBarText: palette.darkTextPrimary,
+    floatingBarAccent: palette.darkGoldPrimary,
+    floatingBarOnAccent: palette.charcoalInk,
+    cardPastelBlue: palette.darkPastelBlue,
+    cardPastelBlueText: palette.darkPastelBlueText,
+    cardPastelYellow: palette.darkGoldLight,
+    cardPastelGreen: palette.darkPastelGreen,
+    cardPastelGreenText: palette.darkPastelGreenText,
     cardPastelCoral: '#291B18',
-    cardPastelPurple: '#22192B',
-    tabBarBg: '#151413',
+    cardPastelPurple: palette.darkPastelPurple,
+    cardPastelPurpleText: palette.darkPastelPurpleText,
+    tabBarBg: palette.darkTabBarBg,
     tabBarBorder: palette.darkBorder,
     tabBarActive: palette.darkGoldPrimary,
     tabBarInactive: palette.darkTextMuted,

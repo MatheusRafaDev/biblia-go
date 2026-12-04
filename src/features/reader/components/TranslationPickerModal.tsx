@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   Modal,
   View,
@@ -13,9 +13,12 @@ import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '@/src/shared/hooks/useTheme';
 import { KNOWN_TRANSLATIONS } from '@/src/shared/db/migrations';
 import { useReaderStore } from '@/src/shared/stores/useReaderStore';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useBibleRepository } from '@/src/shared/db/client';
 import { useTranslationSync } from '../hooks/useBibleReader';
+import { isBundledTranslation } from '../services/bundledBibles';
+import { BibleSyncService } from '../services/bibleSyncService';
+import { pickLocalJsonFile } from '@/src/shared/utils/localFileHelper';
 
 interface TranslationPickerModalProps {
   visible: boolean;
@@ -25,9 +28,13 @@ interface TranslationPickerModalProps {
 export function TranslationPickerModal({ visible, onClose }: TranslationPickerModalProps) {
   const theme = useAppTheme();
   const repo = useBibleRepository();
+  const queryClient = useQueryClient();
   const currentTranslation = useReaderStore((s) => s.currentTranslation);
   const setTranslation = useReaderStore((s) => s.setTranslation);
   const { downloadTranslation, isDownloading, progress } = useTranslationSync();
+
+  const [importBusy, setImportBusy] = useState(false);
+  const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
   const { data: dbTranslations, refetch } = useQuery({
     queryKey: ['db-translations'],
@@ -41,17 +48,51 @@ export function TranslationPickerModal({ visible, onClose }: TranslationPickerMo
     }
   }
 
-  const handleSelect = (id: string) => {
+  const handleSelect = async (id: string) => {
+    const isInstalled = downloadedMap.get(id) ?? false;
+    if (!isInstalled && isBundledTranslation(id)) {
+      await handleInstallBundled(id);
+    }
     setTranslation(id);
     onClose();
   };
 
-  const handleDownload = async (id: string) => {
+  const handleInstallBundled = async (id: string) => {
+    setFeedback(null);
     try {
       await downloadTranslation(id);
       await refetch();
-    } catch {
-      // Handled in sync service
+      setFeedback({ type: 'ok', text: `Tradução ${id} instalada localmente e pronta offline!` });
+    } catch (err) {
+      setFeedback({
+        type: 'err',
+        text: err instanceof Error ? err.message : `Não foi possível instalar ${id}.`,
+      });
+    }
+  };
+
+  const handleImportLocalFile = async (translationId: string) => {
+    setFeedback(null);
+    setImportBusy(true);
+    try {
+      const picked = await pickLocalJsonFile();
+      if (!picked) return;
+      const parsed = JSON.parse(picked.content);
+      const service = new BibleSyncService(repo);
+      const count = await service.importTranslationFromJson(translationId, parsed);
+      await refetch();
+      await queryClient.invalidateQueries();
+      setFeedback({
+        type: 'ok',
+        text: `${translationId} importada do arquivo "${picked.filename}" (${count.toLocaleString('pt-BR')} versículos)!`,
+      });
+    } catch (err) {
+      setFeedback({
+        type: 'err',
+        text: err instanceof Error ? err.message : 'Arquivo JSON de tradução inválido.',
+      });
+    } finally {
+      setImportBusy(false);
     }
   };
 
@@ -61,7 +102,7 @@ export function TranslationPickerModal({ visible, onClose }: TranslationPickerMo
         {/* Header */}
         <View style={[styles.header, { borderBottomColor: theme.colors.border }]}>
           <Text style={[styles.title, { color: theme.colors.text, fontFamily: 'Nunito_700Bold' }]}>
-            Traduções da Bíblia
+            Traduções Offline
           </Text>
           <TouchableOpacity
             onPress={onClose}
@@ -73,19 +114,53 @@ export function TranslationPickerModal({ visible, onClose }: TranslationPickerMo
           </TouchableOpacity>
         </View>
 
-        {isDownloading && (
+        {(isDownloading || importBusy) && (
           <View style={[styles.progressBox, { backgroundColor: theme.colors.cardPastelYellow }]}>
             <ActivityIndicator size="small" color={theme.colors.gold} />
             <Text style={[styles.progressText, { color: theme.colors.text, fontFamily: 'Nunito_600SemiBold' }]}>
-              {progress.message || 'Baixando tradução...'}
+              {importBusy ? 'Importando tradução local...' : progress.message || 'Indexando tradução local...'}
+            </Text>
+          </View>
+        )}
+
+        {feedback && (
+          <View
+            style={[
+              styles.progressBox,
+              {
+                backgroundColor:
+                  feedback.type === 'ok' ? theme.colors.cardPastelGreen : theme.colors.cardPastelCoral,
+              },
+            ]}
+          >
+            <Ionicons
+              name={feedback.type === 'ok' ? 'checkmark-circle' : 'alert-circle'}
+              size={18}
+              color={feedback.type === 'ok' ? theme.colors.cardPastelGreenText : theme.colors.wine}
+            />
+            <Text
+              style={[
+                styles.progressText,
+                {
+                  color: feedback.type === 'ok' ? theme.colors.cardPastelGreenText : theme.colors.wine,
+                  fontFamily: 'Nunito_600SemiBold',
+                },
+              ]}
+            >
+              {feedback.text}
             </Text>
           </View>
         )}
 
         <ScrollView contentContainerStyle={styles.list}>
+          <Text style={[styles.helperText, { color: theme.colors.textMuted, fontFamily: 'Nunito_600SemiBold' }]}>
+            ACF11 e ARA já vêm completas dentro do aplicativo (zero internet). Para outras versões, importe um arquivo .json local do seu dispositivo.
+          </Text>
+
           {KNOWN_TRANSLATIONS.map((t) => {
             const isSelected = t.id === currentTranslation;
             const isDownloaded = downloadedMap.get(t.id) ?? false;
+            const bundled = isBundledTranslation(t.id);
 
             return (
               <TouchableOpacity
@@ -97,7 +172,8 @@ export function TranslationPickerModal({ visible, onClose }: TranslationPickerMo
                     borderColor: isSelected ? theme.colors.gold : theme.colors.border,
                   },
                 ]}
-                onPress={() => handleSelect(t.id)}
+                onPress={() => void handleSelect(t.id)}
+                disabled={isDownloading || importBusy}
                 accessibilityRole="button"
                 accessibilityLabel={`${t.name}, código ${t.id}`}
               >
@@ -113,10 +189,17 @@ export function TranslationPickerModal({ visible, onClose }: TranslationPickerMo
                           Offline
                         </Text>
                       </View>
+                    ) : bundled ? (
+                      <View style={[styles.tag, { backgroundColor: theme.colors.goldBg }]}>
+                        <Ionicons name="cube-outline" size={13} color={theme.colors.goldText} />
+                        <Text style={[styles.tagText, { color: theme.colors.goldText, fontFamily: 'Nunito_700Bold' }]}>
+                          Embutida
+                        </Text>
+                      </View>
                     ) : (
                       <View style={[styles.tag, { backgroundColor: theme.colors.surfaceMuted }]}>
                         <Text style={[styles.tagText, { color: theme.colors.textMuted, fontFamily: 'Nunito_600SemiBold' }]}>
-                          Online
+                          Arquivo Local
                         </Text>
                       </View>
                     )}
@@ -126,15 +209,27 @@ export function TranslationPickerModal({ visible, onClose }: TranslationPickerMo
                   </Text>
                 </View>
 
-                {!isDownloaded && (
+                {!isDownloaded && bundled && (
+                  <TouchableOpacity
+                    style={[styles.downloadIconBtn, { backgroundColor: theme.colors.goldBg }]}
+                    onPress={() => void handleInstallBundled(t.id)}
+                    disabled={isDownloading || importBusy}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Instalar versão embutida ${t.id}`}
+                  >
+                    <Ionicons name="download-outline" size={20} color={theme.colors.goldText} />
+                  </TouchableOpacity>
+                )}
+
+                {!isDownloaded && !bundled && (
                   <TouchableOpacity
                     style={[styles.downloadIconBtn, { backgroundColor: theme.colors.surfaceMuted }]}
-                    onPress={() => handleDownload(t.id)}
-                    disabled={isDownloading}
+                    onPress={() => void handleImportLocalFile(t.id)}
+                    disabled={isDownloading || importBusy}
                     accessibilityRole="button"
-                    accessibilityLabel={`Baixar versão ${t.id} para uso offline`}
+                    accessibilityLabel={`Importar arquivo JSON local para ${t.id}`}
                   >
-                    <Ionicons name="cloud-download-outline" size={20} color={theme.colors.gold} />
+                    <Ionicons name="folder-open-outline" size={20} color={theme.colors.gold} />
                   </TouchableOpacity>
                 )}
               </TouchableOpacity>
@@ -179,8 +274,13 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   progressText: {
-    fontSize: 14,
+    fontSize: 13,
     flex: 1,
+  },
+  helperText: {
+    fontSize: 13,
+    lineHeight: 19,
+    marginBottom: 4,
   },
   list: {
     padding: 16,
@@ -230,4 +330,3 @@ const styles = StyleSheet.create({
     marginLeft: 12,
   },
 });
-

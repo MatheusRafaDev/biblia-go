@@ -1,15 +1,34 @@
-const { app, BrowserWindow, shell, ipcMain } = require('electron');
+const { app, BrowserWindow, shell } = require('electron');
 const path = require('path');
+const fs = require('fs');
 const http = require('http');
 const { spawn } = require('child_process');
 
 let mainWindow = null;
 let serverProcess = null;
+let staticServer = null;
 
-const APP_URL = 'http://localhost:8081';
+const DEV_APP_URL = 'http://localhost:8081';
+const DIST_DIR = path.join(__dirname, '../dist');
 const ICON_PATH = path.join(__dirname, '../assets/brand/app-icon.ico');
 
-// Ensure only one single instance of Bíblia Go runs at a time (like Discord)
+const MIME_TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.svg': 'image/svg+xml',
+  '.ico': 'image/x-icon',
+  '.woff': 'font/woff',
+  '.woff2': 'font/woff2',
+  '.ttf': 'font/ttf',
+  '.wasm': 'application/wasm',
+};
+
+// Ensure only one single instance of Bíblia Go runs at a time
 const gotTheLock = app.requestSingleInstanceLock();
 
 if (!gotTheLock) {
@@ -23,6 +42,42 @@ if (!gotTheLock) {
   });
 
   app.whenReady().then(initApp);
+}
+
+function startStaticProductionServer(distDir) {
+  return new Promise((resolve, reject) => {
+    const resolvedRoot = path.resolve(distDir);
+    const server = http.createServer((req, res) => {
+      const cleanUrl = (req.url || '/').split('?')[0];
+      const requested = cleanUrl === '/' ? 'index.html' : cleanUrl.replace(/^\/+/, '');
+      let filePath = path.resolve(resolvedRoot, requested);
+
+      // Prevent path traversal outside dist/
+      if (!filePath.startsWith(resolvedRoot)) {
+        res.writeHead(403);
+        res.end('Forbidden');
+        return;
+      }
+
+      if (!fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
+        filePath = path.join(resolvedRoot, 'index.html');
+      }
+
+      const ext = path.extname(filePath).toLowerCase();
+      res.writeHead(200, { 'Content-Type': MIME_TYPES[ext] || 'application/octet-stream' });
+      fs.createReadStream(filePath).pipe(res);
+    });
+
+    server.on('error', reject);
+    server.listen(0, '127.0.0.1', () => {
+      const addr = server.address();
+      if (addr && typeof addr === 'object') {
+        resolve({ server, url: `http://127.0.0.1:${addr.port}` });
+      } else {
+        reject(new Error('Não foi possível iniciar servidor estático local'));
+      }
+    });
+  });
 }
 
 function checkServerReady(url, maxAttempts = 30, interval = 1000) {
@@ -85,9 +140,9 @@ async function initApp() {
     height: 860,
     minWidth: 920,
     minHeight: 640,
-    title: 'Bíblia Sagrada Católica — Bíblia Go',
+    title: 'Bíblia Go — Edição Sagrada',
     icon: ICON_PATH,
-    backgroundColor: '#3B0A11',
+    backgroundColor: '#131211',
     autoHideMenuBar: true,
     show: false,
     webPreferences: {
@@ -98,50 +153,52 @@ async function initApp() {
     },
   });
 
-  // Display sleek splash state inside the window while connecting
+  // Edição Sagrada v2.0 Vigília splash state while connecting
   const loadingHtml = `
     <!DOCTYPE html>
     <html lang="pt-BR">
     <head>
       <meta charset="utf-8">
-      <title>Bíblia Sagrada Católica</title>
+      <title>Bíblia Go — Edição Sagrada</title>
       <style>
         body {
           margin: 0;
           height: 100vh;
-          background: #3B0A11;
-          color: #FAF5EB;
-          font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+          background: #131211;
+          color: #FAF7F0;
+          font-family: Georgia, "Times New Roman", serif;
           display: flex;
           flex-direction: column;
           align-items: center;
           justify-content: center;
           user-select: none;
         }
-        .cross {
-          font-size: 54px;
-          color: #D4AF37;
-          margin-bottom: 16px;
+        .glyph {
+          font-size: 30px;
+          color: #D9B554;
+          letter-spacing: 8px;
+          margin-bottom: 14px;
           animation: pulse 2s infinite ease-in-out;
         }
         .title {
-          font-size: 24px;
-          font-weight: 700;
-          letter-spacing: -0.5px;
+          font-size: 28px;
+          font-weight: 500;
+          letter-spacing: -0.4px;
           margin-bottom: 6px;
         }
         .sub {
-          font-size: 13px;
-          color: #D4AF37;
-          letter-spacing: 2px;
+          font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+          font-size: 12px;
+          color: #968D80;
+          letter-spacing: 2.2px;
           text-transform: uppercase;
-          margin-bottom: 24px;
+          margin-bottom: 26px;
         }
         .spinner {
           width: 24px;
           height: 24px;
-          border: 2.5px solid rgba(212, 175, 55, 0.2);
-          border-top-color: #D4AF37;
+          border: 2.5px solid rgba(217, 181, 84, 0.22);
+          border-top-color: #D9B554;
           border-radius: 50%;
           animation: spin 0.9s linear infinite;
         }
@@ -155,9 +212,9 @@ async function initApp() {
       </style>
     </head>
     <body>
-      <div class="cross">☧</div>
-      <div class="title">Bíblia Sagrada</div>
-      <div class="sub">Verbum Dei • Offline First</div>
+      <div class="glyph">✦ ✟ ✦</div>
+      <div class="title">Bíblia Go</div>
+      <div class="sub">Edição Sagrada • Offline First</div>
       <div class="spinner"></div>
     </body>
     </html>
@@ -177,29 +234,52 @@ async function initApp() {
     return { action: 'allow' };
   });
 
-  // Check if server is already running
-  let isReady = await checkServerReady(APP_URL, 2, 500);
+  // Prefer static production bundle (`dist/index.html`) when available
+  const staticIndexPath = path.join(DIST_DIR, 'index.html');
+  if (!process.env.BIBLIA_GO_DEV && fs.existsSync(staticIndexPath)) {
+    try {
+      const started = await startStaticProductionServer(DIST_DIR);
+      staticServer = started.server;
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.loadURL(started.url);
+      }
+      return;
+    } catch (err) {
+      console.warn('Falha ao servir bundle estático dist/, usando servidor local:', err);
+    }
+  }
+
+  // Fallback to local Metro dev server
+  let isReady = await checkServerReady(DEV_APP_URL, 2, 500);
 
   if (!isReady) {
     startMetroServer();
-    isReady = await checkServerReady(APP_URL, 30, 1000);
+    isReady = await checkServerReady(DEV_APP_URL, 30, 1000);
   }
 
   if (isReady && mainWindow && !mainWindow.isDestroyed()) {
-    mainWindow.loadURL(APP_URL);
+    mainWindow.loadURL(DEV_APP_URL);
   } else if (mainWindow && !mainWindow.isDestroyed()) {
-    mainWindow.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(
-      '<h2 style="color:white;text-align:center;margin-top:20%;">Não foi possível conectar ao servidor local. Reinicie o aplicativo.</h2>'
-    )}`);
+    mainWindow.loadURL(
+      `data:text/html;charset=utf-8,${encodeURIComponent(
+        '<h2 style="color:#FAF7F0;background:#131211;height:100vh;margin:0;display:flex;align-items:center;justify-content:center;font-family:sans-serif;">Não foi possível conectar ao servidor local. Reinicie o aplicativo.</h2>'
+      )}`
+    );
   }
 }
 
 app.on('window-all-closed', () => {
+  if (staticServer) {
+    try {
+      staticServer.close();
+    } catch {}
+    staticServer = null;
+  }
   if (process.platform !== 'darwin') {
     if (serverProcess) {
       try {
         serverProcess.kill();
-      } catch (e) {}
+      } catch {}
     }
     app.quit();
   }

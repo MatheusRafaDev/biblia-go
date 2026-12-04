@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   Modal,
   View,
@@ -12,14 +12,18 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import { router } from 'expo-router';
 import { useAppTheme } from '@/src/shared/hooks/useTheme';
 import { useVerseSearch } from '../hooks/useBibleReader';
 import { useReaderStore } from '@/src/shared/stores/useReaderStore';
 import { SearchVerseResult } from '@/src/shared/db/types';
-import { useBibleRepository } from '@/src/shared/db/client';
-import { api } from '@/src/shared/api/client';
+import { useDatabase } from '@/src/shared/db/client';
 import { SemanticSearchResult } from '@/src/shared/api/types';
 import { parsePassageReference } from '@/src/shared/utils/passageParser';
+import {
+  matchLocalThemes,
+  splitHighlightSegments,
+} from '@/src/shared/utils/localBiblicalMatcher';
 
 interface SearchModalProps {
   visible: boolean;
@@ -35,102 +39,144 @@ const POPULAR_THEMES = [
   'Sabedoria',
   'Amor',
   'Gratidão',
-  'Medo',
+  'Família',
+  'Proteção',
+  'Oração',
   'Consolo',
 ];
 
+const RECENT_SEARCHES_KEY = 'biblia_go_recent_searches';
+type TestamentFilter = 'ALL' | 'OT' | 'NT';
+
 export function SearchModal({ visible, onClose }: SearchModalProps) {
   const theme = useAppTheme();
-  const bibleRepo = useBibleRepository();
+  const { settingsRepository } = useDatabase();
   const [searchMode, setSearchMode] = useState<'fts' | 'semantic'>('fts');
+  const [testamentFilter, setTestamentFilter] = useState<TestamentFilter>('ALL');
   const [query, setQuery] = useState('');
+  const [recentSearches, setRecentSearches] = useState<string[]>([]);
   const goToPassage = useReaderStore((s) => s.goToPassage);
 
-  // Check if query is a direct passage reference (e.g. "Jo 3:16", "Sl 23", "Gn 1")
-  const parsedPassage = useMemo(() => {
-    return parsePassageReference(query);
-  }, [query]);
+  // Load recent local searches from SQLite app_settings
+  useEffect(() => {
+    if (!visible || !settingsRepository) return;
+    let active = true;
+    void settingsRepository.get(RECENT_SEARCHES_KEY).then((raw) => {
+      if (!active || !raw) return;
+      try {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          setRecentSearches(parsed.filter((item): item is string => typeof item === 'string').slice(0, 8));
+        }
+      } catch {
+        // Ignore malformed history
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [visible, settingsRepository]);
+
+  const saveRecentSearch = useCallback(
+    (term: string) => {
+      const cleaned = term.trim();
+      if (cleaned.length < 2) return;
+      setRecentSearches((prev) => {
+        const next = [cleaned, ...prev.filter((t) => t.toLowerCase() !== cleaned.toLowerCase())].slice(0, 8);
+        void settingsRepository?.set(RECENT_SEARCHES_KEY, JSON.stringify(next));
+        return next;
+      });
+    },
+    [settingsRepository]
+  );
+
+  const clearRecentSearches = () => {
+    setRecentSearches([]);
+    void settingsRepository?.delete(RECENT_SEARCHES_KEY);
+  };
+
+  // Direct passage jump (e.g. "Jo 3:16", "Sl 23", "Gn 1")
+  const parsedPassage = useMemo(() => parsePassageReference(query), [query]);
 
   // FTS5 Local Search
-  const { data: ftsResults, isLoading: isFtsLoading, isFetching: isFtsFetching } = useVerseSearch(
+  const { data: rawFtsResults, isLoading: isFtsLoading, isFetching: isFtsFetching } = useVerseSearch(
     searchMode === 'fts' ? query : ''
   );
 
-  // Semantic Search State (Hybrid Fastify + Local SQLite fallback)
-  const [semanticResults, setSemanticResults] = useState<SemanticSearchResult[]>([]);
-  const [isSemanticLoading, setIsSemanticLoading] = useState(false);
-  const [semanticError, setSemanticError] = useState<string | null>(null);
+  const ftsResults = useMemo(() => {
+    if (!rawFtsResults) return [];
+    if (testamentFilter === 'ALL') return rawFtsResults;
+    return rawFtsResults.filter((item) =>
+      testamentFilter === 'OT' ? item.book_id <= 39 : item.book_id >= 40
+    );
+  }, [rawFtsResults, testamentFilter]);
 
-  // Effect to trigger semantic search
-  useEffect(() => {
-    if (searchMode !== 'semantic' || query.trim().length < 2) return;
-
-    const timer = setTimeout(async () => {
-      setIsSemanticLoading(true);
-      setSemanticError(null);
-      try {
-        const res = await api.semanticSearch(query.trim(), 15);
-        setSemanticResults(res);
-      } catch {
-        // Fallback to local SQLite database semantic_themes table!
-        try {
-          const localThemes = await bibleRepo.searchThemes(query.trim(), 15);
-          if (localThemes.length > 0) {
-            setSemanticResults(
-              localThemes.map((r) => ({
-                bookId: r.book_id,
-                bookName: r.book_name,
-                chapter: r.chapter,
-                verse: r.verse,
-                text: r.text,
-                similarityScore: 0.95,
-                themeTags: [query.trim()],
-              }))
-            );
-          } else {
-            setSemanticError(
-              'Nenhum tema correspondente encontrado no banco local. Você pode pesquisar normalmente na aba Texto Bíblico.'
-            );
-          }
-        } catch {
-          setSemanticError(
-            'Você pode pesquisar normalmente na aba Texto Bíblico.'
-          );
-        }
-      } finally {
-        setIsSemanticLoading(false);
-      }
-    }, 400);
-
-    return () => clearTimeout(timer);
-  }, [query, searchMode, bibleRepo]);
+  // 100% Local Thematic Search (instant, zero network calls)
+  const semanticResults: SemanticSearchResult[] = useMemo(() => {
+    if (searchMode !== 'semantic' || query.trim().length < 2) return [];
+    return matchLocalThemes(query.trim(), undefined, 0.5).map((m) => ({
+      bookId: m.entry.bookId,
+      bookName: m.entry.bookName,
+      chapter: m.entry.chapter,
+      verse: m.entry.verse,
+      text: m.entry.text,
+      similarityScore: m.score,
+      themeTags: [m.entry.theme],
+    }));
+  }, [query, searchMode]);
 
   const handleQueryChange = (text: string) => {
     setQuery(text);
-    if (text.trim().length < 2) {
-      setSemanticResults([]);
-      setSemanticError(null);
-    }
   };
 
   const handleClearQuery = () => {
     setQuery('');
-    setSemanticResults([]);
-    setSemanticError(null);
   };
 
   const handleSelectFts = (item: SearchVerseResult) => {
+    saveRecentSearch(query);
     goToPassage(item.book_id, item.chapter, item.verse);
     onClose();
+    router.push('/(tabs)/bible');
   };
 
   const handleSelectSemantic = (item: SemanticSearchResult) => {
+    saveRecentSearch(query);
     goToPassage(item.bookId, item.chapter, item.verse);
     onClose();
+    router.push('/(tabs)/bible');
   };
 
   const handleSelectThemePill = (themeName: string) => {
     setQuery(themeName);
+    saveRecentSearch(themeName);
+  };
+
+  const renderHighlightedText = (verseText: string) => {
+    const segments = splitHighlightSegments(verseText, query);
+    return (
+      <Text
+        style={[styles.verseText, { color: theme.colors.text, fontFamily: 'Nunito_400Regular' }]}
+        numberOfLines={3}
+      >
+        {segments.map((seg, idx) =>
+          seg.highlighted ? (
+            <Text
+              key={idx}
+              style={{
+                backgroundColor: theme.colors.goldBg,
+                color: theme.colors.goldText,
+                fontFamily: 'Nunito_800ExtraBold',
+              }}
+            >
+              {seg.text}
+            </Text>
+          ) : (
+            <Text key={idx}>{seg.text}</Text>
+          )
+        )}
+      </Text>
+    );
   };
 
   const renderFtsItem = ({ item }: { item: SearchVerseResult }) => (
@@ -156,12 +202,7 @@ export function SearchModal({ visible, onClose }: SearchModalProps) {
           </Text>
         </View>
       </View>
-      <Text
-        style={[styles.verseText, { color: theme.colors.text, fontFamily: 'Nunito_400Regular' }]}
-        numberOfLines={3}
-      >
-        {item.text}
-      </Text>
+      {renderHighlightedText(item.text)}
     </TouchableOpacity>
   );
 
@@ -195,10 +236,7 @@ export function SearchModal({ visible, onClose }: SearchModalProps) {
       {item.themeTags && item.themeTags.length > 0 && (
         <View style={styles.tagsRow}>
           {item.themeTags.map((t, idx) => (
-            <View
-              key={idx}
-              style={[styles.miniTag, { backgroundColor: theme.colors.surfaceMuted }]}
-            >
+            <View key={idx} style={[styles.miniTag, { backgroundColor: theme.colors.surfaceMuted }]}>
               <Text style={[styles.miniTagText, { color: theme.colors.gold, fontFamily: 'Nunito_600SemiBold' }]}>
                 #{t}
               </Text>
@@ -207,12 +245,7 @@ export function SearchModal({ visible, onClose }: SearchModalProps) {
         </View>
       )}
 
-      <Text
-        style={[styles.verseText, { color: theme.colors.text, fontFamily: 'Nunito_400Regular' }]}
-        numberOfLines={3}
-      >
-        {item.text}
-      </Text>
+      {renderHighlightedText(item.text)}
     </TouchableOpacity>
   );
 
@@ -227,12 +260,13 @@ export function SearchModal({ visible, onClose }: SearchModalProps) {
               autoFocus
               placeholder={
                 searchMode === 'fts'
-                  ? 'Buscar no texto bíblico... Ex: amor, princípio, oração'
-                  : 'Buscar por tema ou momento... Ex: consolo, paz, esperança'
+                  ? 'Buscar no texto bíblico... Ex: amor, princípio, Jo 3:16'
+                  : 'Buscar por tema... Ex: consolo, paz, família'
               }
               placeholderTextColor={theme.colors.textMuted}
               value={query}
               onChangeText={handleQueryChange}
+              onSubmitEditing={() => saveRecentSearch(query)}
               style={[styles.searchInput, { color: theme.colors.text, fontFamily: 'Nunito_400Regular' }]}
               returnKeyType="search"
               clearButtonMode="while-editing"
@@ -318,6 +352,47 @@ export function SearchModal({ visible, onClose }: SearchModalProps) {
           </TouchableOpacity>
         </View>
 
+        {/* Testament Filter Chips for FTS Mode */}
+        {searchMode === 'fts' && (
+          <View style={styles.filterChipsRow}>
+            {(
+              [
+                { id: 'ALL', label: 'Toda a Bíblia' },
+                { id: 'OT', label: 'Antigo Testamento' },
+                { id: 'NT', label: 'Novo Testamento' },
+              ] as const
+            ).map((opt) => {
+              const active = testamentFilter === opt.id;
+              return (
+                <TouchableOpacity
+                  key={opt.id}
+                  style={[
+                    styles.testamentChip,
+                    {
+                      backgroundColor: active ? theme.colors.gold : theme.colors.surface,
+                      borderColor: active ? theme.colors.gold : theme.colors.border,
+                    },
+                  ]}
+                  onPress={() => setTestamentFilter(opt.id)}
+                  accessibilityRole="button"
+                >
+                  <Text
+                    style={[
+                      styles.testamentChipText,
+                      {
+                        color: active ? '#FFFFFF' : theme.colors.textSecondary,
+                        fontFamily: 'Nunito_700Bold',
+                      },
+                    ]}
+                  >
+                    {opt.label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        )}
+
         {/* Popular Theme Pills for Semantic Mode */}
         {searchMode === 'semantic' && (
           <View style={styles.themesSection}>
@@ -363,6 +438,37 @@ export function SearchModal({ visible, onClose }: SearchModalProps) {
           </View>
         )}
 
+        {/* Recent Local Searches (when query is empty) */}
+        {query.trim().length < 2 && recentSearches.length > 0 && (
+          <View style={styles.recentSection}>
+            <View style={styles.recentHeader}>
+              <Text style={[styles.recentTitle, { color: theme.colors.textMuted, fontFamily: 'Nunito_700Bold' }]}>
+                Buscas recentes
+              </Text>
+              <TouchableOpacity onPress={clearRecentSearches} accessibilityRole="button">
+                <Text style={[styles.recentClear, { color: theme.colors.gold, fontFamily: 'Nunito_700Bold' }]}>
+                  Limpar
+                </Text>
+              </TouchableOpacity>
+            </View>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.recentScroll}>
+              {recentSearches.map((term) => (
+                <TouchableOpacity
+                  key={term}
+                  style={[styles.themePill, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}
+                  onPress={() => setQuery(term)}
+                  accessibilityRole="button"
+                >
+                  <Ionicons name="time-outline" size={13} color={theme.colors.textMuted} />
+                  <Text style={[styles.themePillText, { color: theme.colors.text, fontFamily: 'Nunito_600SemiBold' }]}>
+                    {term}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          </View>
+        )}
+
         {/* Instant Direct Passage Jump Card */}
         {parsedPassage && (
           <TouchableOpacity
@@ -374,8 +480,10 @@ export function SearchModal({ visible, onClose }: SearchModalProps) {
               },
             ]}
             onPress={() => {
+              saveRecentSearch(query);
               goToPassage(parsedPassage.book.id, parsedPassage.chapter, parsedPassage.verse ?? 1);
               onClose();
+              router.push('/(tabs)/bible');
             }}
             accessibilityRole="button"
             accessibilityLabel={`Ir diretamente para ${parsedPassage.book.name} ${parsedPassage.chapter}${
@@ -392,7 +500,7 @@ export function SearchModal({ visible, onClose }: SearchModalProps) {
                   {parsedPassage.verse ? `:${parsedPassage.verse}` : ''}
                 </Text>
                 <Text style={[styles.directJumpSub, { color: theme.colors.textMuted, fontFamily: 'Nunito_600SemiBold' }]}>
-                  Toque para abrir este versículo diretamente na Bíblia ✨
+                  Toque para abrir este versículo diretamente na Bíblia
                 </Text>
               </View>
             </View>
@@ -406,28 +514,29 @@ export function SearchModal({ visible, onClose }: SearchModalProps) {
             <View style={styles.centered}>
               <ActivityIndicator size="large" color={theme.colors.gold} />
               <Text style={[styles.infoText, { color: theme.colors.textSecondary, fontFamily: 'Nunito_600SemiBold' }]}>
-                Pesquisando nas Escrituras...
+                Pesquisando nas Escrituras locais...
               </Text>
             </View>
           ) : query.trim().length < 2 ? (
             <View style={styles.centered}>
               <Ionicons name="book-outline" size={48} color={theme.colors.gold} />
               <Text style={[styles.infoTitle, { color: theme.colors.text, fontFamily: 'Nunito_700Bold' }]}>
-                Busca nas Escrituras
+                Busca Offline nas Escrituras
               </Text>
               <Text style={[styles.infoText, { color: theme.colors.textSecondary, fontFamily: 'Nunito_400Regular' }]}>
-                Digite pelo menos 2 letras para pesquisar rapidamente por palavras ou expressões em todos os livros da Bíblia.
+                Digite pelo menos 2 letras para pesquisar instantaneamente em todos os 66 livros da Bíblia no seu dispositivo.
               </Text>
             </View>
-          ) : ftsResults && ftsResults.length > 0 ? (
+          ) : ftsResults.length > 0 ? (
             <FlatList
               data={ftsResults}
               keyExtractor={(item) => String(item.id)}
               renderItem={renderFtsItem}
-              contentContainerStyle={styles.listContainer}
+              contentContainerStyle={styles.listContent}
+              keyboardShouldPersistTaps="handled"
               ListHeaderComponent={
-                <Text style={[styles.resultsCount, { color: theme.colors.textMuted, fontFamily: 'Nunito_600SemiBold' }]}>
-                  {ftsResults.length} ocorrência{ftsResults.length > 1 ? 's' : ''} encontrada{ftsResults.length > 1 ? 's' : ''}
+                <Text style={[styles.countText, { color: theme.colors.textMuted, fontFamily: 'Nunito_600SemiBold' }]}>
+                  {ftsResults.length} resultado{ftsResults.length === 1 ? '' : 's'} encontrado{ftsResults.length === 1 ? '' : 's'}
                 </Text>
               }
             />
@@ -438,62 +547,43 @@ export function SearchModal({ visible, onClose }: SearchModalProps) {
                 Nenhum versículo encontrado
               </Text>
               <Text style={[styles.infoText, { color: theme.colors.textSecondary, fontFamily: 'Nunito_400Regular' }]}>
-                Tente buscar por termos mais simples ou sinônimos.
+                Tente outro termo ou mude o filtro de Testamento acima.
               </Text>
             </View>
           )
+        ) : query.trim().length < 2 ? (
+          <View style={styles.centered}>
+            <Ionicons name="sparkles-outline" size={48} color={theme.colors.gold} />
+            <Text style={[styles.infoTitle, { color: theme.colors.text, fontFamily: 'Nunito_700Bold' }]}>
+              Busca Temática 100% Offline
+            </Text>
+            <Text style={[styles.infoText, { color: theme.colors.textSecondary, fontFamily: 'Nunito_400Regular' }]}>
+              Escolha um dos temas acima ou digite o que está no seu coração para encontrar versículos curados instantaneamente.
+            </Text>
+          </View>
+        ) : semanticResults.length > 0 ? (
+          <FlatList
+            data={semanticResults}
+            keyExtractor={(item, idx) => `${item.bookId}-${item.chapter}-${item.verse}-${idx}`}
+            renderItem={renderSemanticItem}
+            contentContainerStyle={styles.listContent}
+            keyboardShouldPersistTaps="handled"
+            ListHeaderComponent={
+              <Text style={[styles.countText, { color: theme.colors.textMuted, fontFamily: 'Nunito_600SemiBold' }]}>
+                {semanticResults.length} passagem{semanticResults.length === 1 ? '' : 'ns'} temática{semanticResults.length === 1 ? '' : 's'}
+              </Text>
+            }
+          />
         ) : (
-          /* Semantic Mode Content */
-          isSemanticLoading ? (
-            <View style={styles.centered}>
-              <ActivityIndicator size="large" color={theme.colors.gold} />
-              <Text style={[styles.infoText, { color: theme.colors.textSecondary, fontFamily: 'Nunito_600SemiBold' }]}>
-                Pesquisando temas bíblicos...
-              </Text>
-            </View>
-          ) : semanticError ? (
-            <View style={styles.centered}>
-              <Ionicons name="cloud-offline-outline" size={48} color={theme.colors.textMuted} />
-              <Text style={[styles.infoTitle, { color: theme.colors.text, fontFamily: 'Nunito_700Bold' }]}>
-                Busca Online Indisponível
-              </Text>
-              <Text style={[styles.infoText, { color: theme.colors.textSecondary, fontFamily: 'Nunito_400Regular' }]}>
-                {semanticError}
-              </Text>
-            </View>
-          ) : query.trim().length < 2 ? (
-            <View style={styles.centered}>
-              <Ionicons name="sparkles-outline" size={48} color={theme.colors.gold} />
-              <Text style={[styles.infoTitle, { color: theme.colors.text, fontFamily: 'Nunito_700Bold' }]}>
-                Momentos & Temas Bíblicos
-              </Text>
-              <Text style={[styles.infoText, { color: theme.colors.textSecondary, fontFamily: 'Nunito_400Regular' }]}>
-                Selecione um dos temas acima ou busque por palavras como consolo, gratidão, família ou oração para encontrar passagens edificantes.
-              </Text>
-            </View>
-          ) : semanticResults.length > 0 ? (
-            <FlatList
-              data={semanticResults}
-              keyExtractor={(item) => `${item.bookId}-${item.chapter}-${item.verse}`}
-              renderItem={renderSemanticItem}
-              contentContainerStyle={styles.listContainer}
-              ListHeaderComponent={
-                <Text style={[styles.resultsCount, { color: theme.colors.textMuted, fontFamily: 'Nunito_600SemiBold' }]}>
-                  {semanticResults.length} passagem{semanticResults.length > 1 ? 'ns' : ''} relevante{semanticResults.length > 1 ? 's' : ''} encontrada{semanticResults.length > 1 ? 's' : ''}
-                </Text>
-              }
-            />
-          ) : (
-            <View style={styles.centered}>
-              <Ionicons name="help-circle-outline" size={48} color={theme.colors.textMuted} />
-              <Text style={[styles.infoTitle, { color: theme.colors.text, fontFamily: 'Nunito_700Bold' }]}>
-                Nenhum tema localizado
-              </Text>
-              <Text style={[styles.infoText, { color: theme.colors.textSecondary, fontFamily: 'Nunito_400Regular' }]}>
-                Tente palavras-chave como paz, fé, esperança, consolo, perdão ou gratidão.
-              </Text>
-            </View>
-          )
+          <View style={styles.centered}>
+            <Ionicons name="search-outline" size={48} color={theme.colors.textMuted} />
+            <Text style={[styles.infoTitle, { color: theme.colors.text, fontFamily: 'Nunito_700Bold' }]}>
+              Nenhum tema encontrado
+            </Text>
+            <Text style={[styles.infoText, { color: theme.colors.textSecondary, fontFamily: 'Nunito_400Regular' }]}>
+              Tente outro tema ou alterne para a aba Texto Bíblico para pesquisar a palavra exata em toda a Bíblia.
+            </Text>
+          </View>
         )}
       </SafeAreaView>
     </Modal>
@@ -501,136 +591,108 @@ export function SearchModal({ visible, onClose }: SearchModalProps) {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
+  container: { flex: 1 },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
     borderBottomWidth: 1,
-    gap: 12,
+    gap: 10,
   },
   searchBox: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    minHeight: 46,
     borderRadius: 12,
     borderWidth: 1,
-    paddingHorizontal: 12,
-  },
-  searchIcon: {
-    marginRight: 8,
-  },
-  searchInput: {
-    flex: 1,
-    fontSize: 15,
-    minHeight: 40,
-  },
-  clearButton: {
-    padding: 4,
-  },
-  cancelButton: {
+    paddingHorizontal: 10,
     minHeight: 44,
-    justifyContent: 'center',
-    paddingHorizontal: 8,
   },
-  cancelText: {
-    fontSize: 16,
-  },
+  searchIcon: { marginRight: 8 },
+  searchInput: { flex: 1, fontSize: 15, paddingVertical: 8 },
+  clearButton: { padding: 4 },
+  cancelButton: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 4 },
+  cancelText: { fontSize: 15 },
   tabBar: {
     flexDirection: 'row',
-    padding: 4,
-    marginHorizontal: 16,
+    marginHorizontal: 14,
     marginTop: 10,
-    marginBottom: 8,
-    borderRadius: 10,
+    padding: 4,
+    borderRadius: 12,
+    gap: 4,
   },
   tabItem: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    minHeight: 40,
-    borderRadius: 8,
     gap: 6,
+    minHeight: 38,
+    borderRadius: 9,
   },
   tabItemActive: {
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 2,
-    elevation: 2,
+    elevation: 1,
   },
-  tabText: {
-    fontSize: 13,
-  },
-  themesSection: {
-    paddingBottom: 8,
-  },
-  themesScroll: {
-    paddingHorizontal: 16,
+  tabText: { fontSize: 13 },
+  filterChipsRow: {
+    flexDirection: 'row',
+    paddingHorizontal: 14,
+    paddingTop: 10,
     gap: 8,
   },
-  themePill: {
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-    borderRadius: 18,
+  testamentChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 16,
     borderWidth: 1,
   },
-  themePillText: {
-    fontSize: 13,
+  testamentChipText: { fontSize: 12 },
+  themesSection: { paddingTop: 10 },
+  themesScroll: { paddingHorizontal: 14, gap: 8 },
+  themePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 13,
+    paddingVertical: 7,
+    borderRadius: 16,
+    borderWidth: 1,
   },
-  directJumpCard: {
-    marginHorizontal: 16,
-    marginVertical: 8,
-    padding: 14,
-    borderRadius: 14,
-    borderWidth: 1.5,
+  themePillText: { fontSize: 13 },
+  recentSection: { paddingTop: 10, gap: 6 },
+  recentHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    elevation: 3,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 4,
+    paddingHorizontal: 16,
   },
-  directJumpLeft: {
+  recentTitle: { fontSize: 12 },
+  recentClear: { fontSize: 12 },
+  recentScroll: { paddingHorizontal: 14, gap: 8 },
+  directJumpCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    flex: 1,
-    marginRight: 8,
+    justifyContent: 'space-between',
+    marginHorizontal: 14,
+    marginTop: 10,
+    padding: 12,
+    borderRadius: 14,
+    borderWidth: 1,
   },
+  directJumpLeft: { flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 },
   directJumpIconBadge: {
     width: 38,
     height: 38,
-    borderRadius: 10,
+    borderRadius: 19,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  directJumpTextGroup: {
-    flex: 1,
-    gap: 2,
-  },
-  directJumpTitle: {
-    fontSize: 16,
-  },
-  directJumpSub: {
-    fontSize: 12,
-  },
-  listContainer: {
-    padding: 16,
-    paddingBottom: 40,
-    gap: 12,
-  },
-  resultsCount: {
-    fontSize: 13,
-    marginBottom: 8,
-  },
+  directJumpTextGroup: { flex: 1 },
+  directJumpTitle: { fontSize: 15 },
+  directJumpSub: { fontSize: 12 },
+  listContent: { padding: 14, gap: 10 },
+  countText: { fontSize: 12, marginBottom: 4 },
   resultCard: {
     padding: 14,
     borderRadius: 12,
@@ -642,17 +704,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  reference: {
-    fontSize: 15,
-  },
+  reference: { fontSize: 15 },
   badge: {
     paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: 6,
   },
-  badgeText: {
-    fontSize: 11,
-  },
+  badgeText: { fontSize: 11 },
   scoreBadge: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -661,26 +719,11 @@ const styles = StyleSheet.create({
     paddingVertical: 3,
     borderRadius: 6,
   },
-  scoreBadgeText: {
-    fontSize: 11,
-  },
-  tagsRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 6,
-  },
-  miniTag: {
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 6,
-  },
-  miniTagText: {
-    fontSize: 11,
-  },
-  verseText: {
-    fontSize: 15,
-    lineHeight: 22,
-  },
+  scoreBadgeText: { fontSize: 11 },
+  tagsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  miniTag: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6 },
+  miniTagText: { fontSize: 11 },
+  verseText: { fontSize: 15, lineHeight: 22 },
   centered: {
     flex: 1,
     alignItems: 'center',
@@ -688,13 +731,6 @@ const styles = StyleSheet.create({
     padding: 32,
     gap: 12,
   },
-  infoTitle: {
-    fontSize: 18,
-    textAlign: 'center',
-  },
-  infoText: {
-    fontSize: 14,
-    textAlign: 'center',
-    lineHeight: 20,
-  },
+  infoTitle: { fontSize: 18, textAlign: 'center' },
+  infoText: { fontSize: 14, textAlign: 'center', lineHeight: 20 },
 });

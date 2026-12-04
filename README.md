@@ -1,47 +1,54 @@
 # Bíblia Go 📖
 
-Aplicativo móvel e web profissional de estudo e leitura da Bíblia Sagrada em português (pt-BR), desenvolvido com estética editorial nobre (papel bíblico natural e ouro sagrado), alta performance offline, SQLite local com índices rápidos e FTS5, concordância de traduções e Clean Architecture modular.
+Aplicativo móvel, web e desktop de estudo e leitura da Bíblia Sagrada em português (`pt-BR`), projetado sob o sistema visual **Edição Sagrada v2.0** com filosofia **100% local e autossuficiente**: a Bíblia completa já vem embutida no pacote do aplicativo e todos os recursos funcionam offline no dispositivo, sem precisar de conta, e-mail, internet ou API externa.
+
+---
+
+## 🎨 Design System — Edição Sagrada v2.0
+
+- **Tipografia editorial embutida**: `Newsreader` para escrituras e títulos, combinada com `Nunito` para controles e interface.
+- **Paletas WCAG AA**:
+  - **Papel (Claro)**: fundo `#FAF7F0`, texto `#1C1917`, texto secundário `#6F665A`, ouro litúrgico `#8A5A1B` e vinho red-letter `#7A2E3A`.
+  - **Vigília (Escuro)**: fundo `#131211`, texto `#F2ECE1`, texto secundário `#968D80`, ouro `#D9B554` e vinho `#E08A93`.
+- **Navegação em 5 abas**: `Hoje · Bíblia · Planos · Explorar · Perfil`, com ferramentas avançadas (`Comparar`, `Quiz` e `Linhagens`) acessíveis a partir do hub **Explorar**.
+
+---
+
+## 📱 Principais Recursos (100% Locais)
+
+### 1. Bíblia Completa Embutida no Pacote
+- Traduções completas **ACF11** (31.102 versículos) e **ARA** (31.097 versículos) empacotadas localmente em `assets/bibles/` — todos os 66 livros e 1.189 capítulos disponíveis imediatamente sem internet.
+- Suporte para importar traduções extras a partir de arquivos `.json` locais diretamente do aparelho.
+
+### 2. Leitor Bíblico Sagrado & Áudio Nativo
+- Lista virtualizada (`FlatList`) preparada para capítulos extensos (como Salmo 119), com navegação por **gesto lateral (swipe)** entre capítulos.
+- **Leitor de Áudio Contínuo** versículo a versículo usando `expo-speech` nativo (com fallback para Web Speech) e **auto-scroll sincronizado**.
+- **Seleção múltipla de versículos** (toque longo) para copiar trechos completos, destacar em lote ou gerar links `bibliago://bible/...`.
+- **Palavras de Jesus (Red-Letter)** nos quatro Evangelhos, **Modo Focado (Zen)**, 4 tons litúrgicos de marcação, anotações e **tags de estudo** (`#Estudo`, `#Oração`, `#Promessa`, `#Sermão`, `#Devocional`).
+
+### 3. Busca Textual FTS5 & Guia Bíblico Local
+- Busca instantânea 100% offline via **SQLite FTS5** com filtro por **Toda a Bíblia / Antigo Testamento / Novo Testamento**, **destaque visual (highlight)** do termo encontrado, **salto direto por referência** (`Jo 3:16`, `Sl 23`, `Gn 1`) e **histórico local de buscas recentes**.
+- **Guia Bíblico Local** e **Temas & Momentos** com 20 temas bíblicos curados, filtro de stopwords em português e consulta integrada ao índice FTS5 local.
+
+### 4. Concordância, Planos, Quiz & Linhagens
+- **Comparar Versões**: comparação lado a lado entre traduções locais (`ACF11` e `ARA` já prontas offline) com diff léxico por palavra (LCS) e índice de similaridade.
+- **Planos Devocionais**: planos pré-configurados, gerador e exclusão de planos personalizados, contagem de constância (**streak** consecutivo) e lembrete diário local.
+- **Quiz Bíblico & Linhagens**: quiz por categoria com histórico local e grafo interativo de personagens bíblicos em SVG.
+
+### 5. Perfil Local, Atividade Mensal & Backup v2 por Arquivo `.json`
+- **Perfil Local**: nome editável e preferências salvas no SQLite do aparelho, sem criação de conta ou envio de dados para terceiros.
+- **Atividade do Mês**: acompanha capítulos lidos, livros visitados e dias ativos no mês.
+- **Backup & Restauração v2 (`.json`)**: exportação e importação em 1 toque via seletor de arquivos do dispositivo (compatível com backups v1 e v2), preservando favoritos, notas, tags, planos personalizados, progresso, quiz, histórico mensal e configurações.
 
 ---
 
 ## 🛠️ Stack Tecnológica
 
-- **Framework**: [Expo (SDK 58)](https://expo.dev) com [Expo Router](https://docs.expo.dev/router/introduction/) (File-based routing) e TypeScript em modo estrito (`strict: true`).
-- **Banco de Dados Local**: [expo-sqlite](https://docs.expo.dev/versions/latest/sdk/sqlite/) com migrações versionadas, índices compostos e **FTS5** (Full-Text Search) com fallback tolerante a falhas no WebAssembly.
-- **Gerenciamento de Estado Remoto e Cache**: [TanStack Query v5](https://tanstack.com/query/latest) para sincronização e cache de requisições.
-- **Estado Global Leve**: [Zustand](https://zustand-demo.pmnd.rs/) para preferências de leitura e histórico recente.
-- **Design System & Tipografia Sagrada**: Paleta editorial Oxford/Cambridge com **Papel Bíblico** natural (`#FAF7F0`), **Ouro Sagrado** polido (`#9A6726`), tinta **Carvão Profundo** (`#1C1917`) e modo **Vigília Noturna** à luz de velas (`#131211`), com tipografia serifada clássica (`Georgia / serif`) e proporção áurea de entrelinhas (1.78x).
-- **Resiliência & Confiabilidade**: `ErrorBoundary` global nativo, fallback offline com fila de sincronização automática e zero erros de tipagem.
-- **Testes & Qualidade**: [Vitest](https://vitest.dev/) com 109 testes automatizados (mobile + backend) e [ESLint](https://eslint.org/) contínuo.
-
----
-
-## 📱 Principais Recursos
-
-### 1. Leitor Bíblico Sagrado & Modo Focado (Zen)
-- Tipografia clássica, espaçamento generoso e divisores ornamentais sagrados (`✦ ✟ ✦`).
-- **Modo Focado (Tela Limpa)**: Oculte menus para uma experiência de imersão total na Palavra.
-- **Leitor de Áudio Contínuo**: Acompanhe a leitura com barra de progresso dourada versículo a versículo e ajuste de velocidade.
-- **Salto Rápido em 1 Toque**: Digite referências diretas (ex: `Jo 3:16`, `Sl 23`, `Gn 1`, `Rm 8:28`) para navegar instantaneamente ao texto sagrado.
-- Marcadores em 4 tons litúrgicos suaves (Ouro, Oliva, Celeste, Coral) e anotações teológicas salvas localmente.
-
-### 2. Concordância & Comparação de Traduções
-- Comparação simultânea de versículos entre 2 ou 3 versões (ACF11, ARA, KJV, TB10).
-- Algoritmo de **diff léxico por palavra** (Longest Common Subsequence - LCS) destacando diferenças com elegância.
-- Análise de vocabulário comum e índice percentual de similaridade textual.
-
-### 3. Planos Devocionais & Versículo do Dia
-- Planos de leitura pré-configurados e geração de planos customizados por livros ou testamentos.
-- Versículo do dia com reflexão pastoral e oração diária compartilhável em 1 toque.
-- Notificações de lembrete diário e acompanhamento de constância na leitura da Palavra.
-
-### 4. Estudo Bíblico & Temas Doutrinários
-- Guia teológico abrangente sobre Graça e Salvação, Amor Divino (Ágape), Oração e Fé, e Sabedoria.
-- Desafios e perguntas bíblicas com fundamentação direta nos livros sagrados.
-
-### 5. Genealogia Sagrada & Personagens Ilustrados
-- Linhagem bíblica ilustrada mapeando a linhagem messiânica de Adão a Jesus Cristo.
-- Grafo visual com arestas em filigrana dourada e galeria ilustrada com dados canônicos e versículos-chave.
+- **Mobile & Web**: [Expo (SDK 58)](https://expo.dev) com [Expo Router](https://docs.expo.dev/router/introduction/), React Native, TypeScript (`strict: true`) e configuração de empacotamento nativo (`eas.json`).
+- **Desktop**: [Electron](https://www.electronjs.org/) (`electron/main.js`) com suporte a bundle estático de produção e trava de instância única.
+- **Persistência & Recursos Nativos**: `expo-sqlite` (migrações versionadas `v1`–`v5`, FTS5), `expo-speech`, `expo-notifications`, `expo-file-system`, `expo-sharing` e `expo-document-picker`.
+- **Estado & Cache**: [TanStack Query v5](https://tanstack.com/query/latest) e [Zustand](https://zustand-demo.pmnd.rs/).
+- **Qualidade**: [Vitest](https://vitest.dev/), verificação estrita de tipos (`tsc`) e lint (`expo lint`).
 
 ---
 
@@ -49,81 +56,15 @@ Aplicativo móvel e web profissional de estudo e leitura da Bíblia Sagrada em p
 
 ```text
 biblia-go/
-├── app/                        # Rotas e layouts do Expo Router
-│   ├── _layout.tsx             # Root Layout (QueryClient, SQLite Provider, Fontes)
-│   └── (tabs)/                 # Abas principais
-│       ├── _layout.tsx         # Tab Bar customizada (5 abas)
-│       ├── index.tsx           # Aba 1: Leitor
-│       ├── compare.tsx         # Aba 2: Comparador de Traduções
-│       ├── plan.tsx            # Aba 3: Planos de Leitura
-│       ├── quiz.tsx            # Aba 4: Quiz Bíblico
-│       └── characters.tsx      # Aba 5: Grafo de Genealogias
+├── app/                        # Rotas Expo Router (abas + deep links bibliago://bible/...)
+│   ├── _layout.tsx             # Root Layout (QueryClient, SQLite, instalação local da Bíblia)
+│   ├── (tabs)/                 # Abas (Hoje, Bíblia, Planos, Explorar, Perfil) + ferramentas
+│   └── bible/                  # Rotas de deep link por livro/capítulo/versículo
+├── assets/
+│   └── bibles/                 # Traduções completas embutidas offline (ACF11.json e ARA.json)
+├── electron/                   # Wrapper desktop Electron (produção estática + splash v2.0)
 ├── src/
-│   ├── features/               # Módulos organizados por feature
-│   │   ├── reader/             # Leitor, busca FTS5, favoritos e notas
-│   │   ├── compare/            # Comparador lado a lado com diff
-│   │   ├── plan/               # Planos de leitura e notificações
-│   │   ├── quiz/               # Quiz e histórico
-│   │   └── graph/              # Grafo de personagens em SVG
-│   └── shared/                 # Código compartilhado entre features
-│       ├── api/                # Cliente tipado preparado para a Fase 2 (RAG, busca vetorial)
-│       ├── components/         # Card, Header, FeedbackStates
-│       ├── constants/          # Cores, tema pastel, livros canônicos
-│       ├── db/                 # Repositórios SQLite, migrations e tipos
-│       ├── hooks/              # useTheme, useDebounce
-│       ├── stores/             # useReaderStore (Zustand)
-│       └── utils/              # textDiff (algoritmo LCS por palavra)
-└── test/                       # Suíte de testes unitários com Vitest
+│   ├── features/               # home, reader, plan, explore, profile, compare, quiz, graph, daily
+│   └── shared/                 # db (migrations v1–v5 + repos), stores, constants, utils (backup v2, local matcher, deep links, speech, file helper)
+└── test/                       # Testes automatizados com Vitest
 ```
-
----
-
-## 🚀 Como Executar
-
-### 1. Aplicativo Mobile / Web (Expo)
-```bash
-# Instalar dependências
-npm install
-
-# Rodar todos os testes unitários (Mobile + Back-end)
-npm test
-
-# Iniciar o servidor de desenvolvimento Expo
-npx expo start
-```
-- Pressione `w` para rodar na versão **Web**.
-- Pressione `a` para abrir no emulador **Android**.
-- Pressione `i` para abrir no simulador **iOS**.
-
-### 2. Back-end Fastify (Node + TypeScript + Docker)
-```bash
-# Rodar o servidor em desenvolvimento local
-npm run server:dev
-
-# Rodar os testes de integração da API Fastify
-npm run server:test
-
-# Build TypeScript do servidor
-npm run server:build
-
-# Subir com Docker Compose
-docker compose up --build
-```
-A API estará disponível em `http://localhost:3333/api` com os endpoints:
-- `GET  /api/health` — Health check da API
-- `POST /api/auth/register` — Cadastro de usuário com hash bcrypt e token JWT
-- `POST /api/auth/login` — Autenticação e emissão de JWT
-- `GET  /api/auth/me` — Perfil do usuário logado (protegido por JWT)
-- `POST /api/sync` — Sincronização em nuvem de favoritos e progresso de leitura
-- `GET  /api/search/semantic?q=ansiedade` — Busca semântica por temas com pontuação de similaridade
-- `POST /api/ai/chat` — Assistente bíblico RAG com respostas fundamentadas e citações exatas de versículos
-
----
-
-## 🔮 Fase 2 (Prontidão de Arquitetura)
-
-O módulo `src/shared/api/` já inclui os contratos Zod e a camada cliente preparados para integração com:
-- **Back-end próprio em Fastify + Node/TS com Docker**.
-- **Busca Semântica Vetorial** com embeddings.
-- **Chat com IA contextual (RAG)** que responde dúvidas bíblicas citando sempre o versículo de origem.
-- **Sincronização em nuvem** do progresso de leitura e favoritos entre múltiplos aparelhos via JWT.

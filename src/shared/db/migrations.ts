@@ -347,6 +347,68 @@ export const migrations: Migration[] = [
       }
     },
   },
+  {
+    version: 4,
+    name: 'sync_tombstones_and_offline_queue',
+    up: async (db: ISqliteDb) => {
+      try {
+        await db.execAsync(`ALTER TABLE favorites ADD COLUMN updated_at TEXT;`);
+      } catch {
+        // Column may already exist on freshly created or previously migrated databases
+      }
+
+      await db.execAsync(`
+        UPDATE favorites
+        SET updated_at = COALESCE(created_at, datetime('now'))
+        WHERE updated_at IS NULL;
+
+        CREATE TABLE IF NOT EXISTS sync_deleted_favorites (
+          translation_id TEXT NOT NULL,
+          book_id INTEGER NOT NULL,
+          chapter INTEGER NOT NULL,
+          verse INTEGER NOT NULL,
+          deleted_at TEXT NOT NULL,
+          PRIMARY KEY (translation_id, book_id, chapter, verse)
+        );
+
+        CREATE TABLE IF NOT EXISTS offline_queue (
+          id TEXT PRIMARY KEY,
+          type TEXT NOT NULL,
+          payload TEXT NOT NULL,
+          enqueued_at INTEGER NOT NULL,
+          retry_count INTEGER NOT NULL DEFAULT 0,
+          max_retries INTEGER NOT NULL DEFAULT 3
+        );
+      `);
+    },
+  },
+  {
+    version: 5,
+    name: 'favorite_tags_plan_tombstones_and_reading_history',
+    up: async (db: ISqliteDb) => {
+      try {
+        await db.execAsync(`ALTER TABLE favorites ADD COLUMN tags TEXT;`);
+      } catch {
+        // Column may already exist
+      }
+
+      await db.execAsync(`
+        CREATE TABLE IF NOT EXISTS sync_deleted_plans (
+          plan_id TEXT PRIMARY KEY,
+          deleted_at TEXT NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS reading_history (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          book_id INTEGER NOT NULL,
+          chapter INTEGER NOT NULL,
+          read_at TEXT NOT NULL
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_reading_history_date ON reading_history(read_at);
+      `);
+    },
+  },
 ];
 
 export async function runMigrations(db: ISqliteDb): Promise<void> {

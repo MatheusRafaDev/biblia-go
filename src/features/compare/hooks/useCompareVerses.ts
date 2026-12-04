@@ -46,14 +46,14 @@ export function useCompareVerses(
                 isAvailable: true,
               });
 
-              // Seed this chapter into SQLite in the background
+              // Cache this chapter into SQLite in the background without marking full translation as downloaded
               const versesToInsert = chapterData.map((v) => ({
                 book: bookId,
                 chapter,
                 verse: v.verse,
                 text: v.text.replace(/<[^>]*>/g, '').trim(),
               }));
-              repo.bulkInsertVerses(tId, versesToInsert).catch(() => {});
+              repo.bulkInsertVerses(tId, versesToInsert, { markAsDownloaded: false }).catch(() => {});
               continue;
             }
           }

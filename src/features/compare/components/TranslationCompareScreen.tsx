@@ -10,8 +10,9 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useAppTheme } from '@/src/shared/hooks/useTheme';
+import { fonts } from '@/src/shared/constants/typography';
 import { BOOKS_BY_ID } from '@/src/shared/constants/books';
 import { KNOWN_TRANSLATIONS } from '@/src/shared/db/migrations';
 import { computeWordDiff, DiffToken } from '@/src/shared/utils/textDiff';
@@ -113,9 +114,9 @@ export function TranslationCompareScreen() {
             style={[
               styles.diffAdded,
               {
-                backgroundColor: theme.isDark ? '#4A3D22' : theme.colors.cardPastelYellow,
+                backgroundColor: theme.isDark ? '#3B3117' : '#FDEBB8',
                 color: theme.colors.text,
-                fontFamily: 'Nunito_700Bold',
+                fontFamily: fonts.displaySemiBold,
               },
             ]}
           >
@@ -126,7 +127,7 @@ export function TranslationCompareScreen() {
       return (
         <Text
           key={index}
-          style={[styles.diffEqual, { color: theme.colors.text, fontFamily: 'Nunito_400Regular' }]}
+          style={[styles.diffEqual, { color: theme.colors.text, fontFamily: fonts.scriptureRegular }]}
         >
           {token.value}{' '}
         </Text>
@@ -139,13 +140,24 @@ export function TranslationCompareScreen() {
       {/* Header Bar */}
       <View style={[styles.headerBar, { borderBottomColor: theme.colors.border }]}>
         <TouchableOpacity
-          style={[styles.passagePill, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}
+          style={[
+            styles.stepperBtn,
+            { backgroundColor: theme.colors.surface, borderColor: theme.colors.border, marginRight: 8, width: 44, height: 44, borderRadius: 22 },
+          ]}
+          onPress={() => router.push('/(tabs)/explore')}
+          accessibilityRole="button"
+          accessibilityLabel="Voltar para Explorar"
+        >
+          <Ionicons name="chevron-back" size={20} color={theme.colors.text} />
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={[styles.passagePill, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border, borderRadius: 22, minHeight: 44 }]}
           onPress={() => setSelectorVisible(true)}
           accessibilityRole="button"
           accessibilityLabel={`Passagem atual: ${currentBook.name} ${chapter}:${verse}. Toque para alterar`}
         >
           <Text
-            style={[styles.passageText, { color: theme.colors.text, fontFamily: 'Nunito_700Bold' }]}
+            style={[styles.passageText, { color: theme.colors.text, fontFamily: fonts.displaySemiBold, fontSize: 18 }]}
             numberOfLines={1}
             ellipsizeMode="tail"
           >

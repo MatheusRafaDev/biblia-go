@@ -7,7 +7,12 @@ import { FavoritesRepository, IFavoritesRepository } from './repositories/favori
 import { ReadingPlanRepository, IReadingPlanRepository } from './repositories/readingPlanRepository';
 import { QuizRepository, IQuizRepository } from './repositories/quizRepository';
 import { SettingsRepository, ISettingsRepository } from './repositories/settingsRepository';
+import {
+  ReadingHistoryRepository,
+  IReadingHistoryRepository,
+} from './repositories/readingHistoryRepository';
 import { initReaderStorePersistence } from '../stores/useReaderStore';
+import { offlineQueue, SqliteOfflineQueueStorage } from '../api/offlineQueue';
 
 interface DatabaseContextValue {
   db: ISqliteDb | null;
@@ -16,7 +21,9 @@ interface DatabaseContextValue {
   readingPlanRepository: IReadingPlanRepository | null;
   quizRepository: IQuizRepository | null;
   settingsRepository: ISettingsRepository | null;
+  readingHistoryRepository: IReadingHistoryRepository | null;
   isReady: boolean;
+  isMemoryFallback: boolean;
   error: Error | null;
   retry: () => void;
 }
@@ -28,7 +35,9 @@ const DatabaseContext = createContext<DatabaseContextValue>({
   readingPlanRepository: null,
   quizRepository: null,
   settingsRepository: null,
+  readingHistoryRepository: null,
   isReady: false,
+  isMemoryFallback: false,
   error: null,
   retry: () => {},
 });
@@ -42,13 +51,17 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
   const [readingPlanRepository, setReadingPlanRepository] = useState<IReadingPlanRepository | null>(null);
   const [quizRepository, setQuizRepository] = useState<IQuizRepository | null>(null);
   const [settingsRepository, setSettingsRepository] = useState<ISettingsRepository | null>(null);
+  const [readingHistoryRepository, setReadingHistoryRepository] =
+    useState<IReadingHistoryRepository | null>(null);
   const [isReady, setIsReady] = useState(false);
+  const [isMemoryFallback, setIsMemoryFallback] = useState(false);
   const [error, setError] = useState<Error | null>(null);
   const [retryTrigger, setRetryTrigger] = useState(0);
 
   const retry = useCallback(() => {
     setError(null);
     setIsReady(false);
+    setIsMemoryFallback(false);
     setRetryTrigger((prev) => prev + 1);
   }, []);
 
@@ -59,11 +72,13 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
     async function init() {
       try {
         let sqliteDb: ISqliteDb;
+        let usedMemoryFallback = false;
         try {
           sqliteDb = await SQLite.openDatabaseAsync(DB_NAME);
         } catch (openErr) {
           console.warn('[DatabaseProvider] Persistent SQLite open failed, falling back to in-memory:', openErr);
           sqliteDb = await SQLite.openDatabaseAsync(':memory:');
+          usedMemoryFallback = true;
         }
 
         await runMigrations(sqliteDb);
@@ -74,8 +89,12 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
           const pRepo = new ReadingPlanRepository(sqliteDb);
           const qRepo = new QuizRepository(sqliteDb);
           const sRepo = new SettingsRepository(sqliteDb);
+          const hRepo = new ReadingHistoryRepository(sqliteDb);
           await pRepo.ensurePlansSeeded();
           cleanupPersistence = await initReaderStorePersistence(sRepo);
+
+          offlineQueue.attachStorage(new SqliteOfflineQueueStorage(sqliteDb));
+          await offlineQueue.hydrate();
 
           setDb(sqliteDb);
           setBibleRepository(bRepo);
@@ -83,6 +102,8 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
           setReadingPlanRepository(pRepo);
           setQuizRepository(qRepo);
           setSettingsRepository(sRepo);
+          setReadingHistoryRepository(hRepo);
+          setIsMemoryFallback(usedMemoryFallback);
           setIsReady(true);
         }
       } catch (err) {
@@ -110,7 +131,9 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
         readingPlanRepository,
         quizRepository,
         settingsRepository,
+        readingHistoryRepository,
         isReady,
+        isMemoryFallback,
         error,
         retry,
       }}
