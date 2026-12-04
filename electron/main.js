@@ -1,4 +1,4 @@
-const { app, BrowserWindow, shell, ipcMain, Notification, nativeTheme } = require('electron');
+const { app, BrowserWindow, shell, ipcMain, Notification, nativeTheme, screen } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const http = require('http');
@@ -278,11 +278,20 @@ function startMetroServer() {
 }
 
 async function initApp() {
+  // iPhone 15 / 16 logical viewport (393x852), clamped to fit comfortably above the Windows taskbar
+  const workArea = screen.getPrimaryDisplay().workAreaSize;
+  const iphoneWidth = 393;
+  const iphoneHeight = Math.min(852, Math.max(640, workArea.height - 56));
+
   mainWindow = new BrowserWindow({
-    width: 1280,
-    height: 860,
-    minWidth: 920,
-    minHeight: 640,
+    width: iphoneWidth,
+    height: iphoneHeight,
+    useContentSize: true,
+    minWidth: 360,
+    maxWidth: 460,
+    minHeight: 620,
+    maximizable: false,
+    center: true,
     title: 'Bíblia Go — Edição Sagrada',
     icon: ICON_PATH,
     backgroundColor: '#131211',
