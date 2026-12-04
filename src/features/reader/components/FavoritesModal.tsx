@@ -150,9 +150,14 @@ export function FavoritesModal({ visible, onClose }: FavoritesModalProps) {
 
         {/* Copy Feedback */}
         {copied && (
-          <View style={[styles.copyToast, { backgroundColor: theme.colors.cardPastelGreen, borderColor: '#A7F3D0' }]}>
-            <Ionicons name="checkmark-circle" size={16} color="#2E7D32" />
-            <Text style={[styles.copyToastText, { color: '#1B5E20', fontFamily: 'Nunito_700Bold' }]}>
+          <View
+            style={[
+              styles.copyToast,
+              { backgroundColor: theme.colors.cardPastelGreen, borderColor: theme.colors.border },
+            ]}
+          >
+            <Ionicons name="checkmark-circle" size={16} color={theme.colors.cardPastelGreenText} />
+            <Text style={[styles.copyToastText, { color: theme.colors.cardPastelGreenText, fontFamily: 'Nunito_700Bold' }]}>
               Anotações exportadas em Markdown para a área de transferência!
             </Text>
           </View>

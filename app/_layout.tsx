@@ -19,7 +19,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { DatabaseProvider, useDatabase } from '@/src/shared/db/client';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { useAppTheme } from '@/src/shared/hooks/useTheme';
+import { useAppTheme, useThemeStore } from '@/src/shared/hooks/useTheme';
 import { LoadingState, ErrorState } from '@/src/shared/components/FeedbackStates';
 import { ErrorBoundary } from '@/src/shared/components/ErrorBoundary';
 import { BibleSyncService } from '@/src/features/reader/services/bibleSyncService';
@@ -39,8 +39,26 @@ const queryClient = new QueryClient({
 
 function AppContent() {
   const theme = useAppTheme();
+  const themePreference = useThemeStore((s) => s.preference);
   const { isReady, isMemoryFallback, error, bibleRepository, settingsRepository, retry } = useDatabase();
   const [indexingMessage, setIndexingMessage] = useState<string | null>(null);
+
+  // Sync dark/light theme with browser DOM and Electron native Windows title bar
+  useEffect(() => {
+    if (typeof document !== 'undefined') {
+      document.documentElement.style.colorScheme = theme.isDark ? 'dark' : 'light';
+      document.documentElement.style.backgroundColor = theme.colors.background;
+      if (document.body) {
+        document.body.style.backgroundColor = theme.colors.background;
+      }
+    }
+    if (typeof window !== 'undefined') {
+      const electronApi = (
+        window as unknown as { electronAPI?: { setThemeSource?: (s: string) => Promise<unknown> } }
+      ).electronAPI;
+      void electronApi?.setThemeSource?.(themePreference);
+    }
+  }, [theme.isDark, theme.colors.background, themePreference]);
 
   useEffect(() => {
     if (!isReady || !settingsRepository) return;

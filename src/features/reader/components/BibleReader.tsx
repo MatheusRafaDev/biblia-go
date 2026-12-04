@@ -9,7 +9,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { useAppTheme } from '@/src/shared/hooks/useTheme';
+import { useAppTheme, useThemeStore } from '@/src/shared/hooks/useTheme';
 import { VERSE_HIGHLIGHTS } from '@/src/shared/constants/theme';
 import { fonts } from '@/src/shared/constants/typography';
 import { useReaderStore } from '@/src/shared/stores/useReaderStore';
@@ -55,6 +55,7 @@ function getChapterDisplayTitle(bookName: string, chapter: number): string {
 
 export function BibleReader() {
   const theme = useAppTheme();
+  const toggleDarkMode = useThemeStore((s) => s.toggleDarkMode);
   const { readingHistoryRepository } = useDatabase();
 
   const currentBook = useCurrentBook();
@@ -202,6 +203,12 @@ export function BibleReader() {
         return;
       }
 
+      if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.key.toLowerCase() === 'd') {
+        event.preventDefault();
+        toggleDarkMode(theme.isDark);
+        return;
+      }
+
       if ((event.ctrlKey || event.metaKey) && (event.key.toLowerCase() === 'k' || event.key.toLowerCase() === 'f')) {
         event.preventDefault();
         setSearchModalVisible(true);
@@ -256,6 +263,8 @@ export function BibleReader() {
     distractionFreeMode,
     fontSize,
     setFontSize,
+    theme.isDark,
+    toggleDarkMode,
   ]);
 
   // Horizontal swipe gesture for previous/next chapter without interfering with vertical scroll
@@ -472,6 +481,19 @@ export function BibleReader() {
           </View>
 
           <View style={styles.headerActions}>
+            <TouchableOpacity
+              style={styles.iconButton}
+              onPress={() => toggleDarkMode(theme.isDark)}
+              accessibilityRole="button"
+              accessibilityLabel={theme.isDark ? 'Mudar para tema claro' : 'Mudar para tema escuro'}
+            >
+              <Ionicons
+                name={theme.isDark ? 'sunny-outline' : 'moon-outline'}
+                size={21}
+                color={theme.colors.gold}
+              />
+            </TouchableOpacity>
+
             <TouchableOpacity
               style={styles.iconButton}
               onPress={() => setSearchModalVisible(true)}

@@ -9,7 +9,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
-import { useAppTheme } from '@/src/shared/hooks/useTheme';
+import { useAppTheme, useThemeStore } from '@/src/shared/hooks/useTheme';
 import { fonts } from '@/src/shared/constants/typography';
 import { useReaderStore } from '@/src/shared/stores/useReaderStore';
 import { useAuthStore } from '@/src/shared/stores/useAuthStore';
@@ -56,6 +56,7 @@ function formatPtBrDate(date: Date): string {
 
 export function HomeScreen() {
   const theme = useAppTheme();
+  const toggleDarkMode = useThemeStore((s) => s.toggleDarkMode);
   const { settingsRepository } = useDatabase();
   const user = useAuthStore((s) => s.user);
   const currentBook = useCurrentBook();
@@ -193,17 +194,38 @@ export function HomeScreen() {
             </Text>
           </View>
 
-          <TouchableOpacity
-            style={[styles.streakPill, { backgroundColor: theme.colors.goldBg }]}
-            onPress={() => router.push('/(tabs)/plan')}
-            accessibilityRole="button"
-            accessibilityLabel={`Sequência atual: ${streakDays} dias`}
-          >
-            <Ionicons name="flame-outline" size={18} color={theme.colors.goldText} />
-            <Text style={[styles.streakText, { color: theme.colors.goldText }]}>
-              {streakDays} {streakDays === 1 ? 'dia' : 'dias'}
-            </Text>
-          </TouchableOpacity>
+          <View style={styles.headerRightActions}>
+            <TouchableOpacity
+              style={[
+                styles.themeQuickBtn,
+                {
+                  backgroundColor: theme.colors.surface,
+                  borderColor: theme.colors.border,
+                },
+              ]}
+              onPress={() => toggleDarkMode(theme.isDark)}
+              accessibilityRole="button"
+              accessibilityLabel={theme.isDark ? 'Mudar para tema claro' : 'Mudar para tema escuro'}
+            >
+              <Ionicons
+                name={theme.isDark ? 'sunny-outline' : 'moon-outline'}
+                size={20}
+                color={theme.colors.gold}
+              />
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[styles.streakPill, { backgroundColor: theme.colors.goldBg }]}
+              onPress={() => router.push('/(tabs)/plan')}
+              accessibilityRole="button"
+              accessibilityLabel={`Sequência atual: ${streakDays} dias`}
+            >
+              <Ionicons name="flame-outline" size={18} color={theme.colors.goldText} />
+              <Text style={[styles.streakText, { color: theme.colors.goldText }]}>
+                {streakDays} {streakDays === 1 ? 'dia' : 'dias'}
+              </Text>
+            </TouchableOpacity>
+          </View>
         </View>
 
         {/* Share Toast */}
@@ -462,6 +484,19 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 12,
+  },
+  headerRightActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  themeQuickBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   headerLeft: {
     flex: 1,

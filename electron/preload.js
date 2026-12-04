@@ -7,4 +7,5 @@ contextBridge.exposeInMainWorld('electronAPI', {
   showNotification: (payload) => ipcRenderer.invoke('notifications:show', payload),
   scheduleDailyReminder: (payload) => ipcRenderer.invoke('notifications:schedule-daily', payload),
   cancelDailyReminder: () => ipcRenderer.invoke('notifications:cancel-daily'),
+  setThemeSource: (source) => ipcRenderer.invoke('theme:set-source', source),
 });

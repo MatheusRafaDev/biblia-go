@@ -39,7 +39,6 @@ export function ReaderOptionsModal({
   onToggleDistractionFree,
 }: ReaderOptionsModalProps) {
   const theme = useAppTheme();
-  const themePreference = useThemeStore((s) => s.preference);
   const setThemePreference = useThemeStore((s) => s.setPreference);
 
   const fontSize = useReaderStore((s) => s.fontSize);
@@ -58,7 +57,7 @@ export function ReaderOptionsModal({
   };
 
   const handleToggleTheme = () => {
-    const next = themePreference === 'dark' ? 'light' : 'dark';
+    const next = theme.isDark ? 'light' : 'dark';
     setThemePreference(next);
   };
 
@@ -142,7 +141,7 @@ export function ReaderOptionsModal({
                   style={[
                     styles.segmentBtnText,
                     {
-                      color: fontFamilyPreference === 'serif' ? '#FFFFFF' : theme.colors.text,
+                      color: fontFamilyPreference === 'serif' ? theme.colors.onGold : theme.colors.text,
                       fontFamily: 'Nunito_700Bold',
                     },
                   ]}
@@ -167,7 +166,7 @@ export function ReaderOptionsModal({
                   style={[
                     styles.segmentBtnText,
                     {
-                      color: fontFamilyPreference === 'sans' ? '#FFFFFF' : theme.colors.text,
+                      color: fontFamilyPreference === 'sans' ? theme.colors.onGold : theme.colors.text,
                       fontFamily: 'Nunito_700Bold',
                     },
                   ]}

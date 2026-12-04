@@ -1,4 +1,4 @@
-const { app, BrowserWindow, shell, ipcMain, Notification } = require('electron');
+const { app, BrowserWindow, shell, ipcMain, Notification, nativeTheme } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const http = require('http');
@@ -135,6 +135,19 @@ ipcMain.handle('notifications:schedule-daily', (_event, payload) => {
 ipcMain.handle('notifications:cancel-daily', () => {
   stopDailyReminderTimer();
   return { ok: true };
+});
+
+ipcMain.handle('theme:set-source', (_event, source) => {
+  if (source === 'dark' || source === 'light' || source === 'system') {
+    nativeTheme.themeSource = source;
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      const useDarkBg =
+        source === 'dark' || (source === 'system' && nativeTheme.shouldUseDarkColors);
+      mainWindow.setBackgroundColor(useDarkBg ? '#131211' : '#FAF7F0');
+    }
+    return { ok: true, source };
+  }
+  return { ok: false };
 });
 
 // Ensure only one single instance of Bíblia Go runs at a time

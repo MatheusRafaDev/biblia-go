@@ -364,10 +364,10 @@ export function ReadingPlanScreen() {
               accessibilityRole="button"
               accessibilityLabel={`Continuar leitura: Dia ${nextUncompletedDay.day_number}, ${nextUncompletedDay.passage_reference}`}
             >
-              <Text style={[styles.continueActionBtnText, { fontFamily: 'Nunito_700Bold' }]}>
+              <Text style={[styles.continueActionBtnText, { color: theme.colors.onGold, fontFamily: 'Nunito_700Bold' }]}>
                 Ler Agora na Bíblia
               </Text>
-              <Ionicons name="arrow-forward" size={16} color="#FFFFFF" />
+              <Ionicons name="arrow-forward" size={16} color={theme.colors.onGold} />
             </TouchableOpacity>
           </View>
         )}
@@ -478,8 +478,8 @@ export function ReadingPlanScreen() {
                 accessibilityState={{ selected: dailyCardTab === 'verse' }}
                 accessibilityLabel="Exibir versículo do dia"
               >
-                <Ionicons name="sunny" size={13} color="#B45309" />
-                <Text style={[styles.dailyTabInlineText, { color: '#B45309', fontFamily: 'Nunito_700Bold' }]}>
+                <Ionicons name="sunny" size={13} color={theme.colors.goldText} />
+                <Text style={[styles.dailyTabInlineText, { color: theme.colors.goldText, fontFamily: 'Nunito_700Bold' }]}>
                   Versículo
                 </Text>
               </TouchableOpacity>
@@ -494,14 +494,14 @@ export function ReadingPlanScreen() {
                 accessibilityState={{ selected: dailyCardTab === 'quote' }}
                 accessibilityLabel="Exibir frase do dia"
               >
-                <Ionicons name="chatbubble-ellipses-outline" size={13} color="#B45309" />
-                <Text style={[styles.dailyTabInlineText, { color: '#B45309', fontFamily: 'Nunito_700Bold' }]}>
+                <Ionicons name="chatbubble-ellipses-outline" size={13} color={theme.colors.goldText} />
+                <Text style={[styles.dailyTabInlineText, { color: theme.colors.goldText, fontFamily: 'Nunito_700Bold' }]}>
                   Frase do Dia
                 </Text>
               </TouchableOpacity>
             </View>
 
-            <Ionicons name="chevron-forward" size={18} color="#B45309" />
+            <Ionicons name="chevron-forward" size={18} color={theme.colors.goldText} />
           </View>
 
           {dailyCardTab === 'verse' ? (

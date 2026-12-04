@@ -226,9 +226,14 @@ export function AiAssistantModal({ visible, onClose, initialQuery }: AiAssistant
 
           {/* Error Banner */}
           {errorMessage && (
-            <View style={[styles.errorBox, { backgroundColor: '#FEE2E2', borderColor: '#FECACA' }]}>
-              <Ionicons name="alert-circle" size={18} color="#D85A38" />
-              <Text style={[styles.errorText, { color: '#B91C1C', fontFamily: 'Nunito_600SemiBold' }]}>
+            <View
+              style={[
+                styles.errorBox,
+                { backgroundColor: theme.colors.cardPastelCoral, borderColor: theme.colors.wine },
+              ]}
+            >
+              <Ionicons name="alert-circle" size={18} color={theme.colors.wine} />
+              <Text style={[styles.errorText, { color: theme.colors.wine, fontFamily: 'Nunito_600SemiBold' }]}>
                 {errorMessage}
               </Text>
             </View>

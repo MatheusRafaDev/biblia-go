@@ -35,8 +35,8 @@ const THEME_MODES: {
   label: string;
   icon: 'sunny-outline' | 'moon-outline' | 'phone-portrait-outline';
 }[] = [
-  { id: 'light', label: 'Papel', icon: 'sunny-outline' },
-  { id: 'dark', label: 'Vigília', icon: 'moon-outline' },
+  { id: 'light', label: 'Claro', icon: 'sunny-outline' },
+  { id: 'dark', label: 'Escuro', icon: 'moon-outline' },
   { id: 'system', label: 'Sistema', icon: 'phone-portrait-outline' },
 ];
 
