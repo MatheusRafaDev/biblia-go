@@ -5,6 +5,7 @@ import {
   TouchableOpacity,
   TextInput,
   ScrollView,
+  Switch,
   StyleSheet,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -19,6 +20,13 @@ import { BibleGoLogo } from '@/src/shared/components/BibleGoLogo';
 import { CloudSyncModal } from '@/src/features/reader/components/CloudSyncModal';
 import { TranslationPickerModal } from '@/src/features/reader/components/TranslationPickerModal';
 import { FavoritesModal } from '@/src/features/reader/components/FavoritesModal';
+import {
+  ReadingNotificationService,
+  REMINDER_ENABLED_KEY,
+  REMINDER_TIME_KEY,
+  REMINDER_PRESET_TIMES,
+  parseReminderTime,
+} from '@/src/features/plan/services/notificationService';
 
 const LOCAL_NAME_SETTING_KEY = 'local_profile_name';
 
@@ -53,6 +61,9 @@ export function ProfileScreen() {
   const [backupModalVisible, setBackupModalVisible] = useState(false);
   const [translationModalVisible, setTranslationModalVisible] = useState(false);
   const [favoritesModalVisible, setFavoritesModalVisible] = useState(false);
+  const [reminderEnabled, setReminderEnabled] = useState(false);
+  const [reminderTime, setReminderTime] = useState('08:00');
+  const [notifFeedback, setNotifFeedback] = useState<string | null>(null);
   const [monthlyStats, setMonthlyStats] = useState<MonthlyReadingStats>({
     chaptersThisMonth: 0,
     uniqueBooksThisMonth: 0,
@@ -64,10 +75,17 @@ export function ProfileScreen() {
     useCallback(() => {
       let active = true;
       if (settingsRepository) {
-        void settingsRepository.get(LOCAL_NAME_SETTING_KEY).then((saved) => {
-          if (active && saved && saved.trim().length > 0) {
-            setLocalName(saved.trim());
+        void Promise.all([
+          settingsRepository.get(LOCAL_NAME_SETTING_KEY),
+          settingsRepository.get(REMINDER_ENABLED_KEY),
+          settingsRepository.get(REMINDER_TIME_KEY),
+        ]).then(([savedName, savedNotifEnabled, savedNotifTime]) => {
+          if (!active) return;
+          if (savedName && savedName.trim().length > 0) {
+            setLocalName(savedName.trim());
           }
+          setReminderEnabled(savedNotifEnabled === '1');
+          if (savedNotifTime) setReminderTime(savedNotifTime);
         });
       }
       if (readingHistoryRepository) {
@@ -80,6 +98,48 @@ export function ProfileScreen() {
       };
     }, [settingsRepository, readingHistoryRepository])
   );
+
+  const showNotifFeedback = (msg: string) => {
+    setNotifFeedback(msg);
+    setTimeout(() => setNotifFeedback(null), 3200);
+  };
+
+  const handleToggleSystemReminder = async (val: boolean) => {
+    if (val) {
+      const { hour, minute } = parseReminderTime(reminderTime);
+      const id = await ReadingNotificationService.scheduleDailyReminder(hour, minute);
+      if (id) {
+        setReminderEnabled(true);
+        await settingsRepository?.set(REMINDER_ENABLED_KEY, '1');
+        await settingsRepository?.set(REMINDER_TIME_KEY, reminderTime);
+        showNotifFeedback(`Notificação diária agendada para as ${reminderTime}.`);
+      } else {
+        setReminderEnabled(false);
+        await settingsRepository?.set(REMINDER_ENABLED_KEY, '0');
+        showNotifFeedback('Permissão de notificações não concedida no sistema.');
+      }
+    } else {
+      setReminderEnabled(false);
+      await ReadingNotificationService.cancelDailyReminder();
+      await settingsRepository?.set(REMINDER_ENABLED_KEY, '0');
+      showNotifFeedback('Notificações diárias desativadas.');
+    }
+  };
+
+  const handleSelectNotifTime = async (timeStr: string) => {
+    setReminderTime(timeStr);
+    await settingsRepository?.set(REMINDER_TIME_KEY, timeStr);
+    if (reminderEnabled) {
+      const { hour, minute } = parseReminderTime(timeStr);
+      await ReadingNotificationService.scheduleDailyReminder(hour, minute);
+      showNotifFeedback(`Horário atualizado para ${timeStr}.`);
+    }
+  };
+
+  const handleTestSystemNotification = async () => {
+    const res = await ReadingNotificationService.sendTestDailyVerseNotification();
+    showNotifFeedback(res.message);
+  };
 
   const handleSaveLocalName = async () => {
     const cleaned = nameDraft.trim() || 'Leitor da Palavra';
@@ -396,6 +456,90 @@ export function ProfileScreen() {
           </View>
         </View>
 
+        {/* System Notifications Card */}
+        <View style={styles.sectionBlock}>
+          <Text style={[styles.sectionEyebrow, { color: theme.colors.textMuted }]}>
+            NOTIFICAÇÕES DO SISTEMA
+          </Text>
+          <View
+            style={[
+              styles.card,
+              { backgroundColor: theme.colors.surface, borderColor: theme.colors.border },
+            ]}
+          >
+            <View style={styles.prefRow}>
+              <View style={{ flex: 1, marginRight: 8 }}>
+                <Text style={[styles.prefLabel, { color: theme.colors.text }]}>
+                  Lembrete diário de leitura
+                </Text>
+                <Text style={[styles.prefSub, { color: theme.colors.textMuted }]}>
+                  {reminderEnabled
+                    ? `Ativo todos os dias às ${reminderTime} (notificação nativa)`
+                    : 'Receba o Versículo do Dia direto no sistema'}
+                </Text>
+              </View>
+              <Switch
+                value={reminderEnabled}
+                onValueChange={(val) => void handleToggleSystemReminder(val)}
+                trackColor={{ false: theme.colors.border, true: theme.isDark ? '#5B4119' : '#FDE68A' }}
+                thumbColor={reminderEnabled ? theme.colors.gold : '#F4F3F4'}
+                accessibilityLabel="Ativar notificações diárias do sistema"
+              />
+            </View>
+
+            <View style={styles.notifChipsRow}>
+              {REMINDER_PRESET_TIMES.map((timeOption) => {
+                const selected = reminderTime === timeOption;
+                return (
+                  <TouchableOpacity
+                    key={timeOption}
+                    style={[
+                      styles.notifChip,
+                      {
+                        backgroundColor: selected ? theme.colors.gold : theme.colors.surfaceMuted,
+                        borderColor: selected ? theme.colors.gold : theme.colors.border,
+                      },
+                    ]}
+                    onPress={() => void handleSelectNotifTime(timeOption)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Horário do lembrete ${timeOption}`}
+                  >
+                    <Text
+                      style={[
+                        styles.notifChipText,
+                        { color: selected ? theme.colors.onGold : theme.colors.textSecondary },
+                      ]}
+                    >
+                      {timeOption}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+
+            <TouchableOpacity
+              style={[
+                styles.testNotifActionBtn,
+                { backgroundColor: theme.colors.goldBg, borderColor: theme.colors.goldBorder },
+              ]}
+              onPress={() => void handleTestSystemNotification()}
+              accessibilityRole="button"
+              accessibilityLabel="Enviar notificação de teste no sistema"
+            >
+              <Ionicons name="notifications-outline" size={16} color={theme.colors.goldText} />
+              <Text style={[styles.testNotifActionText, { color: theme.colors.goldText }]}>
+                Testar notificação do sistema agora
+              </Text>
+            </TouchableOpacity>
+
+            {notifFeedback && (
+              <Text style={[styles.notifFeedbackText, { color: theme.colors.gold }]}>
+                {notifFeedback}
+              </Text>
+            )}
+          </View>
+        </View>
+
         {/* Data & Offline Library */}
         <View style={styles.sectionBlock}>
           <Text style={[styles.sectionEyebrow, { color: theme.colors.textMuted }]}>
@@ -656,4 +800,39 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   versionText: { fontFamily: fonts.uiSemiBold, fontSize: 12 },
+  notifChipsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  notifChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 14,
+    borderWidth: 1,
+    minHeight: 34,
+    justifyContent: 'center',
+  },
+  notifChipText: {
+    fontFamily: fonts.uiBold,
+    fontSize: 12,
+  },
+  testNotifActionBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingVertical: 11,
+    borderRadius: 12,
+    borderWidth: 1,
+    minHeight: 44,
+  },
+  testNotifActionText: {
+    fontFamily: fonts.uiExtraBold,
+    fontSize: 13,
+  },
+  notifFeedbackText: {
+    fontFamily: fonts.uiBold,
+    fontSize: 12,
+  },
 });

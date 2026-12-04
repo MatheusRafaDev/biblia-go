@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useCallback } from 'react';
 import {
   View,
   Text,
@@ -10,7 +10,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { useAppTheme } from '@/src/shared/hooks/useTheme';
 import { fonts } from '@/src/shared/constants/typography';
 import { Card } from '@/src/shared/components/Card';
@@ -23,7 +23,13 @@ import {
   useDeleteCustomPlan,
 } from '../hooks/useReadingPlan';
 import { DEFAULT_PLANS } from '../data/defaultPlans';
-import { ReadingNotificationService } from '../services/notificationService';
+import {
+  ReadingNotificationService,
+  REMINDER_ENABLED_KEY,
+  REMINDER_TIME_KEY,
+  REMINDER_PRESET_TIMES,
+  parseReminderTime,
+} from '../services/notificationService';
 import { CANONICAL_BOOKS } from '@/src/shared/constants/books';
 import { getEarnedMilestones, getNextMilestone } from '../utils/streakMilestones';
 import { CreateCustomPlanModal } from './CreateCustomPlanModal';
@@ -37,6 +43,8 @@ export function ReadingPlanScreen() {
   const { settingsRepository } = useDatabase();
   const [activePlanId, setActivePlanId] = useState<string>('nt_90_days');
   const [reminderEnabled, setReminderEnabled] = useState(false);
+  const [reminderTime, setReminderTime] = useState<string>('08:00');
+  const [reminderFeedback, setReminderFeedback] = useState<string | null>(null);
   const [createPlanModalVisible, setCreatePlanModalVisible] = useState(false);
   const [dailyModalVisible, setDailyModalVisible] = useState(false);
   const [dailyCardTab, setDailyCardTab] = useState<'verse' | 'quote'>('verse');
@@ -48,14 +56,27 @@ export function ReadingPlanScreen() {
     [activePlanId]
   );
 
-  useEffect(() => {
-    if (!settingsRepository) return;
-    settingsRepository.get('active_plan_id').then((saved) => {
-      if (saved) {
-        setActivePlanId(saved);
-      }
-    }).catch(() => {});
-  }, [settingsRepository]);
+  useFocusEffect(
+    useCallback(() => {
+      if (!settingsRepository) return;
+      let active = true;
+      void Promise.all([
+        settingsRepository.get('active_plan_id'),
+        settingsRepository.get(REMINDER_ENABLED_KEY),
+        settingsRepository.get(REMINDER_TIME_KEY),
+      ])
+        .then(([savedPlan, savedEnabled, savedTime]) => {
+          if (!active) return;
+          if (savedPlan) setActivePlanId(savedPlan);
+          setReminderEnabled(savedEnabled === '1');
+          if (savedTime) setReminderTime(savedTime);
+        })
+        .catch(() => {});
+      return () => {
+        active = false;
+      };
+    }, [settingsRepository])
+  );
 
   const handleSelectPlan = (id: string) => {
     setActivePlanId(id);
@@ -88,13 +109,46 @@ export function ReadingPlanScreen() {
     [dayReadings]
   );
 
+  const showReminderFeedback = (msg: string) => {
+    setReminderFeedback(msg);
+    setTimeout(() => setReminderFeedback(null), 3200);
+  };
+
   const handleToggleReminder = async (val: boolean) => {
-    setReminderEnabled(val);
     if (val) {
-      await ReadingNotificationService.scheduleDailyReminder(8, 0);
+      const { hour, minute } = parseReminderTime(reminderTime);
+      const scheduledId = await ReadingNotificationService.scheduleDailyReminder(hour, minute);
+      if (scheduledId) {
+        setReminderEnabled(true);
+        await settingsRepository?.set(REMINDER_ENABLED_KEY, '1');
+        await settingsRepository?.set(REMINDER_TIME_KEY, reminderTime);
+        showReminderFeedback(`Lembrete diário ativado para as ${reminderTime}.`);
+      } else {
+        setReminderEnabled(false);
+        await settingsRepository?.set(REMINDER_ENABLED_KEY, '0');
+        showReminderFeedback('Permissão de notificações não concedida neste dispositivo.');
+      }
     } else {
+      setReminderEnabled(false);
       await ReadingNotificationService.cancelDailyReminder();
+      await settingsRepository?.set(REMINDER_ENABLED_KEY, '0');
+      showReminderFeedback('Lembrete diário desativado.');
     }
+  };
+
+  const handleSelectReminderTime = async (timeStr: string) => {
+    setReminderTime(timeStr);
+    await settingsRepository?.set(REMINDER_TIME_KEY, timeStr);
+    if (reminderEnabled) {
+      const { hour, minute } = parseReminderTime(timeStr);
+      await ReadingNotificationService.scheduleDailyReminder(hour, minute);
+      showReminderFeedback(`Horário do lembrete atualizado para ${timeStr}.`);
+    }
+  };
+
+  const handleTestNotification = async () => {
+    const res = await ReadingNotificationService.sendTestDailyVerseNotification();
+    showReminderFeedback(res.message);
   };
 
   const handleOpenPassage = (passageRef: string) => {
@@ -318,27 +372,88 @@ export function ReadingPlanScreen() {
           </View>
         )}
 
-        {/* Daily Reminder Card */}
+        {/* Daily System Notification Reminder Card */}
         <Card variant="surface" style={styles.reminderCard}>
-          <View style={styles.reminderInfo}>
-            <Ionicons name="notifications-outline" size={24} color={theme.colors.gold} />
-            <View style={styles.reminderTextGroup}>
-              <Text style={[styles.reminderTitle, { color: theme.colors.text, fontFamily: 'Nunito_700Bold' }]}>
-                Lembrete Diário
-              </Text>
-              <Text style={[styles.reminderSub, { color: theme.colors.textMuted, fontFamily: 'Nunito_400Regular' }]}>
-                Notificação todos os dias às 08:00
-              </Text>
+          <View style={styles.reminderTopRow}>
+            <View style={styles.reminderInfo}>
+              <Ionicons name="notifications-outline" size={24} color={theme.colors.gold} />
+              <View style={styles.reminderTextGroup}>
+                <Text style={[styles.reminderTitle, { color: theme.colors.text, fontFamily: 'Nunito_700Bold' }]}>
+                  Notificações do Sistema
+                </Text>
+                <Text style={[styles.reminderSub, { color: theme.colors.textMuted, fontFamily: 'Nunito_400Regular' }]}>
+                  {reminderEnabled
+                    ? `Lembrete diário ativo às ${reminderTime}`
+                    : `Receba o versículo e lembrete às ${reminderTime}`}
+                </Text>
+              </View>
             </View>
+
+            <Switch
+              value={reminderEnabled}
+              onValueChange={(val) => void handleToggleReminder(val)}
+              trackColor={{ false: theme.colors.border, true: theme.isDark ? '#5B4119' : '#FDE68A' }}
+              thumbColor={reminderEnabled ? theme.colors.gold : '#F4F3F4'}
+              accessibilityLabel="Ativar lembrete diário de leitura"
+            />
           </View>
 
-          <Switch
-            value={reminderEnabled}
-            onValueChange={handleToggleReminder}
-            trackColor={{ false: theme.colors.border, true: theme.isDark ? '#5B4119' : '#FDE68A' }}
-            thumbColor={reminderEnabled ? theme.colors.gold : '#F4F3F4'}
-            accessibilityLabel="Ativar lembrete diário de leitura"
-          />
+          {/* Time Preset Chips */}
+          <View style={styles.reminderTimeRow}>
+            {REMINDER_PRESET_TIMES.map((timeOption) => {
+              const selected = reminderTime === timeOption;
+              return (
+                <TouchableOpacity
+                  key={timeOption}
+                  style={[
+                    styles.timeChip,
+                    {
+                      backgroundColor: selected ? theme.colors.gold : theme.colors.surfaceMuted,
+                      borderColor: selected ? theme.colors.gold : theme.colors.border,
+                    },
+                  ]}
+                  onPress={() => void handleSelectReminderTime(timeOption)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Definir horário do lembrete para ${timeOption}`}
+                >
+                  <Text
+                    style={[
+                      styles.timeChipText,
+                      {
+                        color: selected ? theme.colors.onGold : theme.colors.textSecondary,
+                        fontFamily: selected ? 'Nunito_800ExtraBold' : 'Nunito_600SemiBold',
+                      },
+                    ]}
+                  >
+                    {timeOption}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+
+          <View style={styles.reminderFooterRow}>
+            <TouchableOpacity
+              style={[
+                styles.testNotifBtn,
+                { backgroundColor: theme.colors.goldBg, borderColor: theme.colors.goldBorder },
+              ]}
+              onPress={() => void handleTestNotification()}
+              accessibilityRole="button"
+              accessibilityLabel="Enviar notificação de teste no sistema"
+            >
+              <Ionicons name="paper-plane-outline" size={15} color={theme.colors.goldText} />
+              <Text style={[styles.testNotifText, { color: theme.colors.goldText, fontFamily: 'Nunito_700Bold' }]}>
+                Testar notificação agora
+              </Text>
+            </TouchableOpacity>
+          </View>
+
+          {reminderFeedback && (
+            <Text style={[styles.reminderFeedbackText, { color: theme.colors.gold, fontFamily: 'Nunito_700Bold' }]}>
+              {reminderFeedback}
+            </Text>
+          )}
         </Card>
 
         {/* Daily Devotional & Verse/Quote of the Day Card */}
@@ -673,10 +788,50 @@ const styles = StyleSheet.create({
     fontSize: 15,
   },
   reminderCard: {
+    flexDirection: 'column',
+    padding: 16,
+    gap: 12,
+  },
+  reminderTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    padding: 16,
+  },
+  reminderTimeRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  timeChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 14,
+    borderWidth: 1,
+    minHeight: 34,
+    justifyContent: 'center',
+  },
+  timeChipText: {
+    fontSize: 12,
+  },
+  reminderFooterRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  testNotifBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    borderRadius: 12,
+    borderWidth: 1,
+    minHeight: 38,
+  },
+  testNotifText: {
+    fontSize: 13,
+  },
+  reminderFeedbackText: {
+    fontSize: 12,
   },
   reminderInfo: {
     flex: 1,

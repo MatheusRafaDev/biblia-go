@@ -1,4 +1,4 @@
-const { app, BrowserWindow, shell } = require('electron');
+const { app, BrowserWindow, shell, ipcMain, Notification } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const http = require('http');
@@ -7,6 +7,14 @@ const { spawn } = require('child_process');
 let mainWindow = null;
 let serverProcess = null;
 let staticServer = null;
+let dailyReminderTimer = null;
+let dailyReminderConfig = null;
+let lastReminderFiredDate = null;
+
+// Set Windows AppUserModelId so Windows 10/11 displays native system notifications with Bíblia Go identity
+if (process.platform === 'win32') {
+  app.setAppUserModelId('com.bibliago.desktop');
+}
 
 const DEV_APP_URL = 'http://localhost:8081';
 const STATIC_PORT = 41827;
@@ -49,6 +57,85 @@ const MIME_TYPES = {
   '.wasm': 'application/wasm',
   '.txt': 'text/plain; charset=utf-8',
 };
+
+function showNativeSystemNotification({ title, body }) {
+  if (!Notification.isSupported()) {
+    return { ok: false, reason: 'unsupported' };
+  }
+
+  const notification = new Notification({
+    title: String(title || 'Bíblia Go — Edição Sagrada'),
+    body: String(body || 'Hora da sua leitura diária da Palavra.'),
+    icon: fs.existsSync(ICON_PATH) ? ICON_PATH : undefined,
+    silent: false,
+  });
+
+  notification.on('click', () => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      if (mainWindow.isMinimized()) mainWindow.restore();
+      mainWindow.show();
+      mainWindow.focus();
+    }
+  });
+
+  notification.show();
+  return { ok: true };
+}
+
+function stopDailyReminderTimer() {
+  if (dailyReminderTimer) {
+    clearInterval(dailyReminderTimer);
+    dailyReminderTimer = null;
+  }
+  dailyReminderConfig = null;
+}
+
+function startDailyReminderTimer(config) {
+  stopDailyReminderTimer();
+  dailyReminderConfig = {
+    hour: Number(config.hour) || 8,
+    minute: Number(config.minute) || 0,
+    title: String(config.title || 'Bíblia Go — Hora da Leitura'),
+    body: String(config.body || 'Mantenha sua constância diária na Palavra!'),
+  };
+
+  const checkAndFire = () => {
+    if (!dailyReminderConfig) return;
+    const now = new Date();
+    const dateKey = `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`;
+    if (
+      now.getHours() === dailyReminderConfig.hour &&
+      now.getMinutes() === dailyReminderConfig.minute &&
+      lastReminderFiredDate !== dateKey
+    ) {
+      lastReminderFiredDate = dateKey;
+      showNativeSystemNotification({
+        title: dailyReminderConfig.title,
+        body: dailyReminderConfig.body,
+      });
+    }
+  };
+
+  dailyReminderTimer = setInterval(checkAndFire, 30 * 1000);
+}
+
+ipcMain.handle('notifications:show', (_event, payload) => {
+  return showNativeSystemNotification(payload || {});
+});
+
+ipcMain.handle('notifications:schedule-daily', (_event, payload) => {
+  if (!payload || payload.enabled === false) {
+    stopDailyReminderTimer();
+    return { ok: true, scheduled: false };
+  }
+  startDailyReminderTimer(payload);
+  return { ok: true, scheduled: true };
+});
+
+ipcMain.handle('notifications:cancel-daily', () => {
+  stopDailyReminderTimer();
+  return { ok: true };
+});
 
 // Ensure only one single instance of Bíblia Go runs at a time
 const gotTheLock = app.requestSingleInstanceLock();
@@ -312,6 +399,7 @@ async function initApp() {
 }
 
 app.on('window-all-closed', () => {
+  stopDailyReminderTimer();
   if (staticServer) {
     try {
       staticServer.close();

@@ -23,6 +23,7 @@ import { useAppTheme } from '@/src/shared/hooks/useTheme';
 import { LoadingState, ErrorState } from '@/src/shared/components/FeedbackStates';
 import { ErrorBoundary } from '@/src/shared/components/ErrorBoundary';
 import { BibleSyncService } from '@/src/features/reader/services/bibleSyncService';
+import { ReadingNotificationService } from '@/src/features/plan/services/notificationService';
 
 // Prevent splash screen from auto-hiding
 SplashScreen.preventAutoHideAsync();
@@ -38,8 +39,13 @@ const queryClient = new QueryClient({
 
 function AppContent() {
   const theme = useAppTheme();
-  const { isReady, isMemoryFallback, error, bibleRepository, retry } = useDatabase();
+  const { isReady, isMemoryFallback, error, bibleRepository, settingsRepository, retry } = useDatabase();
   const [indexingMessage, setIndexingMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!isReady || !settingsRepository) return;
+    void ReadingNotificationService.restoreSavedReminder(settingsRepository);
+  }, [isReady, settingsRepository]);
 
   useEffect(() => {
     if (!isReady || !bibleRepository) return;
