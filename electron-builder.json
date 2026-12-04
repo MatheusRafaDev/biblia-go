@@ -1,0 +1,36 @@
+{
+  "appId": "com.bibliago.desktop",
+  "productName": "Bíblia Go",
+  "asar": false,
+  "directories": {
+    "output": "release"
+  },
+  "extraMetadata": {
+    "main": "electron/main.js"
+  },
+  "files": [
+    "electron/**/*",
+    "package.json",
+    "!node_modules/**/*"
+  ],
+  "extraResources": [
+    {
+      "from": "dist",
+      "to": "dist"
+    },
+    {
+      "from": "assets/brand/app-icon.ico",
+      "to": "app-icon.ico"
+    }
+  ],
+  "win": {
+    "icon": "assets/brand/app-icon.ico",
+    "target": [
+      {
+        "target": "portable",
+        "arch": ["x64"]
+      }
+    ],
+    "artifactName": "Biblia-Go-Portable.exe"
+  }
+}

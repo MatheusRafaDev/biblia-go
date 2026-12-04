@@ -9,12 +9,32 @@ let serverProcess = null;
 let staticServer = null;
 
 const DEV_APP_URL = 'http://localhost:8081';
-const DIST_DIR = path.join(__dirname, '../dist');
-const ICON_PATH = path.join(__dirname, '../assets/brand/app-icon.ico');
+const STATIC_PORT = 41827;
+
+function resolveExistingPath(candidates) {
+  for (const candidate of candidates) {
+    if (candidate && fs.existsSync(candidate)) {
+      return candidate;
+    }
+  }
+  return candidates[0];
+}
+
+const DIST_DIR = resolveExistingPath([
+  process.resourcesPath ? path.join(process.resourcesPath, 'dist') : null,
+  path.join(__dirname, '../dist'),
+]);
+
+const ICON_PATH = resolveExistingPath([
+  process.resourcesPath ? path.join(process.resourcesPath, 'app-icon.ico') : null,
+  path.join(__dirname, '../assets/brand/app-icon.ico'),
+]);
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'application/javascript; charset=utf-8',
+  '.mjs': 'application/javascript; charset=utf-8',
+  '.cjs': 'application/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
   '.png': 'image/png',
@@ -25,7 +45,9 @@ const MIME_TYPES = {
   '.woff': 'font/woff',
   '.woff2': 'font/woff2',
   '.ttf': 'font/ttf',
+  '.otf': 'font/otf',
   '.wasm': 'application/wasm',
+  '.txt': 'text/plain; charset=utf-8',
 };
 
 // Ensure only one single instance of Bíblia Go runs at a time
@@ -48,7 +70,11 @@ function startStaticProductionServer(distDir) {
   return new Promise((resolve, reject) => {
     const resolvedRoot = path.resolve(distDir);
     const server = http.createServer((req, res) => {
-      const cleanUrl = (req.url || '/').split('?')[0];
+      let cleanUrl = (req.url || '/').split('?')[0];
+      try {
+        cleanUrl = decodeURIComponent(cleanUrl);
+      } catch {}
+
       const requested = cleanUrl === '/' ? 'index.html' : cleanUrl.replace(/^\/+/, '');
       let filePath = path.resolve(resolvedRoot, requested);
 
@@ -64,19 +90,36 @@ function startStaticProductionServer(distDir) {
       }
 
       const ext = path.extname(filePath).toLowerCase();
-      res.writeHead(200, { 'Content-Type': MIME_TYPES[ext] || 'application/octet-stream' });
+      res.writeHead(200, {
+        'Content-Type': MIME_TYPES[ext] || 'application/octet-stream',
+        // Required by expo-sqlite (wa-sqlite / SharedArrayBuffer / OPFS) on Chromium/Electron
+        'Cross-Origin-Opener-Policy': 'same-origin',
+        'Cross-Origin-Embedder-Policy': 'credentialless',
+        'Cross-Origin-Resource-Policy': 'same-origin',
+      });
       fs.createReadStream(filePath).pipe(res);
     });
 
-    server.on('error', reject);
-    server.listen(0, '127.0.0.1', () => {
+    const onListen = () => {
       const addr = server.address();
       if (addr && typeof addr === 'object') {
         resolve({ server, url: `http://127.0.0.1:${addr.port}` });
       } else {
         reject(new Error('Não foi possível iniciar servidor estático local'));
       }
+    };
+
+    // Bind to a stable localhost port so OPFS/SQLite/localStorage persist across restarts
+    server.once('error', (err) => {
+      if (err && err.code === 'EADDRINUSE') {
+        server.once('error', reject);
+        server.listen(0, '127.0.0.1', onListen);
+      } else {
+        reject(err);
+      }
     });
+
+    server.listen(STATIC_PORT, '127.0.0.1', onListen);
   });
 }
 

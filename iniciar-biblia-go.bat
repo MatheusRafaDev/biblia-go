@@ -1,13 +1,14 @@
 @echo off
 chcp 65001 >nul
-title Bíblia Sagrada Católica - Bíblia Go Desktop
+set ELECTRON_RUN_AS_NODE=
+title Bíblia Go — Edição Sagrada
 cd /d "%~dp0"
 
-echo ========================================================
-echo    B Í B L I A   G O  -  A P L I C A T I V O   D E S K T O P
-echo ========================================================
-echo.
-echo [✓] Iniciando Bíblia Go no Electron...
+if exist "release\win-unpacked\Bíblia Go.exe" (
+    start "" "release\win-unpacked\Bíblia Go.exe"
+    exit
+)
 
+echo [✓] Iniciando Bíblia Go no Electron...
 npx electron electron/main.js
 exit

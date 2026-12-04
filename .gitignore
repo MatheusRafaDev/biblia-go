@@ -13,6 +13,7 @@ server/data/
 # Expo
 .expo/
 dist/
+release/
 web-build/
 expo-env.d.ts
 
