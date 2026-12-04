@@ -32,6 +32,11 @@ export function BookSelectorModal({ visible, onClose }: BookSelectorModalProps) 
   const [activeTestament, setActiveTestament] = useState<'OT' | 'NT'>('OT');
   const [searchQuery, setSearchQuery] = useState('');
 
+  const currentBookObj = useMemo(
+    () => CANONICAL_BOOKS.find((b) => b.id === currentBookId) ?? CANONICAL_BOOKS[0],
+    [currentBookId]
+  );
+
   const recentItems = useMemo(() => {
     return recentPassages
       .map((rp) => {
@@ -146,7 +151,7 @@ export function BookSelectorModal({ visible, onClose }: BookSelectorModalProps) 
                       style={[
                         styles.chapterNumber,
                         {
-                          color: isCurrent ? '#FFFFFF' : theme.colors.text,
+                          color: isCurrent ? theme.colors.onGold : theme.colors.text,
                           fontFamily: 'Nunito_700Bold',
                         },
                       ]}
@@ -165,14 +170,48 @@ export function BookSelectorModal({ visible, onClose }: BookSelectorModalProps) 
             <View style={[styles.searchBox, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}>
               <Ionicons name="search" size={20} color={theme.colors.textMuted} style={styles.searchIcon} />
               <TextInput
-                placeholder="Buscar livro por nome ou sigla (ex: Mt, Sl 23)..."
+                placeholder="Buscar livro ou referência (ex: Sl 91, Jo 3:16)..."
                 placeholderTextColor={theme.colors.textMuted}
                 value={searchQuery}
                 onChangeText={setSearchQuery}
+                returnKeyType="go"
+                onSubmitEditing={() => {
+                  if (parsedPassageQuery) {
+                    goToPassage(
+                      parsedPassageQuery.book.id,
+                      parsedPassageQuery.chapter,
+                      parsedPassageQuery.verse
+                    );
+                    handleClose();
+                  } else if (filteredBooks.length === 1) {
+                    handleSelectBook(filteredBooks[0]);
+                  }
+                }}
                 style={[styles.searchInput, { color: theme.colors.text, fontFamily: 'Nunito_400Regular' }]}
                 clearButtonMode="while-editing"
               />
             </View>
+
+            {/* 1-tap jump to chapters of current book */}
+            {searchQuery.trim().length === 0 && (
+              <TouchableOpacity
+                style={[
+                  styles.quickJumpBanner,
+                  { backgroundColor: theme.colors.goldBg, borderColor: theme.colors.goldBorder },
+                ]}
+                onPress={() => setSelectedBook(currentBookObj)}
+                accessibilityRole="button"
+                accessibilityLabel={`Ver todos os ${currentBookObj.chaptersCount} capítulos de ${currentBookObj.name}`}
+              >
+                <View style={styles.quickJumpLeft}>
+                  <Ionicons name="grid-outline" size={16} color={theme.colors.goldText} />
+                  <Text style={[styles.quickJumpText, { color: theme.colors.goldText, fontFamily: 'Nunito_700Bold' }]}>
+                    Capítulos de {currentBookObj.name} ({currentBookObj.chaptersCount})
+                  </Text>
+                </View>
+                <Ionicons name="chevron-forward" size={16} color={theme.colors.goldText} />
+              </TouchableOpacity>
+            )}
 
             {/* Instant Quick Jump to Passage if Reference matched */}
             {parsedPassageQuery && (

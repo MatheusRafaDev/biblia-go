@@ -377,6 +377,15 @@ async function initApp() {
     mainWindow.show();
   });
 
+  // Support mouse side Back/Forward buttons on Windows
+  mainWindow.on('app-command', (_event, cmd) => {
+    if (cmd === 'browser-backward' && mainWindow.webContents.canGoBack()) {
+      mainWindow.webContents.goBack();
+    } else if (cmd === 'browser-forward' && mainWindow.webContents.canGoForward()) {
+      mainWindow.webContents.goForward();
+    }
+  });
+
   // Open external links in system browser instead of Electron window
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
     if (url.startsWith('http:') || url.startsWith('https:')) {

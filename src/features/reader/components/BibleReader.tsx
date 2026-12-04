@@ -5,6 +5,7 @@ import {
   TouchableOpacity,
   FlatList,
   PanResponder,
+  Platform,
   StyleSheet,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -82,6 +83,7 @@ export function BibleReader() {
   const [activeAudioVerse, setActiveAudioVerse] = useState<number | null>(null);
   const [distractionFreeMode, setDistractionFreeMode] = useState(false);
   const [selectedVerses, setSelectedVerses] = useState<number[]>([]);
+  const [showScrollTop, setShowScrollTop] = useState(false);
 
   const { data: verses, isLoading } = useChapterVerses();
   const { data: favorites } = useChapterFavorites();
@@ -267,15 +269,15 @@ export function BibleReader() {
     toggleDarkMode,
   ]);
 
-  // Horizontal swipe gesture for previous/next chapter without interfering with vertical scroll
+  // Horizontal swipe gesture for previous/next chapter on touch devices (disabled on web/desktop mouse to avoid accidental flips)
   const panResponder = useMemo(
     () =>
       PanResponder.create({
         onMoveShouldSetPanResponder: (_evt, gestureState) => {
-          if (selectionMode) return false;
+          if (Platform.OS === 'web' || selectionMode) return false;
           const absDx = Math.abs(gestureState.dx);
           const absDy = Math.abs(gestureState.dy);
-          return absDx > 32 && absDx > absDy * 1.8;
+          return absDx > 36 && absDx > absDy * 2.0;
         },
         onPanResponderRelease: (_evt, gestureState) => {
           if (gestureState.dx < -70 && !isLastChapter) {
@@ -546,6 +548,15 @@ export function BibleReader() {
           ListFooterComponent={chapterFooter}
           contentContainerStyle={styles.versesContainer}
           showsVerticalScrollIndicator={false}
+          scrollEventThrottle={120}
+          onScroll={(e) => {
+            const offsetY = e.nativeEvent.contentOffset.y;
+            if (offsetY > 420 && !showScrollTop) {
+              setShowScrollTop(true);
+            } else if (offsetY <= 420 && showScrollTop) {
+              setShowScrollTop(false);
+            }
+          }}
           initialNumToRender={22}
           maxToRenderPerBatch={20}
           windowSize={9}
@@ -562,6 +573,24 @@ export function BibleReader() {
           title={`Capítulo ${currentChapter} indisponível`}
           message="Toque na tradução acima para selecionar ou baixar o texto bíblico completo."
         />
+      )}
+
+      {/* Quick Scroll-to-Top Floating Button on long chapters */}
+      {showScrollTop && !distractionFreeMode && !selectionMode && !audioPlaying && (
+        <TouchableOpacity
+          style={[
+            styles.scrollTopBtn,
+            {
+              backgroundColor: theme.colors.surface,
+              borderColor: theme.colors.border,
+            },
+          ]}
+          onPress={() => flatListRef.current?.scrollToOffset({ offset: 0, animated: true })}
+          accessibilityRole="button"
+          accessibilityLabel="Voltar ao topo do capítulo"
+        >
+          <Ionicons name="arrow-up" size={18} color={theme.colors.gold} />
+        </TouchableOpacity>
       )}
 
       {/* Multi-Verse Selection Floating Action Bar */}
@@ -781,52 +810,72 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingTop: 12,
+    paddingTop: 10,
     paddingBottom: 8,
-    paddingLeft: 20,
-    paddingRight: 12,
+    paddingHorizontal: 12,
+    gap: 6,
   },
   selectorsGroup: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    flexShrink: 1,
+    gap: 6,
+    flex: 1,
+    minWidth: 0,
   },
   selectorPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    minHeight: 44,
-    paddingHorizontal: 14,
-    borderRadius: 22,
+    gap: 5,
+    minHeight: 40,
+    paddingHorizontal: 12,
+    borderRadius: 20,
     borderWidth: 1,
     flexShrink: 1,
+    minWidth: 0,
   },
   selectorTitle: {
     fontFamily: fonts.displaySemiBold,
-    fontSize: 19,
+    fontSize: 17,
+    flexShrink: 1,
   },
   translationPill: {
-    minHeight: 44,
-    paddingHorizontal: 13,
-    borderRadius: 22,
+    minHeight: 40,
+    paddingHorizontal: 10,
+    borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
   },
   translationText: {
     fontFamily: fonts.uiExtraBold,
-    fontSize: 13,
+    fontSize: 12,
   },
   headerActions: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 2,
   },
   iconButton: {
-    width: 44,
-    height: 44,
+    width: 38,
+    height: 40,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 22,
+    borderRadius: 20,
+  },
+  scrollTopBtn: {
+    position: 'absolute',
+    right: 16,
+    bottom: 84,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    elevation: 4,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.14,
+    shadowRadius: 6,
   },
   aaButtonText: {
     fontFamily: fonts.displaySemiBold,

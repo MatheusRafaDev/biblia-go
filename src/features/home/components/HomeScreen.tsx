@@ -141,7 +141,7 @@ export function HomeScreen() {
 
   const handleOpenDailyVerseInReader = () => {
     goToPassage(dailyVerse.bookId, dailyVerse.chapter, dailyVerse.verse);
-    router.push('/(tabs)/bible');
+    router.navigate('/(tabs)/bible');
   };
 
   const handleSpeakDailyVerse = () => {
@@ -171,7 +171,7 @@ export function HomeScreen() {
   };
 
   const handleContinueReading = () => {
-    router.push('/(tabs)/bible');
+    router.navigate('/(tabs)/bible');
   };
 
   return (
@@ -216,7 +216,7 @@ export function HomeScreen() {
 
             <TouchableOpacity
               style={[styles.streakPill, { backgroundColor: theme.colors.goldBg }]}
-              onPress={() => router.push('/(tabs)/plan')}
+              onPress={() => router.navigate('/(tabs)/plan')}
               accessibilityRole="button"
               accessibilityLabel={`Sequência atual: ${streakDays} dias`}
             >

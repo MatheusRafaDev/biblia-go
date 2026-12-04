@@ -142,9 +142,9 @@ export function CharacterGraphScreen() {
             justifyContent: 'center',
             marginRight: 10,
           }}
-          onPress={() => router.push('/(tabs)/explore')}
+          onPress={() => (router.canGoBack() ? router.back() : router.navigate('/(tabs)/explore'))}
           accessibilityRole="button"
-          accessibilityLabel="Voltar para Explorar"
+          accessibilityLabel="Voltar"
         >
           <Ionicons name="chevron-back" size={20} color={theme.colors.text} />
         </TouchableOpacity>

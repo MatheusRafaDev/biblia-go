@@ -137,55 +137,24 @@ export function TranslationCompareScreen() {
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={[styles.container, { backgroundColor: theme.colors.background }]}>
-      {/* Header Bar */}
+      {/* Compact 2-row Header Bar (optimized for 393px iPhone width) */}
       <View style={[styles.headerBar, { borderBottomColor: theme.colors.border }]}>
-        <TouchableOpacity
-          style={[
-            styles.stepperBtn,
-            { backgroundColor: theme.colors.surface, borderColor: theme.colors.border, marginRight: 8, width: 44, height: 44, borderRadius: 22 },
-          ]}
-          onPress={() => router.push('/(tabs)/explore')}
-          accessibilityRole="button"
-          accessibilityLabel="Voltar para Explorar"
-        >
-          <Ionicons name="chevron-back" size={20} color={theme.colors.text} />
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={[styles.passagePill, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border, borderRadius: 22, minHeight: 44 }]}
-          onPress={() => setSelectorVisible(true)}
-          accessibilityRole="button"
-          accessibilityLabel={`Passagem atual: ${currentBook.name} ${chapter}:${verse}. Toque para alterar`}
-        >
-          <Text
-            style={[styles.passageText, { color: theme.colors.text, fontFamily: fonts.displaySemiBold, fontSize: 18 }]}
-            numberOfLines={1}
-            ellipsizeMode="tail"
+        <View style={styles.headerTopRow}>
+          <TouchableOpacity
+            style={[
+              styles.stepperBtn,
+              { backgroundColor: theme.colors.surface, borderColor: theme.colors.border },
+            ]}
+            onPress={() => (router.canGoBack() ? router.back() : router.navigate('/(tabs)/explore'))}
+            accessibilityRole="button"
+            accessibilityLabel="Voltar"
           >
-            {currentBook.name} {chapter}:{verse}
+            <Ionicons name="chevron-back" size={20} color={theme.colors.text} />
+          </TouchableOpacity>
+
+          <Text style={[styles.headerTitle, { color: theme.colors.text }]} numberOfLines={1}>
+            Comparar Versões
           </Text>
-          <Ionicons name="chevron-down" size={16} color={theme.colors.gold} />
-        </TouchableOpacity>
-
-        {/* Stepper buttons & Copy action */}
-        <View style={styles.stepperGroup}>
-          <TouchableOpacity
-            style={[styles.stepperBtn, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}
-            onPress={handlePrevVerse}
-            disabled={verse <= 1}
-            accessibilityRole="button"
-            accessibilityLabel="Versículo anterior"
-          >
-            <Ionicons name="chevron-back" size={20} color={verse <= 1 ? theme.colors.textMuted : theme.colors.text} />
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[styles.stepperBtn, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}
-            onPress={handleNextVerse}
-            accessibilityRole="button"
-            accessibilityLabel="Próximo versículo"
-          >
-            <Ionicons name="chevron-forward" size={20} color={theme.colors.text} />
-          </TouchableOpacity>
 
           <TouchableOpacity
             style={[styles.stepperBtn, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}
@@ -193,8 +162,54 @@ export function TranslationCompareScreen() {
             accessibilityRole="button"
             accessibilityLabel="Copiar comparação de versões"
           >
-            <Ionicons name={copied ? 'checkmark-circle' : 'copy-outline'} size={18} color={copied ? '#15803D' : theme.colors.text} />
+            <Ionicons
+              name={copied ? 'checkmark-circle' : 'copy-outline'}
+              size={18}
+              color={copied ? theme.colors.cardPastelGreenText : theme.colors.text}
+            />
           </TouchableOpacity>
+        </View>
+
+        <View style={styles.headerControlsRow}>
+          <TouchableOpacity
+            style={[
+              styles.passagePill,
+              { backgroundColor: theme.colors.surface, borderColor: theme.colors.border },
+            ]}
+            onPress={() => setSelectorVisible(true)}
+            accessibilityRole="button"
+            accessibilityLabel={`Passagem atual: ${currentBook.name} ${chapter}:${verse}. Toque para alterar`}
+          >
+            <Text
+              style={[styles.passageText, { color: theme.colors.text, fontFamily: fonts.displaySemiBold }]}
+              numberOfLines={1}
+              ellipsizeMode="tail"
+            >
+              {currentBook.name} {chapter}:{verse}
+            </Text>
+            <Ionicons name="chevron-down" size={16} color={theme.colors.gold} />
+          </TouchableOpacity>
+
+          <View style={styles.stepperGroup}>
+            <TouchableOpacity
+              style={[styles.stepperBtn, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}
+              onPress={handlePrevVerse}
+              disabled={verse <= 1}
+              accessibilityRole="button"
+              accessibilityLabel="Versículo anterior"
+            >
+              <Ionicons name="chevron-back" size={20} color={verse <= 1 ? theme.colors.textMuted : theme.colors.text} />
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[styles.stepperBtn, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}
+              onPress={handleNextVerse}
+              accessibilityRole="button"
+              accessibilityLabel="Próximo versículo"
+            >
+              <Ionicons name="chevron-forward" size={20} color={theme.colors.text} />
+            </TouchableOpacity>
+          </View>
         </View>
       </View>
 
@@ -432,37 +447,53 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   headerBar: {
+    flexDirection: 'column',
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    gap: 10,
+    borderBottomWidth: 1,
+  },
+  headerTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
+    gap: 10,
+  },
+  headerTitle: {
+    flex: 1,
+    textAlign: 'center',
+    fontFamily: fonts.displayMedium,
+    fontSize: 20,
+  },
+  headerControlsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
   },
   passagePill: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
     gap: 8,
-    paddingHorizontal: 16,
-    minHeight: 44,
-    borderRadius: 22,
+    paddingHorizontal: 14,
+    minHeight: 42,
+    borderRadius: 21,
     borderWidth: 1,
-    marginRight: 8,
   },
   passageText: {
-    fontSize: 16,
+    fontSize: 17,
     flexShrink: 1,
   },
   stepperGroup: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 6,
   },
   stepperBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',

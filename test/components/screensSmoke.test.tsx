@@ -7,7 +7,13 @@ vi.mock('@expo/vector-icons', () => ({
   Ionicons: (props: Record<string, unknown>) => React.createElement('span', props),
 }));
 vi.mock('expo-router', () => ({
-  router: { push: vi.fn(), replace: vi.fn(), back: vi.fn() },
+  router: {
+    push: vi.fn(),
+    replace: vi.fn(),
+    navigate: vi.fn(),
+    back: vi.fn(),
+    canGoBack: vi.fn(() => false),
+  },
   useLocalSearchParams: () => ({}),
   useFocusEffect: vi.fn(),
 }));

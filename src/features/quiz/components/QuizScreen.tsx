@@ -179,7 +179,15 @@ export function QuizScreen() {
             alignItems: 'center',
             justifyContent: 'center',
           }}
-          onPress={() => (mode === 'home' ? router.push('/(tabs)/explore') : setMode('home'))}
+          onPress={() => {
+            if (mode !== 'home') {
+              setMode('home');
+            } else if (router.canGoBack()) {
+              router.back();
+            } else {
+              router.navigate('/(tabs)/explore');
+            }
+          }}
           accessibilityRole="button"
           accessibilityLabel="Voltar"
         >
