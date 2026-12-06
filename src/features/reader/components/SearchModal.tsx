@@ -137,14 +137,14 @@ export function SearchModal({ visible, onClose }: SearchModalProps) {
     saveRecentSearch(query);
     goToPassage(item.book_id, item.chapter, item.verse);
     onClose();
-    router.push('/(tabs)/bible');
+    router.navigate('/(tabs)/bible');
   };
 
   const handleSelectSemantic = (item: SemanticSearchResult) => {
     saveRecentSearch(query);
     goToPassage(item.bookId, item.chapter, item.verse);
     onClose();
-    router.push('/(tabs)/bible');
+    router.navigate('/(tabs)/bible');
   };
 
   const handleSelectThemePill = (themeName: string) => {
@@ -226,8 +226,8 @@ export function SearchModal({ visible, onClose }: SearchModalProps) {
           {item.bookName} {item.chapter}:{item.verse}
         </Text>
         <View style={[styles.scoreBadge, { backgroundColor: theme.colors.cardPastelGreen }]}>
-          <Ionicons name="sparkles" size={12} color="#2E7D32" />
-          <Text style={[styles.scoreBadgeText, { color: '#1B5E20', fontFamily: 'Nunito_700Bold' }]}>
+          <Ionicons name="sparkles" size={12} color={theme.colors.cardPastelGreenText} />
+          <Text style={[styles.scoreBadgeText, { color: theme.colors.cardPastelGreenText, fontFamily: 'Nunito_700Bold' }]}>
             {Math.round(item.similarityScore * 100)}% relevância
           </Text>
         </View>
@@ -266,7 +266,14 @@ export function SearchModal({ visible, onClose }: SearchModalProps) {
               placeholderTextColor={theme.colors.textMuted}
               value={query}
               onChangeText={handleQueryChange}
-              onSubmitEditing={() => saveRecentSearch(query)}
+              onSubmitEditing={() => {
+                saveRecentSearch(query);
+                if (parsedPassage) {
+                  goToPassage(parsedPassage.book.id, parsedPassage.chapter, parsedPassage.verse);
+                  onClose();
+                  router.navigate('/(tabs)/bible');
+                }
+              }}
               style={[styles.searchInput, { color: theme.colors.text, fontFamily: 'Nunito_400Regular' }]}
               returnKeyType="search"
               clearButtonMode="while-editing"

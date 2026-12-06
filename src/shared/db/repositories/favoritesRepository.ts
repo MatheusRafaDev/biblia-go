@@ -132,12 +132,38 @@ export class FavoritesRepository implements IFavoritesRepository {
     bookId: number,
     chapter: number,
     verse: number,
-    color = '#FFF59D'
+    color?: string
   ): Promise<boolean> {
-    const existing = await this.isFavorite(translationId, bookId, chapter, verse);
+    const existing = await this.db.getFirstAsync<{ id: number; highlight_color: string | null }>(
+      `SELECT id, highlight_color FROM favorites
+       WHERE translation_id = ? AND book_id = ? AND chapter = ? AND verse = ?;`,
+      translationId,
+      bookId,
+      chapter,
+      verse
+    );
     const nowIso = new Date().toISOString();
 
     if (existing) {
+      const requestedColor = color?.trim();
+      // If user picked a DIFFERENT non-empty highlight color, update color in place while preserving note & tags
+      if (
+        requestedColor &&
+        requestedColor.toUpperCase() !== (existing.highlight_color ?? '').toUpperCase()
+      ) {
+        await this.db.runAsync(
+          `UPDATE favorites SET highlight_color = ?, updated_at = ?
+           WHERE translation_id = ? AND book_id = ? AND chapter = ? AND verse = ?;`,
+          requestedColor,
+          nowIso,
+          translationId,
+          bookId,
+          chapter,
+          verse
+        );
+        return true;
+      }
+
       await this.db.runAsync(
         `DELETE FROM favorites 
          WHERE translation_id = ? AND book_id = ? AND chapter = ? AND verse = ?;`,
@@ -149,6 +175,7 @@ export class FavoritesRepository implements IFavoritesRepository {
       await this.recordDeletionTombstone(translationId, bookId, chapter, verse, nowIso);
       return false;
     } else {
+      const insertColor = color && color.trim().length > 0 ? color : '#FFF59D';
       await this.db.runAsync(
         `INSERT INTO favorites (translation_id, book_id, chapter, verse, highlight_color, updated_at)
          VALUES (?, ?, ?, ?, ?, ?);`,
@@ -156,7 +183,7 @@ export class FavoritesRepository implements IFavoritesRepository {
         bookId,
         chapter,
         verse,
-        color,
+        insertColor,
         nowIso
       );
       await this.clearDeletionTombstone(translationId, bookId, chapter, verse);

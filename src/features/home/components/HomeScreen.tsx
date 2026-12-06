@@ -12,6 +12,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useAppTheme, useThemeStore } from '@/src/shared/hooks/useTheme';
 import { fonts } from '@/src/shared/constants/typography';
 import { useReaderStore } from '@/src/shared/stores/useReaderStore';
+import { CANONICAL_BOOKS } from '@/src/shared/constants/books';
 import { useAuthStore } from '@/src/shared/stores/useAuthStore';
 import { useDatabase } from '@/src/shared/db/client';
 import { useCurrentBook } from '@/src/features/reader/hooks/useBibleReader';
@@ -63,7 +64,18 @@ export function HomeScreen() {
   const currentChapter = useReaderStore((s) => s.currentChapter);
   const currentTranslation = useReaderStore((s) => s.currentTranslation);
   const targetVerse = useReaderStore((s) => s.targetVerse);
+  const recentPassages = useReaderStore((s) => s.recentPassages);
   const goToPassage = useReaderStore((s) => s.goToPassage);
+
+  const recentChips = useMemo(() => {
+    return recentPassages
+      .map((rp) => {
+        const book = CANONICAL_BOOKS.find((b) => b.id === rp.bookId);
+        return book ? { ...rp, bookName: book.name } : null;
+      })
+      .filter((item): item is { bookId: number; chapter: number; timestamp: number; bookName: string } => item !== null)
+      .slice(0, 6);
+  }, [recentPassages]);
 
   const [dailyModalVisible, setDailyModalVisible] = useState(false);
   const [aiModalVisible, setAiModalVisible] = useState(false);
@@ -347,10 +359,60 @@ export function HomeScreen() {
           </TouchableOpacity>
         </View>
 
+        {/* Recent Passages Quick Strip */}
+        {recentChips.length > 1 && (
+          <View style={styles.recentStripBlock}>
+            <Text style={[styles.recentStripLabel, { color: theme.colors.textMuted }]}>
+              LEITURAS RECENTES
+            </Text>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.recentStripScroll}
+            >
+              {recentChips.map((item) => {
+                const isCurrent = item.bookId === currentBook.id && item.chapter === currentChapter;
+                return (
+                  <TouchableOpacity
+                    key={`${item.bookId}-${item.chapter}`}
+                    style={[
+                      styles.recentStripChip,
+                      {
+                        backgroundColor: isCurrent ? theme.colors.goldBg : theme.colors.surface,
+                        borderColor: isCurrent ? theme.colors.goldBorder : theme.colors.border,
+                      },
+                    ]}
+                    onPress={() => {
+                      goToPassage(item.bookId, item.chapter);
+                      router.navigate('/(tabs)/bible');
+                    }}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Abrir leitura recente ${item.bookName} ${item.chapter}`}
+                  >
+                    <Ionicons
+                      name="time-outline"
+                      size={13}
+                      color={isCurrent ? theme.colors.goldText : theme.colors.textMuted}
+                    />
+                    <Text
+                      style={[
+                        styles.recentStripChipText,
+                        { color: isCurrent ? theme.colors.goldText : theme.colors.textSecondary },
+                      ]}
+                    >
+                      {item.bookName} {item.chapter}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+          </View>
+        )}
+
         {/* Active Reading Plan Card */}
         <TouchableOpacity
           activeOpacity={0.9}
-          onPress={() => router.push('/(tabs)/plan')}
+          onPress={() => router.navigate('/(tabs)/plan')}
           style={[
             styles.surfaceCard,
             styles.planCard,
@@ -693,5 +755,32 @@ const styles = StyleSheet.create({
     fontFamily: fonts.uiExtraBold,
     fontSize: 13,
     lineHeight: 17,
+  },
+  recentStripBlock: {
+    gap: 8,
+  },
+  recentStripLabel: {
+    fontFamily: fonts.uiExtraBold,
+    fontSize: 11,
+    letterSpacing: 1.4,
+    paddingHorizontal: 2,
+  },
+  recentStripScroll: {
+    gap: 8,
+    paddingRight: 4,
+  },
+  recentStripChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 16,
+    borderWidth: 1,
+    minHeight: 36,
+  },
+  recentStripChipText: {
+    fontFamily: fonts.uiBold,
+    fontSize: 12,
   },
 });

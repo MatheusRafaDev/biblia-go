@@ -80,10 +80,12 @@ export function BibleReader() {
   const [dailyModalTab, setDailyModalTab] = useState<'verse' | 'quote'>('verse');
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [audioPlaying, setAudioPlaying] = useState(false);
+  const [audioStartVerse, setAudioStartVerse] = useState<number | null>(null);
   const [activeAudioVerse, setActiveAudioVerse] = useState<number | null>(null);
   const [distractionFreeMode, setDistractionFreeMode] = useState(false);
   const [selectedVerses, setSelectedVerses] = useState<number[]>([]);
   const [showScrollTop, setShowScrollTop] = useState(false);
+  const [scrollProgress, setScrollProgress] = useState(0);
 
   const { data: verses, isLoading } = useChapterVerses();
   const { data: favorites } = useChapterFavorites();
@@ -348,6 +350,11 @@ export function BibleReader() {
     showToast(`Capítulo ${currentBook.name} ${currentChapter} copiado com referências!`);
   };
 
+  const handleSpeakFromVerse = useCallback((verseNum: number) => {
+    setAudioStartVerse(verseNum);
+    setAudioPlaying(true);
+  }, []);
+
   const renderVerseItem = useCallback(
     ({ item }: { item: DbVerse }) => {
       const favInfo = favoritesMap.get(item.verse);
@@ -364,6 +371,7 @@ export function BibleReader() {
           isMultiSelected={selectedVerses.includes(item.verse)}
           onStartMultiSelect={handleStartMultiSelect}
           onToggleMultiSelect={handleToggleMultiSelect}
+          onSpeakFromVerse={handleSpeakFromVerse}
         />
       );
     },
@@ -375,6 +383,7 @@ export function BibleReader() {
       selectedVerses,
       handleStartMultiSelect,
       handleToggleMultiSelect,
+      handleSpeakFromVerse,
     ]
   );
 
@@ -517,6 +526,21 @@ export function BibleReader() {
         </View>
       )}
 
+      {/* Subtle 2px Chapter Reading Progress Track */}
+      {!distractionFreeMode && verses && verses.length > 0 && (
+        <View style={[styles.readingProgressTrack, { backgroundColor: theme.colors.border }]}>
+          <View
+            style={[
+              styles.readingProgressFill,
+              {
+                backgroundColor: theme.colors.gold,
+                width: `${Math.min(100, Math.max(0, Math.round(scrollProgress * 100)))}%`,
+              },
+            ]}
+          />
+        </View>
+      )}
+
       {/* Toast Feedback */}
       {toastMessage && (
         <View
@@ -550,7 +574,11 @@ export function BibleReader() {
           showsVerticalScrollIndicator={false}
           scrollEventThrottle={120}
           onScroll={(e) => {
-            const offsetY = e.nativeEvent.contentOffset.y;
+            const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
+            const offsetY = contentOffset.y;
+            const maxScroll = Math.max(1, contentSize.height - layoutMeasurement.height);
+            const ratio = Math.min(1, Math.max(0, offsetY / maxScroll));
+            setScrollProgress(ratio);
             if (offsetY > 420 && !showScrollTop) {
               setShowScrollTop(true);
             } else if (offsetY <= 420 && showScrollTop) {
@@ -751,8 +779,19 @@ export function BibleReader() {
           bookName={currentBook.name}
           chapter={currentChapter}
           verses={verses}
+          startVerseNumber={audioStartVerse}
+          onChapterFinished={() => {
+            setAudioStartVerse(null);
+            if (!isLastChapter) {
+              handleNextChapter();
+            } else {
+              setAudioPlaying(false);
+              setActiveAudioVerse(null);
+            }
+          }}
           onClose={() => {
             setAudioPlaying(false);
+            setAudioStartVerse(null);
             setActiveAudioVerse(null);
           }}
           onActiveVerseChange={setActiveAudioVerse}
@@ -880,6 +919,14 @@ const styles = StyleSheet.create({
   aaButtonText: {
     fontFamily: fonts.displaySemiBold,
     fontSize: 20,
+  },
+  readingProgressTrack: {
+    height: 2,
+    width: '100%',
+    overflow: 'hidden',
+  },
+  readingProgressFill: {
+    height: '100%',
   },
   toastBanner: {
     flexDirection: 'row',

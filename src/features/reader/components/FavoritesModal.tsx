@@ -93,7 +93,7 @@ export function FavoritesModal({ visible, onClose }: FavoritesModalProps) {
   const handleOpenPassage = (item: DbFavorite) => {
     goToPassage(item.book_id, item.chapter, item.verse);
     onClose();
-    router.push('/(tabs)/bible');
+    router.navigate('/(tabs)/bible');
   };
 
   const handleStartEditNote = (item: DbFavorite) => {

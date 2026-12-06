@@ -162,7 +162,7 @@ export function AiAssistantModal({ visible, onClose, initialQuery }: AiAssistant
   const handleOpenCitation = (bookId: number, chapter: number, verse: number) => {
     goToPassage(bookId, chapter, verse);
     onClose();
-    router.push('/(tabs)/bible');
+    router.navigate('/(tabs)/bible');
   };
 
   return (

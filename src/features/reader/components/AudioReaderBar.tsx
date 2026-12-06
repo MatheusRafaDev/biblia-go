@@ -10,7 +10,9 @@ interface AudioReaderBarProps {
   verses: DbVerse[];
   bookName: string;
   chapter: number;
+  startVerseNumber?: number | null;
   onActiveVerseChange?: (verseNumber: number | null) => void;
+  onChapterFinished?: () => void;
   onClose: () => void;
 }
 
@@ -20,7 +22,9 @@ export function AudioReaderBar({
   verses,
   bookName,
   chapter,
+  startVerseNumber,
   onActiveVerseChange,
+  onChapterFinished,
   onClose,
 }: AudioReaderBarProps) {
   const theme = useAppTheme();
@@ -62,6 +66,8 @@ export function AudioReaderBar({
           if (isStoppedRef.current) return;
           if (index + 1 < verses.length) {
             speakVerseRef.current(index + 1, customRate ?? rate);
+          } else if (onChapterFinished) {
+            onChapterFinished();
           } else {
             stopAudio();
           }
@@ -72,7 +78,7 @@ export function AudioReaderBar({
         },
       });
     },
-    [verses, rate, onActiveVerseChange, stopAudio]
+    [verses, rate, onActiveVerseChange, onChapterFinished, stopAudio]
   );
 
   useEffect(() => {
@@ -119,18 +125,22 @@ export function AudioReaderBar({
     }
   };
 
-  // Auto-start on mount or chapter change
+  // Auto-start on mount, chapter change, or explicit startVerseNumber selection
   useEffect(() => {
+    const startIdx =
+      startVerseNumber != null
+        ? Math.max(0, verses.findIndex((v) => v.verse === startVerseNumber))
+        : 0;
     const timer = setTimeout(() => {
-      setCurrentIdx(0);
-      speakVerseRef.current(0);
+      setCurrentIdx(startIdx);
+      speakVerseRef.current(startIdx);
     }, 0);
 
     return () => {
       clearTimeout(timer);
       stopAudio();
     };
-  }, [chapter, bookName, stopAudio]);
+  }, [chapter, bookName, startVerseNumber, verses, stopAudio]);
 
   return (
     <View

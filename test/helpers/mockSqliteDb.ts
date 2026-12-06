@@ -222,6 +222,30 @@ export class MockSqliteDb implements ISqliteDb {
       return { changes: 1, lastInsertRowId: newFav.id };
     }
 
+    if (s.startsWith('UPDATE favorites SET highlight_color = ?')) {
+      const [highlight_color, updated_at, translation_id, book_id, chapter, verse] = params as [
+        string,
+        string,
+        string,
+        number,
+        number,
+        number,
+      ];
+      const fav = this.favorites.find(
+        (f) =>
+          f.translation_id === translation_id &&
+          f.book_id === book_id &&
+          f.chapter === chapter &&
+          f.verse === verse
+      );
+      if (fav) {
+        fav.highlight_color = highlight_color;
+        fav.updated_at = updated_at;
+        return { changes: 1, lastInsertRowId: fav.id };
+      }
+      return { changes: 0, lastInsertRowId: 0 };
+    }
+
     if (s.startsWith('UPDATE favorites SET tags = ?')) {
       const [tags, updated_at, translation_id, book_id, chapter, verse] = params as [
         string | null,
@@ -614,7 +638,10 @@ export class MockSqliteDb implements ISqliteDb {
       return (found ? { id: found.id } : null) as unknown as T;
     }
 
-    if (s.includes('SELECT id FROM favorites WHERE translation_id = ?')) {
+    if (
+      s.includes('SELECT id FROM favorites WHERE translation_id = ?') ||
+      s.includes('SELECT id, highlight_color FROM favorites WHERE translation_id = ?')
+    ) {
       const [translation_id, book_id, chapter, verse] = params as [string, number, number, number];
       const fav = this.favorites.find(
         (f) =>

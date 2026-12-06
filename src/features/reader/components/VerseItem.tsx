@@ -30,6 +30,7 @@ interface VerseItemProps {
   isMultiSelected?: boolean;
   onToggleMultiSelect?: (verseNumber: number) => void;
   onStartMultiSelect?: (verseNumber: number) => void;
+  onSpeakFromVerse?: (verseNumber: number) => void;
 }
 
 // Map legacy/saved highlight colors to the Edição Sagrada palette (Papel & Vigília)
@@ -68,6 +69,7 @@ function VerseItemComponent({
   isMultiSelected = false,
   onToggleMultiSelect,
   onStartMultiSelect,
+  onSpeakFromVerse,
 }: VerseItemProps) {
   const theme = useAppTheme();
   const fontSize = useReaderStore((s) => s.fontSize);
@@ -115,9 +117,9 @@ function VerseItemComponent({
     }
   };
 
-  const handleToggleTag = (tag: string) => {
+  const handleToggleTag = async (tag: string) => {
     if (!isFavorited) {
-      toggleFavoriteMutation.mutate({
+      await toggleFavoriteMutation.mutateAsync({
         verse: verseNumber,
         color: activeColor || VERSE_HIGHLIGHTS[0].color,
       });
@@ -131,9 +133,9 @@ function VerseItemComponent({
     });
   };
 
-  const handleSaveNote = () => {
+  const handleSaveNote = async () => {
     if (!isFavorited) {
-      toggleFavoriteMutation.mutate({
+      await toggleFavoriteMutation.mutateAsync({
         verse: verseNumber,
         color: activeColor || VERSE_HIGHLIGHTS[0].color,
       });
@@ -298,6 +300,20 @@ function VerseItemComponent({
 
             {/* Quick Contextual Actions */}
             <View style={styles.actionsIconsGroup}>
+              {onSpeakFromVerse && (
+                <TouchableOpacity
+                  style={styles.actionIconBtn}
+                  onPress={() => {
+                    setShowActions(false);
+                    onSpeakFromVerse(verseNumber);
+                  }}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Ouvir a partir do versículo ${verseNumber}`}
+                >
+                  <Ionicons name="volume-medium-outline" size={20} color={theme.colors.gold} />
+                </TouchableOpacity>
+              )}
+
               <TouchableOpacity
                 style={styles.actionIconBtn}
                 onPress={() => setShowNoteInput((prev) => !prev)}

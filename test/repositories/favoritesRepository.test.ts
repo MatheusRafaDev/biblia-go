@@ -37,6 +37,14 @@ describe('FavoritesRepository', () => {
     const favs = await repo.getFavorites('ACF11');
     expect(favs).toHaveLength(1);
     expect(favs[0].note).toBe('Versículo fundamental da criação do universo.');
+
+    // Trocar a cor de destaque deve preservar a anotação e tags existentes
+    const stillFav = await repo.toggleFavorite('ACF11', 1, 1, 1, '#DBE9D4');
+    expect(stillFav).toBe(true);
+    const updatedFavs = await repo.getFavorites('ACF11');
+    expect(updatedFavs).toHaveLength(1);
+    expect(updatedFavs[0].highlight_color).toBe('#DBE9D4');
+    expect(updatedFavs[0].note).toBe('Versículo fundamental da criação do universo.');
   });
 
   it('deve registrar tombstone ao remover favorito e limpar ao re-adicionar ou sincronizar', async () => {
