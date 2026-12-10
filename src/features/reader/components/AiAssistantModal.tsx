@@ -335,7 +335,7 @@ export function AiAssistantModal({ visible, onClose, initialQuery }: AiAssistant
             <Ionicons
               name="send"
               size={18}
-              color={question.trim() ? '#FFFFFF' : theme.colors.textMuted}
+              color={question.trim() ? theme.colors.onGold : theme.colors.textMuted}
             />
           </TouchableOpacity>
         </View>

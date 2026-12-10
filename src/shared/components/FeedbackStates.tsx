@@ -74,7 +74,7 @@ export function ErrorState({
             <Text
               style={[
                 styles.retryText,
-                { color: '#FFFFFF', fontFamily: 'Nunito_700Bold' },
+                { color: theme.colors.onGold, fontFamily: 'Nunito_700Bold' },
               ]}
             >
               Tentar novamente

@@ -66,6 +66,42 @@ export const VERSE_HIGHLIGHTS = [
   { id: 'coral', label: 'Coral rosa', color: palette.highlightCoral, darkColor: palette.darkHighlightCoral },
 ] as const;
 
+export const HIGHLIGHT_COLOR_FAMILIES = [
+  {
+    ...VERSE_HIGHLIGHTS[0],
+    aliases: [palette.highlightYellow, palette.darkHighlightYellow, '#FFF59D', '#FEF08A', '#FFE699'],
+  },
+  {
+    ...VERSE_HIGHLIGHTS[1],
+    aliases: [palette.highlightGreen, palette.darkHighlightGreen, '#C8E6C9', '#BBF7D0', '#A7F3D0'],
+  },
+  {
+    ...VERSE_HIGHLIGHTS[2],
+    aliases: [palette.highlightBlue, palette.darkHighlightBlue, '#BBDEFB', '#BAE6FD'],
+  },
+  {
+    ...VERSE_HIGHLIGHTS[3],
+    aliases: [palette.highlightCoral, palette.darkHighlightCoral, '#FFCCBC', '#FECDD3', '#FFE0B2'],
+  },
+] as const;
+
+export function getHighlightFamilyId(color?: string | null): string | null {
+  if (!color) return null;
+  const upper = color.trim().toUpperCase();
+  for (const family of HIGHLIGHT_COLOR_FAMILIES) {
+    if (family.aliases.some((hex) => hex.toUpperCase() === upper)) {
+      return family.id;
+    }
+  }
+  return upper;
+}
+
+export function matchesHighlightFamily(color: string | null | undefined, filterId: string): boolean {
+  if (!filterId || filterId === 'todos') return true;
+  const familyId = getHighlightFamilyId(color);
+  return familyId === filterId || familyId === filterId.trim().toUpperCase();
+}
+
 export const themeLight = {
   isDark: false,
   colors: {

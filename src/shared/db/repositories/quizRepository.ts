@@ -5,6 +5,7 @@ export interface DbQuizResult {
   category: string;
   score: number;
   total_questions: number;
+  correct_answers?: number | null;
   played_at: string;
 }
 
@@ -15,7 +16,12 @@ export interface QuizStats {
 }
 
 export interface IQuizRepository {
-  saveResult(category: string, score: number, totalQuestions: number): Promise<number>;
+  saveResult(
+    category: string,
+    score: number,
+    totalQuestions: number,
+    correctAnswers?: number
+  ): Promise<number>;
   getHistory(): Promise<DbQuizResult[]>;
   getAllResults(): Promise<DbQuizResult[]>;
   applyCloudQuizResult(
@@ -31,19 +37,25 @@ export interface IQuizRepository {
 export class QuizRepository implements IQuizRepository {
   constructor(private db: ISqliteDb) {}
 
-  async saveResult(category: string, score: number, totalQuestions: number): Promise<number> {
+  async saveResult(
+    category: string,
+    score: number,
+    totalQuestions: number,
+    correctAnswers?: number
+  ): Promise<number> {
     const res = await this.db.runAsync(
-      `INSERT INTO quiz_progress (category, score, total_questions) VALUES (?, ?, ?);`,
+      `INSERT INTO quiz_progress (category, score, total_questions, correct_answers) VALUES (?, ?, ?, ?);`,
       category,
       score,
-      totalQuestions
+      totalQuestions,
+      correctAnswers ?? null
     );
     return res.lastInsertRowId;
   }
 
   async getHistory(): Promise<DbQuizResult[]> {
     return this.db.getAllAsync<DbQuizResult>(
-      `SELECT id, category, score, total_questions, played_at 
+      `SELECT id, category, score, total_questions, correct_answers, played_at
        FROM quiz_progress 
        ORDER BY id DESC 
        LIMIT 20;`
@@ -52,7 +64,7 @@ export class QuizRepository implements IQuizRepository {
 
   async getAllResults(): Promise<DbQuizResult[]> {
     return this.db.getAllAsync<DbQuizResult>(
-      `SELECT id, category, score, total_questions, played_at 
+      `SELECT id, category, score, total_questions, correct_answers, played_at
        FROM quiz_progress 
        ORDER BY id ASC;`
     );
@@ -100,12 +112,16 @@ export class QuizRepository implements IQuizRepository {
     );
     const highestScore = highRow?.maxScore ?? 0;
 
-    const allGames = await this.getHistory();
-    const sumPercent = allGames.reduce(
-      (acc, g) => acc + (g.total_questions > 0 ? (g.score / g.total_questions) * 100 : 0),
-      0
-    );
-    const averagePercent = Math.round(sumPercent / allGames.length);
+    const allGames = await this.getAllResults();
+    const sumPercent = allGames.reduce((acc, g) => {
+      if (g.total_questions <= 0) return acc;
+      if (g.correct_answers != null) {
+        return acc + Math.min(100, Math.max(0, (g.correct_answers / g.total_questions) * 100));
+      }
+      const inferredCorrect = Math.min(g.score, g.total_questions);
+      return acc + Math.max(0, (inferredCorrect / g.total_questions) * 100);
+    }, 0);
+    const averagePercent = allGames.length > 0 ? Math.round(sumPercent / allGames.length) : 0;
 
     return {
       totalGames,

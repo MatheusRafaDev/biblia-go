@@ -173,7 +173,7 @@ export function TranslationPickerModal({ visible, onClose }: TranslationPickerMo
             const bundled = isBundledTranslation(t.id);
 
             return (
-              <TouchableOpacity
+              <View
                 key={t.id}
                 style={[
                   styles.card,
@@ -182,12 +182,14 @@ export function TranslationPickerModal({ visible, onClose }: TranslationPickerMo
                     borderColor: isSelected ? theme.colors.gold : theme.colors.border,
                   },
                 ]}
-                onPress={() => void handleSelect(t.id)}
-                disabled={isDownloading || importBusy}
-                accessibilityRole="button"
-                accessibilityLabel={`${t.name}, código ${t.id}`}
               >
-                <View style={styles.cardInfo}>
+                <TouchableOpacity
+                  style={styles.cardInfo}
+                  onPress={() => void handleSelect(t.id)}
+                  disabled={isDownloading || importBusy}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${t.name}, código ${t.id}`}
+                >
                   <View style={styles.cardHeader}>
                     <Text style={[styles.cardTitle, { color: theme.colors.text, fontFamily: 'Nunito_700Bold' }]}>
                       {t.id}
@@ -217,7 +219,7 @@ export function TranslationPickerModal({ visible, onClose }: TranslationPickerMo
                   <Text style={[styles.cardSubtitle, { color: theme.colors.textSecondary, fontFamily: 'Nunito_400Regular' }]}>
                     {t.name}
                   </Text>
-                </View>
+                </TouchableOpacity>
 
                 {!isDownloaded && bundled && (
                   <TouchableOpacity
@@ -242,7 +244,7 @@ export function TranslationPickerModal({ visible, onClose }: TranslationPickerMo
                     <Ionicons name="folder-open-outline" size={20} color={theme.colors.gold} />
                   </TouchableOpacity>
                 )}
-              </TouchableOpacity>
+              </View>
             );
           })}
         </ScrollView>

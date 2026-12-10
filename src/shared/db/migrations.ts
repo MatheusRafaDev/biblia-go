@@ -409,6 +409,17 @@ export const migrations: Migration[] = [
       `);
     },
   },
+  {
+    version: 6,
+    name: 'quiz_progress_correct_answers',
+    up: async (db: ISqliteDb) => {
+      try {
+        await db.execAsync(`ALTER TABLE quiz_progress ADD COLUMN correct_answers INTEGER;`);
+      } catch {
+        // Column may already exist on freshly created or previously migrated databases
+      }
+    },
+  },
 ];
 
 export async function runMigrations(db: ISqliteDb): Promise<void> {

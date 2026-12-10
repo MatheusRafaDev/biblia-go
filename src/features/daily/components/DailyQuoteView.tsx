@@ -6,6 +6,7 @@ import {
   StyleSheet,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { router } from 'expo-router';
 import { useAppTheme } from '@/src/shared/hooks/useTheme';
 import { useReaderStore } from '@/src/shared/stores/useReaderStore';
 import { DailyQuote } from '../data/dailyQuotes';
@@ -36,6 +37,7 @@ export function DailyQuoteView({ onClose, initialQuote }: DailyQuoteViewProps) {
     const { bookId, chapter, verse } = currentQuote.relatedVerse;
     goToPassage(bookId, chapter, verse);
     onClose?.();
+    router.navigate('/(tabs)/bible');
   };
 
   const handleCopyOrShare = async () => {
@@ -253,12 +255,12 @@ export function DailyQuoteView({ onClose, initialQuote }: DailyQuoteViewProps) {
           <Ionicons
             name={copied ? 'checkmark-circle' : 'share-social-outline'}
             size={18}
-            color="#FFFFFF"
+            color={theme.colors.onGold}
           />
           <Text
             style={[
               styles.primaryActionText,
-              { color: '#FFFFFF', fontFamily: 'Nunito_700Bold' },
+              { color: theme.colors.onGold, fontFamily: 'Nunito_700Bold' },
             ]}
           >
             {copied ? 'Copiado para a área de transferência!' : 'Compartilhar Frase'}

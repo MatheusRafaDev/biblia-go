@@ -12,6 +12,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useAppTheme } from '@/src/shared/hooks/useTheme';
+import {
+  HIGHLIGHT_COLOR_FAMILIES,
+  matchesHighlightFamily,
+} from '@/src/shared/constants/theme';
 import { BOOKS_BY_ID } from '@/src/shared/constants/books';
 import { useReaderStore } from '@/src/shared/stores/useReaderStore';
 import {
@@ -46,7 +50,8 @@ export function FavoritesModal({ visible, onClose }: FavoritesModalProps) {
   const [copied, setCopied] = useState(false);
 
   const filtered = favorites?.filter((f) => {
-    const matchesColor = activeColorFilter === 'todos' || f.highlight_color === activeColorFilter;
+    const matchesColor =
+      activeColorFilter === 'todos' || matchesHighlightFamily(f.highlight_color, activeColorFilter);
     if (!matchesColor) return false;
     const favTags = parseFavoriteTags(f.tags);
     const matchesTag = activeTagFilter === 'todas' || favTags.includes(activeTagFilter);
@@ -54,10 +59,11 @@ export function FavoritesModal({ visible, onClose }: FavoritesModalProps) {
     if (searchQuery.trim().length === 0) return true;
     const book = BOOKS_BY_ID.get(f.book_id);
     const bookName = book?.name.toLowerCase() ?? '';
+    const fullRef = `${bookName} ${f.chapter}:${f.verse}`;
     const note = f.note?.toLowerCase() ?? '';
     const tagsStr = favTags.join(' ').toLowerCase();
     const q = searchQuery.toLowerCase().trim();
-    return note.includes(q) || bookName.includes(q) || tagsStr.includes(q);
+    return note.includes(q) || bookName.includes(q) || fullRef.includes(q) || tagsStr.includes(q);
   });
 
   const handleToggleItemTag = (item: DbFavorite, tag: string) => {
@@ -78,7 +84,11 @@ export function FavoritesModal({ visible, onClose }: FavoritesModalProps) {
     for (const fav of favorites) {
       const book = BOOKS_BY_ID.get(fav.book_id);
       const ref = `${book?.name ?? 'Livro'} ${fav.chapter}:${fav.verse}`;
+      const favTags = parseFavoriteTags(fav.tags);
       lines.push(`## ${ref} (${fav.translation_id})`);
+      if (favTags.length > 0) {
+        lines.push(`Tags: ${favTags.map((t) => `#${t}`).join(' ')}`);
+      }
       if (fav.note) {
         lines.push(`> 📝 ${fav.note}`);
       }
@@ -180,7 +190,7 @@ export function FavoritesModal({ visible, onClose }: FavoritesModalProps) {
               style={[
                 styles.filterChipText,
                 {
-                  color: activeColorFilter === 'todos' ? '#FFFFFF' : theme.colors.text,
+                  color: activeColorFilter === 'todos' ? theme.colors.onGold : theme.colors.text,
                   fontFamily: 'Nunito_700Bold',
                 },
               ]}
@@ -189,20 +199,15 @@ export function FavoritesModal({ visible, onClose }: FavoritesModalProps) {
             </Text>
           </TouchableOpacity>
 
-          {[
-            { color: '#FFF59D', label: 'Amarelo' },
-            { color: '#C8E6C9', label: 'Verde' },
-            { color: '#BBDEFB', label: 'Azul' },
-            { color: '#FFCCBC', label: 'Coral' },
-          ].map((c) => (
+          {HIGHLIGHT_COLOR_FAMILIES.map((c) => (
             <TouchableOpacity
-              key={c.color}
+              key={c.id}
               style={[
                 styles.filterColorDot,
-                { backgroundColor: c.color },
-                activeColorFilter === c.color && styles.filterColorDotActive,
+                { backgroundColor: c.color, borderColor: theme.colors.border },
+                activeColorFilter === c.id && [styles.filterColorDotActive, { borderColor: theme.colors.gold }],
               ]}
-              onPress={() => setActiveColorFilter(activeColorFilter === c.color ? 'todos' : c.color)}
+              onPress={() => setActiveColorFilter(activeColorFilter === c.id ? 'todos' : c.id)}
               accessibilityRole="button"
               accessibilityLabel={`Filtrar cor ${c.label}`}
             />
@@ -234,7 +239,7 @@ export function FavoritesModal({ visible, onClose }: FavoritesModalProps) {
                   style={[
                     styles.filterChipText,
                     {
-                      color: active ? '#FFFFFF' : theme.colors.textSecondary,
+                      color: active ? theme.colors.onGold : theme.colors.textSecondary,
                       fontFamily: 'Nunito_700Bold',
                     },
                   ]}
@@ -348,7 +353,7 @@ export function FavoritesModal({ visible, onClose }: FavoritesModalProps) {
                           style={[styles.noteBtn, { backgroundColor: theme.colors.gold }]}
                           onPress={() => handleSaveNote(item)}
                         >
-                          <Text style={[styles.noteBtnText, { color: '#FFFFFF', fontFamily: 'Nunito_700Bold' }]}>
+                          <Text style={[styles.noteBtnText, { color: theme.colors.onGold, fontFamily: 'Nunito_700Bold' }]}>
                             Salvar Anotação
                           </Text>
                         </TouchableOpacity>

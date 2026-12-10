@@ -178,8 +178,13 @@ function startStaticProductionServer(distDir) {
       const requested = cleanUrl === '/' ? 'index.html' : cleanUrl.replace(/^\/+/, '');
       let filePath = path.resolve(resolvedRoot, requested);
 
-      // Prevent path traversal outside dist/
-      if (!filePath.startsWith(resolvedRoot)) {
+      // Prevent path traversal (including sibling-prefix bypass) outside dist/
+      const relativePath = path.relative(resolvedRoot, filePath);
+      if (
+        relativePath === '..' ||
+        relativePath.startsWith(`..${path.sep}`) ||
+        path.isAbsolute(relativePath)
+      ) {
         res.writeHead(403);
         res.end('Forbidden');
         return;
@@ -439,8 +444,18 @@ app.on('window-all-closed', () => {
   }
   if (process.platform !== 'darwin') {
     if (serverProcess) {
+      const proc = serverProcess;
+      serverProcess = null;
       try {
-        serverProcess.kill();
+        if (process.platform === 'win32' && proc.pid) {
+          spawn('taskkill', ['/pid', String(proc.pid), '/T', '/F'], {
+            stdio: 'ignore',
+            windowsHide: true,
+            detached: true,
+          }).unref();
+        } else {
+          proc.kill();
+        }
       } catch {}
     }
     app.quit();

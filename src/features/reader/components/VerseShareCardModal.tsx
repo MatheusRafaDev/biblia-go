@@ -197,8 +197,8 @@ export function VerseShareCardModal({
               accessibilityRole="button"
               accessibilityLabel="Compartilhar versículo"
             >
-              <Ionicons name="share-social-outline" size={20} color="#FFFFFF" />
-              <Text style={[styles.primaryActionText, { color: '#FFFFFF', fontFamily: 'Nunito_700Bold' }]}>
+              <Ionicons name="share-social-outline" size={20} color={theme.colors.onGold} />
+              <Text style={[styles.primaryActionText, { color: theme.colors.onGold, fontFamily: 'Nunito_700Bold' }]}>
                 Compartilhar Versículo
               </Text>
             </TouchableOpacity>

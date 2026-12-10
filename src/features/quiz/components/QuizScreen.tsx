@@ -105,7 +105,7 @@ export function QuizScreen() {
     const parsed = parsePassageReference(reference);
     if (parsed) {
       goToPassage(parsed.book.id, parsed.chapter, parsed.verse);
-      router.push('/(tabs)/bible');
+      router.navigate('/(tabs)/bible');
     }
   };
 
@@ -159,6 +159,7 @@ export function QuizScreen() {
         category: selectedCategory,
         score,
         totalQuestions: activeQuestions.length,
+        correctAnswers: correctCount,
       });
       setMode('result');
     }
@@ -297,7 +298,7 @@ export function QuizScreen() {
                     ]}
                     onPress={() => {
                       goToPassage(p.bookId, p.chapter, p.verse);
-                      router.push('/(tabs)/bible');
+                      router.navigate('/(tabs)/bible');
                     }}
                     accessibilityRole="button"
                     accessibilityLabel={`Ler ${p.ref} no texto bíblico`}
@@ -463,7 +464,11 @@ export function QuizScreen() {
                     </View>
                     <View style={[styles.scoreBadge, { backgroundColor: theme.colors.primaryLight }]}>
                       <Text style={[styles.scoreBadgeText, { color: theme.colors.gold, fontFamily: 'Nunito_700Bold' }]}>
-                        {h.score} / {h.total_questions}
+                        {h.correct_answers != null
+                          ? `${h.correct_answers}/${h.total_questions} (${h.score} pts)`
+                          : h.score > h.total_questions
+                            ? `${h.score} pts`
+                            : `${h.score} / ${h.total_questions}`}
                       </Text>
                     </View>
                   </View>
@@ -598,10 +603,10 @@ export function QuizScreen() {
               accessibilityRole="button"
               accessibilityLabel="Avançar para a próxima pergunta"
             >
-              <Text style={[styles.nextButtonText, { color: '#FFFFFF', fontFamily: 'Nunito_700Bold' }]}>
+              <Text style={[styles.nextButtonText, { color: theme.colors.onGold, fontFamily: 'Nunito_700Bold' }]}>
                 {currentQuestionIndex + 1 === activeQuestions.length ? 'Ver Resultado' : 'Próxima Pergunta'}
               </Text>
-              <Ionicons name="arrow-forward" size={18} color="#FFFFFF" />
+              <Ionicons name="arrow-forward" size={18} color={theme.colors.onGold} />
             </TouchableOpacity>
           )}
         </ScrollView>
@@ -627,8 +632,8 @@ export function QuizScreen() {
               accessibilityRole="button"
               accessibilityLabel="Voltar ao início do quiz"
             >
-              <Ionicons name="reload" size={18} color="#FFFFFF" />
-              <Text style={[styles.replayText, { color: '#FFFFFF', fontFamily: 'Nunito_700Bold' }]}>
+              <Ionicons name="reload" size={18} color={theme.colors.onGold} />
+              <Text style={[styles.replayText, { color: theme.colors.onGold, fontFamily: 'Nunito_700Bold' }]}>
                 Jogar Novamente
               </Text>
             </TouchableOpacity>

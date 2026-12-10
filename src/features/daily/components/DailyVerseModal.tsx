@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import { router } from 'expo-router';
 import { useAppTheme } from '@/src/shared/hooks/useTheme';
 import { useReaderStore } from '@/src/shared/stores/useReaderStore';
 import { getDailyVerse, formatDailyVerseShare } from '../utils/getDailyVerse';
@@ -42,6 +43,7 @@ export function DailyVerseModal({ visible, onClose, initialTab = 'verse' }: Dail
   const handleOpenInChapter = () => {
     goToPassage(dailyVerse.bookId, dailyVerse.chapter, dailyVerse.verse);
     onClose();
+    router.navigate('/(tabs)/bible');
   };
 
   const handleCopy = async () => {
@@ -213,8 +215,8 @@ export function DailyVerseModal({ visible, onClose, initialTab = 'verse' }: Dail
                   accessibilityRole="button"
                   accessibilityLabel={`Ler ${dailyVerse.bookName} capítulo ${dailyVerse.chapter} no leitor`}
                 >
-                  <Ionicons name="book-outline" size={20} color="#FFFFFF" />
-                  <Text style={[styles.primaryActionText, { color: '#FFFFFF', fontFamily: 'Nunito_700Bold' }]}>
+                  <Ionicons name="book-outline" size={20} color={theme.colors.onGold} />
+                  <Text style={[styles.primaryActionText, { color: theme.colors.onGold, fontFamily: 'Nunito_700Bold' }]}>
                     Ler no Contexto ({dailyVerse.bookName} {dailyVerse.chapter})
                   </Text>
                 </TouchableOpacity>

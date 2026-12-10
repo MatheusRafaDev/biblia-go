@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   Modal,
   View,
@@ -11,8 +11,10 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '@/src/shared/hooks/useTheme';
+import { useDatabase } from '@/src/shared/db/client';
 import { CANONICAL_BOOKS, BibleBook, BOOKS_BY_ID } from '@/src/shared/constants/books';
 import { parsePassageReference } from '@/src/shared/utils/passageParser';
+import { fetchChapterVerseCount } from '../utils/compareChapterHelper';
 
 interface ComparePassageSelectorModalProps {
   visible: boolean;
@@ -27,18 +29,55 @@ export function ComparePassageSelectorModal({
   visible,
   initialBookId,
   initialChapter,
+  initialVerse,
   onClose,
   onSelect,
 }: ComparePassageSelectorModalProps) {
   const theme = useAppTheme();
+  const { bibleRepository } = useDatabase();
 
   const [step, setStep] = useState<'book' | 'chapter' | 'verse'>('book');
   const [selectedBook, setSelectedBook] = useState<BibleBook>(
     BOOKS_BY_ID.get(initialBookId) ?? BOOKS_BY_ID.get(1)!
   );
   const [selectedChapter, setSelectedChapter] = useState(initialChapter);
-  const [activeTestament, setActiveTestament] = useState<'OT' | 'NT'>('OT');
+  const [activeTestament, setActiveTestament] = useState<'OT' | 'NT'>(
+    (BOOKS_BY_ID.get(initialBookId) ?? BOOKS_BY_ID.get(1)!).testament
+  );
   const [searchQuery, setSearchQuery] = useState('');
+  const [verseCount, setVerseCount] = useState<number>(60);
+  const [prevOpenKey, setPrevOpenKey] = useState<string | null>(
+    visible ? `${initialBookId}-${initialChapter}` : null
+  );
+  const openKey = visible ? `${initialBookId}-${initialChapter}` : null;
+
+  if (openKey !== prevOpenKey) {
+    setPrevOpenKey(openKey);
+    if (visible) {
+      const book = BOOKS_BY_ID.get(initialBookId) ?? BOOKS_BY_ID.get(1)!;
+      setSelectedBook(book);
+      setSelectedChapter(Math.min(Math.max(1, initialChapter), book.chaptersCount));
+      setActiveTestament(book.testament);
+      setSearchQuery('');
+      setStep('book');
+    }
+  }
+
+  useEffect(() => {
+    if (!visible) return;
+    let active = true;
+    const fallback = selectedBook.id === 19 && selectedChapter === 119 ? 176 : 60;
+
+    void fetchChapterVerseCount(bibleRepository, selectedBook.id, selectedChapter).then((count) => {
+      if (active) {
+        setVerseCount(count ?? fallback);
+      }
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [visible, bibleRepository, selectedBook.id, selectedChapter]);
 
   const directPassageMatch = useMemo(() => {
     return parsePassageReference(searchQuery);
@@ -262,7 +301,10 @@ export function ComparePassageSelectorModal({
                   <Text
                     style={[
                       styles.numberText,
-                      { color: ch === selectedChapter ? '#FFFFFF' : theme.colors.text, fontFamily: 'Nunito_700Bold' },
+                      {
+                        color: ch === selectedChapter ? theme.colors.onGold : theme.colors.text,
+                        fontFamily: 'Nunito_700Bold',
+                      },
                     ]}
                   >
                     {ch}
@@ -282,26 +324,39 @@ export function ComparePassageSelectorModal({
               </Text>
             </View>
             <ScrollView contentContainerStyle={styles.numberGrid}>
-              {/* Common average verses range (up to 40 or 80) */}
-              {Array.from({ length: 60 }, (_, i) => i + 1).map((v) => (
-                <TouchableOpacity
-                  key={v}
-                  style={[
-                    styles.numberBox,
-                    {
-                      backgroundColor: theme.colors.surface,
-                      borderColor: theme.colors.border,
-                    },
-                  ]}
-                  onPress={() => handleSelectVerse(v)}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Versículo ${v}`}
-                >
-                  <Text style={[styles.numberText, { color: theme.colors.text, fontFamily: 'Nunito_700Bold' }]}>
-                    {v}
-                  </Text>
-                </TouchableOpacity>
-              ))}
+              {Array.from({ length: verseCount }, (_, i) => i + 1).map((v) => {
+                const isInitialVerse =
+                  selectedBook.id === initialBookId &&
+                  selectedChapter === initialChapter &&
+                  v === initialVerse;
+                return (
+                  <TouchableOpacity
+                    key={v}
+                    style={[
+                      styles.numberBox,
+                      {
+                        backgroundColor: isInitialVerse ? theme.colors.gold : theme.colors.surface,
+                        borderColor: isInitialVerse ? theme.colors.gold : theme.colors.border,
+                      },
+                    ]}
+                    onPress={() => handleSelectVerse(v)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Versículo ${v}`}
+                  >
+                    <Text
+                      style={[
+                        styles.numberText,
+                        {
+                          color: isInitialVerse ? theme.colors.onGold : theme.colors.text,
+                          fontFamily: 'Nunito_700Bold',
+                        },
+                      ]}
+                    >
+                      {v}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
             </ScrollView>
           </View>
         )}

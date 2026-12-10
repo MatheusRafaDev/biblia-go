@@ -11,7 +11,14 @@ export class MockSqliteDb implements ISqliteDb {
   offlineQueueItems: { id: string; type: string; payload: string; enqueued_at: number; retry_count: number; max_retries: number }[] = [];
   plans: { id: string; title: string; description: string; total_days: number }[] = [];
   readingProgress: { id: number; plan_id: string; day_number: number; passage_reference: string; completed_at: string | null; is_completed: number }[] = [];
-  quizProgress: { id: number; category: string; score: number; total_questions: number; played_at: string }[] = [];
+  quizProgress: {
+    id: number;
+    category: string;
+    score: number;
+    total_questions: number;
+    correct_answers?: number | null;
+    played_at: string;
+  }[] = [];
   settings: Map<string, string> = new Map();
   public queryCount = 0;
   private nextVerseId = 1;
@@ -390,17 +397,21 @@ export class MockSqliteDb implements ISqliteDb {
     }
 
     if (s.startsWith('INSERT INTO quiz_progress')) {
-      const [category, score, total_questions, played_at] = params as [
-        string,
-        number,
-        number,
-        string | undefined,
-      ];
+      const hasCorrectAnswers = s.includes('correct_answers');
+      const hasPlayedAt = s.includes('played_at');
+      const category = params[0] as string;
+      const score = params[1] as number;
+      const total_questions = params[2] as number;
+      const correct_answers = hasCorrectAnswers ? ((params[3] as number | null | undefined) ?? null) : null;
+      const played_at = hasPlayedAt
+        ? (params[hasCorrectAnswers ? 4 : 3] as string | undefined)
+        : undefined;
       const item = {
         id: this.nextQuizId++,
         category,
         score,
         total_questions,
+        correct_answers,
         played_at: played_at ?? new Date().toISOString(),
       };
       this.quizProgress.push(item);

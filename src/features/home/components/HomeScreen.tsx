@@ -84,8 +84,16 @@ export function HomeScreen() {
   const [localProfileName, setLocalProfileName] = useState<string | null>(null);
   const [savedActivePlanId, setSavedActivePlanId] = useState<string | null>(null);
 
+  const [now, setNow] = useState<Date>(() => new Date());
+
   useFocusEffect(
     useCallback(() => {
+      const freshNow = new Date();
+      setNow((prev) =>
+        prev.toDateString() !== freshNow.toDateString() || prev.getHours() !== freshNow.getHours()
+          ? freshNow
+          : prev
+      );
       if (!settingsRepository) return;
       let active = true;
       void Promise.all([
@@ -107,7 +115,6 @@ export function HomeScreen() {
     }, [settingsRepository])
   );
 
-  const now = useMemo(() => new Date(), []);
   const dailyVerse = useMemo(() => getDailyVerse(now), [now]);
 
   const { data: plans } = useReadingPlans();
@@ -256,9 +263,7 @@ export function HomeScreen() {
         )}
 
         {/* Versículo do Dia Hero Card */}
-        <TouchableOpacity
-          activeOpacity={0.92}
-          onPress={() => setDailyModalVisible(true)}
+        <View
           style={[
             styles.verseCard,
             {
@@ -266,21 +271,26 @@ export function HomeScreen() {
               borderColor: theme.colors.goldBorder,
             },
           ]}
-          accessibilityRole="button"
-          accessibilityLabel={`Versículo do dia: ${dailyVerse.text}, ${dailyVerse.bookName} ${dailyVerse.chapter}:${dailyVerse.verse}`}
         >
-          <View style={styles.verseCardHeader}>
-            <Text style={[styles.eyebrowGold, { color: theme.colors.goldText }]}>
-              VERSÍCULO DO DIA
-            </Text>
-            <Text style={[styles.translationBadge, { color: theme.colors.goldText }]}>
-              {currentTranslation}
-            </Text>
-          </View>
+          <TouchableOpacity
+            activeOpacity={0.88}
+            onPress={() => setDailyModalVisible(true)}
+            accessibilityRole="button"
+            accessibilityLabel={`Versículo do dia: ${dailyVerse.text}, ${dailyVerse.bookName} ${dailyVerse.chapter}:${dailyVerse.verse}`}
+          >
+            <View style={styles.verseCardHeader}>
+              <Text style={[styles.eyebrowGold, { color: theme.colors.goldText }]}>
+                VERSÍCULO DO DIA
+              </Text>
+              <Text style={[styles.translationBadge, { color: theme.colors.goldText }]}>
+                {currentTranslation}
+              </Text>
+            </View>
 
-          <Text style={[styles.verseQuote, { color: theme.colors.text }]}>
-            {`“${dailyVerse.text}”`}
-          </Text>
+            <Text style={[styles.verseQuote, { color: theme.colors.text }]}>
+              {`“${dailyVerse.text}”`}
+            </Text>
+          </TouchableOpacity>
 
           <View style={styles.verseCardFooter}>
             <TouchableOpacity
@@ -325,7 +335,7 @@ export function HomeScreen() {
               </TouchableOpacity>
             </View>
           </View>
-        </TouchableOpacity>
+        </View>
 
         {/* Continuar Leitura Card */}
         <View

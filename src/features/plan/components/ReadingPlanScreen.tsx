@@ -38,6 +38,14 @@ import { getDailyVerse } from '@/src/features/daily/utils/getDailyVerse';
 import { getDailyQuote } from '@/src/features/daily/utils/getDailyQuote';
 import { useDatabase } from '@/src/shared/db/client';
 
+function normalizeBookLookup(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim()
+    .toLowerCase();
+}
+
 export function ReadingPlanScreen() {
   const theme = useAppTheme();
   const { settingsRepository } = useDatabase();
@@ -155,14 +163,17 @@ export function ReadingPlanScreen() {
     // Extract book name and chapter from passageRef, e.g. "Mateus 1-3" or "Salmos 23"
     const match = passageRef.match(/^(.+?)\s+(\d+)/);
     if (match) {
-      const bookName = match[1].trim();
-      const chapter = Number(match[2]);
+      const normalizedBookName = normalizeBookLookup(match[1]);
+      const rawChapter = Number(match[2]);
       const foundBook = CANONICAL_BOOKS.find(
-        (b) => b.name.toLowerCase() === bookName.toLowerCase() || b.abbrev.toLowerCase() === bookName.toLowerCase()
+        (b) =>
+          normalizeBookLookup(b.name) === normalizedBookName ||
+          normalizeBookLookup(b.abbrev) === normalizedBookName
       );
       if (foundBook) {
+        const chapter = Math.min(Math.max(1, rawChapter), foundBook.chaptersCount);
         goToPassage(foundBook.id, chapter);
-        router.push('/(tabs)/bible');
+        router.navigate('/(tabs)/bible');
       }
     }
   };
@@ -292,7 +303,7 @@ export function ReadingPlanScreen() {
                     onPress={() => void handleConfirmDeleteCustomPlan()}
                     accessibilityRole="button"
                   >
-                    <Text style={{ color: '#FFFFFF', fontFamily: 'Nunito_700Bold', fontSize: 12 }}>
+                    <Text style={{ color: theme.isDark ? '#1C1917' : '#FFFFFF', fontFamily: 'Nunito_700Bold', fontSize: 12 }}>
                       Confirmar exclusão
                     </Text>
                   </TouchableOpacity>
@@ -457,14 +468,11 @@ export function ReadingPlanScreen() {
         </Card>
 
         {/* Daily Devotional & Verse/Quote of the Day Card */}
-        <TouchableOpacity
+        <View
           style={[
             styles.dailyVerseCard,
             { backgroundColor: theme.colors.cardPastelYellow, borderColor: theme.colors.border },
           ]}
-          onPress={() => setDailyModalVisible(true)}
-          accessibilityRole="button"
-          accessibilityLabel={`Abrir ${dailyCardTab === 'verse' ? 'versículo do dia' : 'frase do dia'}`}
         >
           <View style={styles.dailyVerseTop}>
             <View style={styles.dailyTabsInline}>
@@ -501,35 +509,49 @@ export function ReadingPlanScreen() {
               </TouchableOpacity>
             </View>
 
-            <Ionicons name="chevron-forward" size={18} color={theme.colors.goldText} />
+            <TouchableOpacity
+              onPress={() => setDailyModalVisible(true)}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              accessibilityRole="button"
+              accessibilityLabel={`Abrir ${dailyCardTab === 'verse' ? 'versículo do dia' : 'frase do dia'}`}
+            >
+              <Ionicons name="chevron-forward" size={18} color={theme.colors.goldText} />
+            </TouchableOpacity>
           </View>
 
-          {dailyCardTab === 'verse' ? (
-            <>
-              <Text
-                style={[styles.dailyVerseText, { color: theme.colors.text, fontFamily: 'Nunito_600SemiBold' }]}
-                numberOfLines={2}
-              >
-                &ldquo;{todayVerse.text}&rdquo;
-              </Text>
-              <Text style={[styles.dailyVerseRef, { color: theme.colors.gold, fontFamily: 'Nunito_700Bold' }]}>
-                {todayVerse.bookName} {todayVerse.chapter}:{todayVerse.verse} • Toque para ver reflexão e oração ✨
-              </Text>
-            </>
-          ) : (
-            <>
-              <Text
-                style={[styles.dailyVerseText, { color: theme.colors.text, fontFamily: 'Nunito_600SemiBold' }]}
-                numberOfLines={2}
-              >
-                &ldquo;{todayQuote.quote}&rdquo;
-              </Text>
-              <Text style={[styles.dailyVerseRef, { color: theme.colors.gold, fontFamily: 'Nunito_700Bold' }]}>
-                — {todayQuote.author}{todayQuote.source ? ` (${todayQuote.source})` : ''} • Toque para ver reflexão ✨
-              </Text>
-            </>
-          )}
-        </TouchableOpacity>
+          <TouchableOpacity
+            activeOpacity={0.85}
+            onPress={() => setDailyModalVisible(true)}
+            accessibilityRole="button"
+            accessibilityLabel={`Abrir ${dailyCardTab === 'verse' ? 'versículo do dia' : 'frase do dia'}`}
+          >
+            {dailyCardTab === 'verse' ? (
+              <>
+                <Text
+                  style={[styles.dailyVerseText, { color: theme.colors.text, fontFamily: 'Nunito_600SemiBold' }]}
+                  numberOfLines={2}
+                >
+                  &ldquo;{todayVerse.text}&rdquo;
+                </Text>
+                <Text style={[styles.dailyVerseRef, { color: theme.colors.gold, fontFamily: 'Nunito_700Bold' }]}>
+                  {todayVerse.bookName} {todayVerse.chapter}:{todayVerse.verse} • Toque para ver reflexão e oração ✨
+                </Text>
+              </>
+            ) : (
+              <>
+                <Text
+                  style={[styles.dailyVerseText, { color: theme.colors.text, fontFamily: 'Nunito_600SemiBold' }]}
+                  numberOfLines={2}
+                >
+                  &ldquo;{todayQuote.quote}&rdquo;
+                </Text>
+                <Text style={[styles.dailyVerseRef, { color: theme.colors.gold, fontFamily: 'Nunito_700Bold' }]}>
+                  — {todayQuote.author}{todayQuote.source ? ` (${todayQuote.source})` : ''} • Toque para ver reflexão ✨
+                </Text>
+              </>
+            )}
+          </TouchableOpacity>
+        </View>
 
         {/* Days Checklist */}
         <Text style={[styles.sectionTitle, { color: theme.colors.text, fontFamily: 'Nunito_700Bold' }]}>
@@ -567,7 +589,7 @@ export function ReadingPlanScreen() {
                     accessibilityState={{ checked: isDone }}
                     accessibilityLabel={`Marcar dia ${item.day_number} como lido`}
                   >
-                    {isDone && <Ionicons name="checkmark" size={16} color="#FFFFFF" />}
+                    {isDone && <Ionicons name="checkmark" size={16} color={theme.colors.onGold} />}
                   </TouchableOpacity>
 
                   {/* Middle: Day info and Passage reference */}
@@ -613,7 +635,7 @@ export function ReadingPlanScreen() {
       <CreateCustomPlanModal
         visible={createPlanModalVisible}
         onClose={() => setCreatePlanModalVisible(false)}
-        onPlanCreated={(newPlanId) => setActivePlanId(newPlanId)}
+        onPlanCreated={(newPlanId) => handleSelectPlan(newPlanId)}
       />
 
       <DailyVerseModal

@@ -204,11 +204,11 @@ export function CloudSyncModal({ visible, onClose }: CloudSyncModalProps) {
               accessibilityLabel="Exportar backup em arquivo JSON"
             >
               {isExporting ? (
-                <ActivityIndicator size="small" color="#FFFFFF" />
+                <ActivityIndicator size="small" color={theme.colors.onGold} />
               ) : (
                 <>
-                  <Ionicons name="download-outline" size={19} color="#FFFFFF" />
-                  <Text style={[styles.primaryBtnText, { color: '#FFFFFF', fontFamily: 'Nunito_700Bold' }]}>
+                  <Ionicons name="download-outline" size={19} color={theme.colors.onGold} />
+                  <Text style={[styles.primaryBtnText, { color: theme.colors.onGold, fontFamily: 'Nunito_700Bold' }]}>
                     Salvar Arquivo de Backup (.json)
                   </Text>
                 </>
@@ -273,7 +273,7 @@ export function CloudSyncModal({ visible, onClose }: CloudSyncModalProps) {
                   disabled={isImporting}
                   accessibilityRole="button"
                 >
-                  <Text style={[styles.primaryBtnText, { color: '#FFFFFF', fontFamily: 'Nunito_700Bold' }]}>
+                  <Text style={[styles.primaryBtnText, { color: theme.colors.onGold, fontFamily: 'Nunito_700Bold' }]}>
                     Restaurar Texto JSON
                   </Text>
                 </TouchableOpacity>

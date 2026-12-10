@@ -295,7 +295,7 @@ export function CreateCustomPlanModal({
                       style={[
                         styles.durationText,
                         {
-                          color: isSelected ? '#FFFFFF' : theme.colors.text,
+                          color: isSelected ? theme.colors.onGold : theme.colors.text,
                           fontFamily: 'Nunito_700Bold',
                         },
                       ]}
@@ -369,11 +369,11 @@ export function CreateCustomPlanModal({
             accessibilityLabel="Gerar e iniciar plano de leitura"
           >
             {createPlanMutation.isPending ? (
-              <ActivityIndicator color="#FFFFFF" size="small" />
+              <ActivityIndicator color={theme.colors.onGold} size="small" />
             ) : (
               <>
-                <Ionicons name="book-outline" size={20} color="#FFFFFF" />
-                <Text style={[styles.createBtnText, { fontFamily: 'Nunito_700Bold' }]}>
+                <Ionicons name="book-outline" size={20} color={theme.colors.onGold} />
+                <Text style={[styles.createBtnText, { color: theme.colors.onGold, fontFamily: 'Nunito_700Bold' }]}>
                   Gerar e Iniciar Plano
                 </Text>
               </>
@@ -501,7 +501,6 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   createBtnText: {
-    color: '#FFFFFF',
     fontSize: 16,
   },
 });

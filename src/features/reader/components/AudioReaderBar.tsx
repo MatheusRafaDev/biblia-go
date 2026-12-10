@@ -11,6 +11,7 @@ interface AudioReaderBarProps {
   bookName: string;
   chapter: number;
   startVerseNumber?: number | null;
+  triggerKey?: number;
   onActiveVerseChange?: (verseNumber: number | null) => void;
   onChapterFinished?: () => void;
   onClose: () => void;
@@ -23,6 +24,7 @@ export function AudioReaderBar({
   bookName,
   chapter,
   startVerseNumber,
+  triggerKey = 0,
   onActiveVerseChange,
   onChapterFinished,
   onClose,
@@ -33,30 +35,41 @@ export function AudioReaderBar({
   const [speedIndex, setSpeedIndex] = useState(0);
 
   const rate = SPEEDS[speedIndex];
+  const hasVerses = verses.length > 0;
   const currentVerse = verses[currentIdx];
 
   const isStoppedRef = useRef(false);
+  const versesRef = useRef(verses);
+  const onActiveVerseChangeRef = useRef(onActiveVerseChange);
+  const onChapterFinishedRef = useRef(onChapterFinished);
   const speakVerseRef = useRef<(index: number, customRate?: number) => void>(() => {});
+
+  useEffect(() => {
+    versesRef.current = verses;
+    onActiveVerseChangeRef.current = onActiveVerseChange;
+    onChapterFinishedRef.current = onChapterFinished;
+  }, [verses, onActiveVerseChange, onChapterFinished]);
 
   const stopAudio = useCallback(() => {
     isStoppedRef.current = true;
     void stopSpeaking();
     setIsPlaying(false);
-    onActiveVerseChange?.(null);
-  }, [onActiveVerseChange]);
+    onActiveVerseChangeRef.current?.(null);
+  }, []);
 
   const speakVerse = useCallback(
     (index: number, customRate?: number) => {
-      if (index >= verses.length) {
+      const currentVerses = versesRef.current;
+      if (!currentVerses || index < 0 || index >= currentVerses.length) {
         stopAudio();
         return;
       }
 
       isStoppedRef.current = false;
-      const v = verses[index];
+      const v = currentVerses[index];
       setCurrentIdx(index);
       setIsPlaying(true);
-      onActiveVerseChange?.(v.verse);
+      onActiveVerseChangeRef.current?.(v.verse);
 
       const textToSpeak = `${v.verse}. ${v.text}`;
       void speakText(textToSpeak, {
@@ -64,10 +77,11 @@ export function AudioReaderBar({
         rate: customRate ?? rate,
         onDone: () => {
           if (isStoppedRef.current) return;
-          if (index + 1 < verses.length) {
+          const latestVerses = versesRef.current;
+          if (index + 1 < latestVerses.length) {
             speakVerseRef.current(index + 1, customRate ?? rate);
-          } else if (onChapterFinished) {
-            onChapterFinished();
+          } else if (onChapterFinishedRef.current) {
+            onChapterFinishedRef.current();
           } else {
             stopAudio();
           }
@@ -78,7 +92,7 @@ export function AudioReaderBar({
         },
       });
     },
-    [verses, rate, onActiveVerseChange, onChapterFinished, stopAudio]
+    [rate, stopAudio]
   );
 
   useEffect(() => {
@@ -127,9 +141,13 @@ export function AudioReaderBar({
 
   // Auto-start on mount, chapter change, or explicit startVerseNumber selection
   useEffect(() => {
+    if (!hasVerses) {
+      return;
+    }
+    const currentVerses = versesRef.current;
     const startIdx =
       startVerseNumber != null
-        ? Math.max(0, verses.findIndex((v) => v.verse === startVerseNumber))
+        ? Math.max(0, currentVerses.findIndex((v) => v.verse === startVerseNumber))
         : 0;
     const timer = setTimeout(() => {
       setCurrentIdx(startIdx);
@@ -140,7 +158,7 @@ export function AudioReaderBar({
       clearTimeout(timer);
       stopAudio();
     };
-  }, [chapter, bookName, startVerseNumber, verses, stopAudio]);
+  }, [chapter, bookName, startVerseNumber, triggerKey, hasVerses, stopAudio]);
 
   return (
     <View
@@ -161,12 +179,12 @@ export function AudioReaderBar({
             numberOfLines={1}
             ellipsizeMode="tail"
           >
-            {bookName} {chapter}:{currentVerse?.verse ?? 1}
+            {hasVerses ? `${bookName} ${chapter}:${currentVerse?.verse ?? 1}` : `${bookName} ${chapter}`}
           </Text>
         </View>
 
         <Text style={[styles.progressText, { color: theme.colors.floatingBarAccent }]}>
-          {currentIdx + 1} de {verses.length}
+          {hasVerses ? currentIdx + 1 : 0} de {verses.length}
         </Text>
 
         <TouchableOpacity

@@ -25,8 +25,8 @@ export default function NotFoundScreen() {
 
         <Link href="/" style={styles.link}>
           <View style={[styles.linkButton, { backgroundColor: theme.colors.gold }]}>
-            <Ionicons name="arrow-back" size={16} color="#FFFFFF" />
-            <Text style={[styles.linkText, { fontFamily: 'Nunito_700Bold' }]}>
+            <Ionicons name="arrow-back" size={16} color={theme.colors.onGold} />
+            <Text style={[styles.linkText, { color: theme.colors.onGold, fontFamily: 'Nunito_700Bold' }]}>
               Retornar à Leitura da Bíblia
             </Text>
           </View>
@@ -77,7 +77,6 @@ const styles = StyleSheet.create({
     minHeight: 44,
   },
   linkText: {
-    color: '#FFFFFF',
     fontSize: 15,
   },
 });

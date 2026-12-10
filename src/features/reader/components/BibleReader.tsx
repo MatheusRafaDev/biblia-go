@@ -81,22 +81,48 @@ export function BibleReader() {
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [audioPlaying, setAudioPlaying] = useState(false);
   const [audioStartVerse, setAudioStartVerse] = useState<number | null>(null);
+  const [audioTriggerKey, setAudioTriggerKey] = useState(0);
   const [activeAudioVerse, setActiveAudioVerse] = useState<number | null>(null);
   const [distractionFreeMode, setDistractionFreeMode] = useState(false);
   const [selectedVerses, setSelectedVerses] = useState<number[]>([]);
   const [showScrollTop, setShowScrollTop] = useState(false);
   const [scrollProgress, setScrollProgress] = useState(0);
+  const [prevChapterKey, setPrevChapterKey] = useState(`${currentBook.id}:${currentChapter}`);
+  const chapterKey = `${currentBook.id}:${currentChapter}`;
+
+  if (chapterKey !== prevChapterKey) {
+    setPrevChapterKey(chapterKey);
+    setScrollProgress(0);
+    setShowScrollTop(false);
+  }
 
   const { data: verses, isLoading } = useChapterVerses();
   const { data: favorites } = useChapterFavorites();
   const toggleFavoriteMutation = useToggleFavorite();
 
   const flatListRef = useRef<FlatList<DbVerse>>(null);
+  const toastTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastRecordedChapterRef = useRef<string | null>(null);
+  const lastScrollProgressRef = useRef(0);
   const selectionMode = selectedVerses.length > 0;
 
   const showToast = useCallback((msg: string) => {
     setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 2600);
+    if (toastTimeoutRef.current) {
+      clearTimeout(toastTimeoutRef.current);
+    }
+    toastTimeoutRef.current = setTimeout(() => {
+      setToastMessage(null);
+      toastTimeoutRef.current = null;
+    }, 2600);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimeoutRef.current) {
+        clearTimeout(toastTimeoutRef.current);
+      }
+    };
   }, []);
 
   const favoritesMap = useMemo(() => {
@@ -118,10 +144,14 @@ export function BibleReader() {
     return Math.max(1, estimateReadingTimeMinutes(verses));
   }, [verses]);
 
-  // Record chapter read into local reading history
+  // Record chapter read into local reading history (once per chapter load)
   useEffect(() => {
     if (readingHistoryRepository && verses && verses.length > 0) {
-      void readingHistoryRepository.recordChapterRead(currentBook.id, currentChapter);
+      const key = `${currentBook.id}:${currentChapter}`;
+      if (lastRecordedChapterRef.current !== key) {
+        lastRecordedChapterRef.current = key;
+        void readingHistoryRepository.recordChapterRead(currentBook.id, currentChapter);
+      }
     }
   }, [readingHistoryRepository, currentBook.id, currentChapter, verses]);
 
@@ -152,8 +182,9 @@ export function BibleReader() {
     }
   }, [targetVerse, clearTargetVerse]);
 
-  // Scroll to top on chapter change (unless jumping to a target verse)
+  // Reset scroll offset and progress ref on chapter change (unless jumping to a target verse)
   useEffect(() => {
+    lastScrollProgressRef.current = 0;
     if (!targetVerse) {
       flatListRef.current?.scrollToOffset({ offset: 0, animated: false });
     }
@@ -164,6 +195,7 @@ export function BibleReader() {
 
   const handlePrevChapter = useCallback(() => {
     setSelectedVerses([]);
+    setAudioStartVerse(null);
     if (currentChapter > 1) {
       setChapter(currentChapter - 1);
     } else if (currentBook.id > 1) {
@@ -176,6 +208,7 @@ export function BibleReader() {
 
   const handleNextChapter = useCallback(() => {
     setSelectedVerses([]);
+    setAudioStartVerse(null);
     if (currentChapter < currentBook.chaptersCount) {
       setChapter(currentChapter + 1);
     } else if (currentBook.id < 66) {
@@ -352,6 +385,7 @@ export function BibleReader() {
 
   const handleSpeakFromVerse = useCallback((verseNum: number) => {
     setAudioStartVerse(verseNum);
+    setAudioTriggerKey((k) => k + 1);
     setAudioPlaying(true);
   }, []);
 
@@ -578,7 +612,14 @@ export function BibleReader() {
             const offsetY = contentOffset.y;
             const maxScroll = Math.max(1, contentSize.height - layoutMeasurement.height);
             const ratio = Math.min(1, Math.max(0, offsetY / maxScroll));
-            setScrollProgress(ratio);
+            if (
+              Math.abs(ratio - lastScrollProgressRef.current) >= 0.02 ||
+              ratio === 0 ||
+              ratio === 1
+            ) {
+              lastScrollProgressRef.current = ratio;
+              setScrollProgress(ratio);
+            }
             if (offsetY > 420 && !showScrollTop) {
               setShowScrollTop(true);
             } else if (offsetY <= 420 && showScrollTop) {
@@ -723,7 +764,11 @@ export function BibleReader() {
                   styles.listenPillBtn,
                   { backgroundColor: theme.colors.floatingBarAccent },
                 ]}
-                onPress={() => setAudioPlaying(true)}
+                onPress={() => {
+                  setAudioStartVerse(null);
+                  setAudioTriggerKey((k) => k + 1);
+                  setAudioPlaying(true);
+                }}
                 disabled={!verses || verses.length === 0}
                 accessibilityRole="button"
                 accessibilityLabel="Ouvir capítulo em áudio"
@@ -780,6 +825,7 @@ export function BibleReader() {
           chapter={currentChapter}
           verses={verses}
           startVerseNumber={audioStartVerse}
+          triggerKey={audioTriggerKey}
           onChapterFinished={() => {
             setAudioStartVerse(null);
             if (!isLastChapter) {

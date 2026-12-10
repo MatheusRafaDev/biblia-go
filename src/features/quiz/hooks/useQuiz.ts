@@ -28,12 +28,14 @@ export function useSaveQuizResult() {
       category,
       score,
       totalQuestions,
+      correctAnswers,
     }: {
       category: string;
       score: number;
       totalQuestions: number;
+      correctAnswers?: number;
     }) => {
-      const id = await repo.saveResult(category, score, totalQuestions);
+      const id = await repo.saveResult(category, score, totalQuestions, correctAnswers);
       if (useAuthStore.getState().isAuthenticated) {
         offlineQueue.enqueue('SYNC_PUSH', {
           quizScores: [

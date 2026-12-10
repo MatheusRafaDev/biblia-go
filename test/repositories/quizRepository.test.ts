@@ -46,5 +46,31 @@ describe('QuizRepository', () => {
     const history = await repo.getHistory();
     expect(history).toHaveLength(0);
   });
+
+  it('deve calcular averagePercent usando correct_answers mesmo quando score está em pontos (> totalQuestions)', async () => {
+    await repo.saveResult('todos', 145, 10, 8); // 80% de acerto, 145 pts
+    await repo.saveResult('geral', 90, 10, 6); // 60% de acerto, 90 pts
+
+    const history = await repo.getHistory();
+    expect(history[0].correct_answers).toBe(6);
+    expect(history[1].correct_answers).toBe(8);
+
+    const stats = await repo.getStats();
+    expect(stats.totalGames).toBe(2);
+    expect(stats.highestScore).toBe(145);
+    expect(stats.averagePercent).toBe(70);
+  });
+
+  it('deve considerar todas as partidas (acima de 20) e limitar legado a 100%', async () => {
+    await repo.saveResult('legado', 200, 10); // Legado sem correct_answers -> limita a 100%
+    for (let i = 0; i < 20; i++) {
+      await repo.saveResult('geral', 50, 10, 5); // 20 jogos recentes com 50%
+    }
+
+    const stats = await repo.getStats();
+    expect(stats.totalGames).toBe(21);
+    // (100 + 20 * 50) / 21 = 1100 / 21 = 52.38 -> 52%
+    expect(stats.averagePercent).toBe(52);
+  });
 });
 

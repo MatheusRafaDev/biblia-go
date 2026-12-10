@@ -22,7 +22,9 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useAppTheme, useThemeStore } from '@/src/shared/hooks/useTheme';
 import { LoadingState, ErrorState } from '@/src/shared/components/FeedbackStates';
 import { ErrorBoundary } from '@/src/shared/components/ErrorBoundary';
-import { BibleSyncService } from '@/src/features/reader/services/bibleSyncService';
+import { BibleSyncService, type SyncProgress } from '@/src/features/reader/services/bibleSyncService';
+import { isBundledTranslation } from '@/src/features/reader/services/bundledBibles';
+import { useReaderStore } from '@/src/shared/stores/useReaderStore';
 import { ReadingNotificationService } from '@/src/features/plan/services/notificationService';
 
 // Prevent splash screen from auto-hiding
@@ -70,15 +72,32 @@ function AppContent() {
     let active = true;
 
     const syncService = new BibleSyncService(bibleRepository);
-    void syncService
-      .ensureStarterContent('ACF11', (progress) => {
-        if (!active) return;
-        if (progress.status === 'downloading' || progress.status === 'saving') {
-          setIndexingMessage(progress.message);
-        } else {
-          setIndexingMessage(null);
-        }
-      })
+    const onProgress = (progress: SyncProgress) => {
+      if (!active) return;
+      if (progress.status === 'downloading' || progress.status === 'saving') {
+        setIndexingMessage(progress.message);
+      } else {
+        setIndexingMessage(null);
+      }
+    };
+
+    const bootstrapTranslations = async () => {
+      await syncService.ensureStarterContent('ACF11', onProgress);
+
+      const persistedTranslation = useReaderStore
+        .getState()
+        .currentTranslation?.trim()
+        .toUpperCase();
+      if (
+        persistedTranslation &&
+        persistedTranslation !== 'ACF11' &&
+        isBundledTranslation(persistedTranslation)
+      ) {
+        await syncService.ensureStarterContent(persistedTranslation, onProgress);
+      }
+    };
+
+    void bootstrapTranslations()
       .then(() => {
         if (active) {
           setIndexingMessage(null);

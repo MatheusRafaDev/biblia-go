@@ -115,7 +115,7 @@ export function CharacterGraphScreen() {
   const handleOpenVerseInReader = (bookId: number, chapter: number, verse: number) => {
     setSelectedCharacter(null);
     goToPassage(bookId, chapter, verse);
-    router.push('/(tabs)/bible');
+    router.navigate('/(tabs)/bible');
   };
 
   const handleZoomIn = () => {
@@ -268,7 +268,7 @@ export function CharacterGraphScreen() {
           <Text
             style={[
               styles.filterChipText,
-              { color: selectedTestament === 'ALL' ? '#FFFFFF' : theme.colors.text, fontFamily: 'Nunito_700Bold' },
+              { color: selectedTestament === 'ALL' ? theme.colors.onGold : theme.colors.text, fontFamily: 'Nunito_700Bold' },
             ]}
           >
             Todos ({THEOGRAPHIC_CHARACTERS.length})
@@ -287,7 +287,7 @@ export function CharacterGraphScreen() {
           <Text
             style={[
               styles.filterChipText,
-              { color: selectedTestament === 'OT' ? '#FFFFFF' : theme.colors.text, fontFamily: 'Nunito_700Bold' },
+              { color: selectedTestament === 'OT' ? theme.colors.onGold : theme.colors.text, fontFamily: 'Nunito_700Bold' },
             ]}
           >
             Antigo Testamento ({otCount})
@@ -306,7 +306,7 @@ export function CharacterGraphScreen() {
           <Text
             style={[
               styles.filterChipText,
-              { color: selectedTestament === 'NT' ? '#FFFFFF' : theme.colors.text, fontFamily: 'Nunito_700Bold' },
+              { color: selectedTestament === 'NT' ? theme.colors.onGold : theme.colors.text, fontFamily: 'Nunito_700Bold' },
             ]}
           >
             Novo Testamento ({ntCount})
@@ -582,11 +582,11 @@ export function CharacterGraphScreen() {
                     accessibilityRole="button"
                     accessibilityLabel={`Ler versículo de ${char.name}`}
                   >
-                    <Ionicons name="book-outline" size={16} color="#FFFFFF" />
+                    <Ionicons name="book-outline" size={16} color={theme.colors.onGold} />
                     <Text
                       style={[
                         styles.galleryReadBtnText,
-                        { color: '#FFFFFF', fontFamily: 'Nunito_700Bold' },
+                        { color: theme.colors.onGold, fontFamily: 'Nunito_700Bold' },
                       ]}
                       numberOfLines={1}
                       ellipsizeMode="tail"
@@ -820,8 +820,8 @@ export function CharacterGraphScreen() {
                   accessibilityRole="button"
                   accessibilityLabel={`Compartilhar história completa de ${selectedCharacter.name}`}
                 >
-                  <Ionicons name={copiedBio ? 'checkmark-circle' : 'share-social-outline'} size={18} color="#FFFFFF" />
-                  <Text style={[styles.shareBiographyBtnText, { color: '#FFFFFF', fontFamily: 'Nunito_700Bold' }]}>
+                  <Ionicons name={copiedBio ? 'checkmark-circle' : 'share-social-outline'} size={18} color={theme.colors.onGold} />
+                  <Text style={[styles.shareBiographyBtnText, { color: theme.colors.onGold, fontFamily: 'Nunito_700Bold' }]}>
                     {copiedBio ? 'História Copiada com Sucesso!' : 'Compartilhar História Completa'}
                   </Text>
                 </TouchableOpacity>

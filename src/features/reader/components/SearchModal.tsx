@@ -387,7 +387,7 @@ export function SearchModal({ visible, onClose }: SearchModalProps) {
                     style={[
                       styles.testamentChipText,
                       {
-                        color: active ? '#FFFFFF' : theme.colors.textSecondary,
+                        color: active ? theme.colors.onGold : theme.colors.textSecondary,
                         fontFamily: 'Nunito_700Bold',
                       },
                     ]}
@@ -431,7 +431,7 @@ export function SearchModal({ visible, onClose }: SearchModalProps) {
                       {
                         color:
                           query.toLowerCase() === themeName.toLowerCase()
-                            ? '#FFFFFF'
+                            ? theme.colors.onGold
                             : theme.colors.text,
                         fontFamily: 'Nunito_600SemiBold',
                       },
@@ -490,7 +490,7 @@ export function SearchModal({ visible, onClose }: SearchModalProps) {
               saveRecentSearch(query);
               goToPassage(parsedPassage.book.id, parsedPassage.chapter, parsedPassage.verse ?? 1);
               onClose();
-              router.push('/(tabs)/bible');
+              router.navigate('/(tabs)/bible');
             }}
             accessibilityRole="button"
             accessibilityLabel={`Ir diretamente para ${parsedPassage.book.name} ${parsedPassage.chapter}${

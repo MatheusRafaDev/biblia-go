@@ -3,7 +3,7 @@ import { View, Text, TouchableOpacity, TextInput, StyleSheet } from 'react-nativ
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useAppTheme } from '@/src/shared/hooks/useTheme';
-import { VERSE_HIGHLIGHTS } from '@/src/shared/constants/theme';
+import { VERSE_HIGHLIGHTS, getHighlightFamilyId } from '@/src/shared/constants/theme';
 import { fonts } from '@/src/shared/constants/typography';
 import { useReaderStore } from '@/src/shared/stores/useReaderStore';
 import { copyToClipboard } from '@/src/shared/utils/clipboardHelper';
@@ -86,6 +86,14 @@ function VerseItemComponent({
   const [showActions, setShowActions] = useState(false);
   const [showNoteInput, setShowNoteInput] = useState(false);
   const [noteDraft, setNoteDraft] = useState(note || '');
+  const [prevNoteProp, setPrevNoteProp] = useState(note);
+
+  if (note !== prevNoteProp) {
+    setPrevNoteProp(note);
+    if (!showNoteInput) {
+      setNoteDraft(note || '');
+    }
+  }
   const [showCardModal, setShowCardModal] = useState(false);
   const [showCrossRefs, setShowCrossRefs] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -267,7 +275,7 @@ function VerseItemComponent({
             {/* 4 Edição Sagrada Marker Swatches */}
             <View style={styles.colorsRow}>
               {VERSE_HIGHLIGHTS.map((opt) => {
-                const isSelected = activeColor?.toUpperCase() === opt.color.toUpperCase();
+                const isSelected = Boolean(activeColor) && getHighlightFamilyId(activeColor) === opt.id;
                 return (
                   <TouchableOpacity
                     key={opt.id}
@@ -316,7 +324,12 @@ function VerseItemComponent({
 
               <TouchableOpacity
                 style={styles.actionIconBtn}
-                onPress={() => setShowNoteInput((prev) => !prev)}
+                onPress={() => {
+                  if (!showNoteInput) {
+                    setNoteDraft(note || '');
+                  }
+                  setShowNoteInput((prev) => !prev);
+                }}
                 accessibilityRole="button"
                 accessibilityLabel="Anotar no versículo"
               >
@@ -504,7 +517,10 @@ function VerseItemComponent({
                 </TouchableOpacity>
                 <TouchableOpacity
                   style={[styles.cancelNoteBtn, { borderColor: theme.colors.border }]}
-                  onPress={() => setShowNoteInput(false)}
+                  onPress={() => {
+                    setNoteDraft(note || '');
+                    setShowNoteInput(false);
+                  }}
                   accessibilityRole="button"
                 >
                   <Text style={[styles.cancelNoteText, { color: theme.colors.textMuted }]}>

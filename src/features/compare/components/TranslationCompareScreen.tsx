@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -17,19 +17,36 @@ import { BOOKS_BY_ID } from '@/src/shared/constants/books';
 import { KNOWN_TRANSLATIONS } from '@/src/shared/db/migrations';
 import { computeWordDiff, DiffToken } from '@/src/shared/utils/textDiff';
 import { useCompareVerses } from '../hooks/useCompareVerses';
+import { fetchChapterVerseCount } from '../utils/compareChapterHelper';
+import { useDatabase } from '@/src/shared/db/client';
 import { ComparePassageSelectorModal } from './ComparePassageSelectorModal';
 import { Card } from '@/src/shared/components/Card';
 import { formatComparisonClipboard } from '../utils/formatCompareSummary';
 import { computeThreeWayDiff } from '../utils/threeWayDiff';
 import { copyOrShareText } from '@/src/shared/utils/clipboardHelper';
 
+function parsePositiveIntParam(val: string | undefined, fallback: number): number {
+  if (!val) return fallback;
+  const parsed = Number(val);
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback;
+}
+
 export function TranslationCompareScreen() {
   const theme = useAppTheme();
+  const { bibleRepository } = useDatabase();
   const params = useLocalSearchParams<{ bookId?: string; chapter?: string; verse?: string }>();
 
-  const [bookId, setBookId] = useState<number>(params.bookId ? Number(params.bookId) : 1);
-  const [chapter, setChapter] = useState<number>(params.chapter ? Number(params.chapter) : 1);
-  const [verse, setVerse] = useState<number>(params.verse ? Number(params.verse) : 1);
+  const initialBookId = parsePositiveIntParam(params.bookId, 1);
+  const initialBook = BOOKS_BY_ID.get(initialBookId) ?? BOOKS_BY_ID.get(1)!;
+  const initialChapter = Math.min(
+    parsePositiveIntParam(params.chapter, 1),
+    initialBook.chaptersCount
+  );
+  const initialVerse = parsePositiveIntParam(params.verse, 1);
+
+  const [bookId, setBookId] = useState<number>(initialBook.id);
+  const [chapter, setChapter] = useState<number>(initialChapter);
+  const [verse, setVerse] = useState<number>(initialVerse);
 
   // Sync state if navigation params update
   const [prevParamsKey, setPrevParamsKey] = useState<string>(
@@ -37,11 +54,18 @@ export function TranslationCompareScreen() {
   );
   const currentParamsKey = `${params.bookId}-${params.chapter}-${params.verse}`;
 
-  if (params.bookId && currentParamsKey !== prevParamsKey) {
+  if ((params.bookId || params.chapter || params.verse) && currentParamsKey !== prevParamsKey) {
     setPrevParamsKey(currentParamsKey);
-    setBookId(Number(params.bookId));
-    if (params.chapter) setChapter(Number(params.chapter));
-    if (params.verse) setVerse(Number(params.verse));
+    const parsedBookId = parsePositiveIntParam(params.bookId, bookId);
+    const nextBook = BOOKS_BY_ID.get(parsedBookId) ?? BOOKS_BY_ID.get(1)!;
+    const nextChapter = Math.min(
+      parsePositiveIntParam(params.chapter, 1),
+      nextBook.chaptersCount
+    );
+    const nextVerse = parsePositiveIntParam(params.verse, 1);
+    setBookId(nextBook.id);
+    setChapter(nextChapter);
+    setVerse(nextVerse);
   }
 
   // Selected translations to compare (minimum 2, maximum 3) — default to both complete offline bundled translations
@@ -50,8 +74,26 @@ export function TranslationCompareScreen() {
   const [selectorVisible, setSelectorVisible] = useState(false);
   const [copied, setCopied] = useState(false);
   const [showAnalysis, setShowAnalysis] = useState(false);
+  const [chapterVerseCount, setChapterVerseCount] = useState<number | null>(null);
+  const copyTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const currentBook = BOOKS_BY_ID.get(bookId) ?? BOOKS_BY_ID.get(1)!;
+
+  useEffect(() => {
+    let active = true;
+    void fetchChapterVerseCount(bibleRepository, bookId, chapter, selectedTranslations).then((count) => {
+      if (active) setChapterVerseCount(count);
+    });
+    return () => {
+      active = false;
+    };
+  }, [bibleRepository, bookId, chapter, selectedTranslations]);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimeoutRef.current) clearTimeout(copyTimeoutRef.current);
+    };
+  }, []);
 
   const { data: versesData, isLoading } = useCompareVerses(
     bookId,
@@ -75,7 +117,11 @@ export function TranslationCompareScreen() {
     const text = formatComparisonClipboard(refStr, versesData);
     await copyOrShareText(text, `Comparação ${refStr}`);
     setCopied(true);
-    setTimeout(() => setCopied(false), 2500);
+    if (copyTimeoutRef.current) clearTimeout(copyTimeoutRef.current);
+    copyTimeoutRef.current = setTimeout(() => {
+      setCopied(false);
+      copyTimeoutRef.current = null;
+    }, 2500);
   };
 
   const handleToggleTranslation = (tId: string) => {
@@ -100,7 +146,8 @@ export function TranslationCompareScreen() {
   };
 
   const handleNextVerse = () => {
-    setVerse(verse + 1);
+    if (chapterVerseCount != null && verse >= chapterVerseCount) return;
+    setVerse((v) => v + 1);
   };
 
   const baseVerseText = versesData?.[0]?.text ?? '';
@@ -204,10 +251,15 @@ export function TranslationCompareScreen() {
             <TouchableOpacity
               style={[styles.stepperBtn, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}
               onPress={handleNextVerse}
+              disabled={chapterVerseCount != null && verse >= chapterVerseCount}
               accessibilityRole="button"
               accessibilityLabel="Próximo versículo"
             >
-              <Ionicons name="chevron-forward" size={20} color={theme.colors.text} />
+              <Ionicons
+                name="chevron-forward"
+                size={20}
+                color={chapterVerseCount != null && verse >= chapterVerseCount ? theme.colors.textMuted : theme.colors.text}
+              />
             </TouchableOpacity>
           </View>
         </View>
@@ -250,7 +302,7 @@ export function TranslationCompareScreen() {
                   style={[
                     styles.chipText,
                     {
-                      color: isSelected ? '#FFFFFF' : theme.colors.text,
+                      color: isSelected ? theme.colors.onGold : theme.colors.text,
                       fontFamily: isSelected ? 'Nunito_700Bold' : 'Nunito_600SemiBold',
                     },
                   ]}
@@ -323,7 +375,7 @@ export function TranslationCompareScreen() {
                     </Text>
                     {isBase && (
                       <View style={[styles.baseTag, { backgroundColor: theme.colors.gold }]}>
-                        <Text style={[styles.baseTagText, { color: '#FFFFFF', fontFamily: 'Nunito_700Bold' }]}>
+                        <Text style={[styles.baseTagText, { color: theme.colors.onGold, fontFamily: 'Nunito_700Bold' }]}>
                           Texto Base
                         </Text>
                       </View>
